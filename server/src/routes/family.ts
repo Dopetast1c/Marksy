@@ -26,6 +26,8 @@ import {
   users,
 } from '../db/schema';
 import type { FamilySettings } from '../db/schema';
+import { keptLogin, seenBy, sees } from '../family/access';
+import type { Manager } from '../family/access';
 import { childName, chooseMatch, decideJoin, deleteChildData, followAgain, stopFollowing } from '../family/children';
 import { connectDiary } from '../family/connect';
 import { eraseFamily, exportFamily } from '../family/data';
@@ -160,9 +162,12 @@ const familyView = registry.register(
   }),
 );
 
-async function viewFamily(db: Db, familyId: string, myRole: 'admin' | 'parent' | 'student') {
+/** Family as this member sees it: a parent sees only the children in their user_student_access (design.md 7.6) */
+async function viewFamily(db: Db, me: Manager) {
+  const { familyId, role: myRole } = me;
   const [family] = await db.select().from(families).where(eq(families.id, familyId));
   if (!family) throw new HttpError(404, 'not_found', 'No such family');
+  const seen = await seenBy(db, me);
   const people = await db
     .select({ userId: users.id, displayName: users.displayName, role: memberships.role, uiMode: users.uiMode })
     .from(memberships)
@@ -185,12 +190,14 @@ async function viewFamily(db: Db, familyId: string, myRole: 'admin' | 'parent' |
           ),
         )
     : [];
-  const links = await db
+  const allLinks = await db
     .select({ link: familyStudents, student: students })
     .from(familyStudents)
     .innerJoin(students, eq(students.id, familyStudents.studentId))
     .where(eq(familyStudents.familyId, familyId));
-  const linked = new Set(links.map((l) => l.student.id));
+  const linked = new Set(allLinks.map((l) => l.student.id));
+  // a child kept from this parent: not listed, not named in a member's or a login's children
+  const links = allLinks.filter((l) => sees(seen, l.student.id));
   const others = links.length
     ? await db
         .select({ studentId: familyStudents.studentId })
@@ -231,19 +238,28 @@ async function viewFamily(db: Db, familyId: string, myRole: 'admin' | 'parent' |
       guidance: family.settings.guidance !== false,
     },
     role: myRole,
-    members: people.map((p) => ({
-      ...p,
-      studentIds: access.filter((a) => a.userId === p.userId).map((a) => a.studentId),
-    })),
-    accounts: accountRows.map((a) => ({
-      id: a.id,
-      providerId: a.providerId,
-      providerName: getProvider(a.providerId)?.manifest.name ?? a.providerId,
-      label: a.label,
-      status: a.status,
-      requiresAction: a.requiresAction,
-      studentIds: sources.filter((s) => s.accountId === a.id && linked.has(s.studentId)).map((s) => s.studentId),
-    })),
+    members: people
+      .map((p) => ({
+        ...p,
+        all: access.filter((a) => a.userId === p.userId).map((a) => a.studentId),
+      }))
+      // a student member is a child: one kept from this parent is not shown either
+      .filter((p) => p.role !== 'student' || p.all.some((id) => sees(seen, id)))
+      .map(({ all, ...p }) => ({ ...p, studentIds: all.filter((id) => sees(seen, id)) })),
+    // a login that reads only children kept from this parent is not shown either (its label is often the child's)
+    accounts: accountRows
+      .filter((a) => keptLogin(seen, sources, linked, a.id) === false)
+      .map((a) => ({
+        id: a.id,
+        providerId: a.providerId,
+        providerName: getProvider(a.providerId)?.manifest.name ?? a.providerId,
+        label: a.label,
+        status: a.status,
+        requiresAction: a.requiresAction,
+        studentIds: sources
+          .filter((s) => s.accountId === a.id && linked.has(s.studentId) && sees(seen, s.studentId))
+          .map((s) => s.studentId),
+      })),
     children: links.map(({ link, student }) => ({
       studentId: student.id,
       name: childName(student),
@@ -284,6 +300,13 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
   const r = Router();
   const now = () => deps.now?.() ?? new Date();
 
+  /** A parent manages only the children they see (user_student_access, design.md 7.6); the admin, every child of the
+   * family. 404 like a child the family does not follow: Family does not list a child kept from a parent either. */
+  const mayManage = async (m: Manager, studentId: string) => {
+    if (!sees(await seenBy(deps.db, m), studentId))
+      throw new HttpError(404, 'not_found', 'No such child in this family');
+  };
+
   route(
     r,
     {
@@ -296,7 +319,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     },
     async (req) => {
       const m = memberOf(req);
-      return viewFamily(deps.db, m.familyId, m.role);
+      return viewFamily(deps.db, m);
     },
   );
 
@@ -331,7 +354,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
         }),
       );
       inBackground(deps, result.firstSync);
-      return viewFamily(deps.db, m.familyId, m.role);
+      return viewFamily(deps.db, m);
     },
   );
 
@@ -438,6 +461,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     },
     async (req, { params, body }) => {
       const m = memberOf(req);
+      await mayManage(m, params.id);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
       const [row] = await deps.db.select().from(familyStudents).where(link);
       if (!row) throw new HttpError(404, 'not_found', 'No such child in this family');
@@ -485,7 +509,11 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
       response: childSyncOut,
       errors: { 404: 'No such child in this family' },
     },
-    async (req, { params }) => syncViewOf(memberOf(req).familyId, params.id),
+    async (req, { params }) => {
+      const m = memberOf(req);
+      await mayManage(m, params.id);
+      return syncViewOf(m.familyId, params.id);
+    },
   );
 
   route(
@@ -504,6 +532,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     },
     async (req, { params, body }) => {
       const m = memberOf(req);
+      await mayManage(m, params.id);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
       const [row] = await deps.db
         .select({ settings: familyStudents.settings })
@@ -628,7 +657,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
       response: null,
       errors: { 400: 'The member is not a student', 404: 'No such member' },
     },
-    async (req, { params, body }) => setStudentUiMode(deps.db, memberOf(req).familyId, params.id, body.uiMode),
+    async (req, { params, body }) => setStudentUiMode(deps.db, memberOf(req), params.id, body.uiMode),
   );
 
   route(
@@ -688,7 +717,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
         ...(body.parentsCanInvite !== undefined && { parents_can_invite: body.parentsCanInvite }),
       };
       await deps.db.update(families).set({ settings }).where(eq(families.id, m.familyId));
-      return viewFamily(deps.db, m.familyId, m.role);
+      return viewFamily(deps.db, m);
     },
   );
 

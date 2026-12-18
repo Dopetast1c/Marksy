@@ -50,23 +50,32 @@ export function ChildSync({ studentId, name }: { studentId: string; name: string
 
   const mode = view.mode ?? view.defaultMode;
   const estimate = (c: SyncCadence) => estimateDay(c, view.estimate);
-  const save = async (body: { mode: View['mode']; custom?: Partial<SyncCadence> }) => {
+  // without lessons ahead (futureTimetable) the presets read no next week, and their lines do not promise it
+  const sub = (p: SyncPreset) =>
+    p !== 'light' && !view.offered.includes('nextWeek')
+      ? t(`family.sync.mode.${p}.subNoAhead`)
+      : t(`family.sync.mode.${p}.sub`);
+  const key = ['child-sync', studentId];
+  // the choice shows at once (the estimate is computed here); the server's answer replaces it, a failure puts it back
+  const save = async (body: { mode: View['mode']; custom?: Partial<SyncCadence> }, settings: SyncCadence) => {
     setSheet(null);
     setError(false);
+    await queries.cancelQueries({ queryKey: key });
+    const before = queries.getQueryData<View>(key);
+    if (before) queries.setQueryData<View>(key, { ...before, mode: body.mode, settings });
     try {
       const next = await data(api.PUT('/api/family/students/{id}/sync', { params: { path: { id: studentId } }, body }));
-      queries.setQueryData(['child-sync', studentId], next);
+      queries.setQueryData(key, next);
     } catch {
+      if (before) queries.setQueryData(key, before);
       setError(true);
     }
   };
   const pick = (m: View['defaultMode'] | 'light' | 'custom') =>
-    void save(
-      m === 'custom'
-        ? { mode: 'custom', custom: view.settings }
-        : // the year's default stores nothing: a move into a year with marks changes it by itself
-          { mode: m === view.defaultMode ? null : m },
-    );
+    void (m === 'custom'
+      ? save({ mode: 'custom', custom: view.settings }, view.settings)
+      : // the year's default stores nothing: a move into a year with marks changes it by itself
+        save({ mode: m === view.defaultMode ? null : m }, CADENCE_PRESETS[m]));
   // another family's more frequent choice: the day as the server computed it (that family's settings never reach us)
   const now = view.otherFamilyReadsMore ? view.effectiveEstimate : estimate(view.settings);
 
@@ -121,11 +130,7 @@ export function ChildSync({ studentId, name }: { studentId: string; name: string
               <SheetOption
                 key={p}
                 title={t(`family.sync.mode.${p}`)}
-                sub={
-                  p === view.defaultMode
-                    ? `${t('family.sync.default')} · ${t(`family.sync.mode.${p}.sub`)}`
-                    : t(`family.sync.mode.${p}.sub`)
-                }
+                sub={p === view.defaultMode ? `${t('family.sync.default')} · ${sub(p)}` : sub(p)}
                 value={t('family.sync.perDay', { count: estimate(CADENCE_PRESETS[p]).requests })}
                 selected={mode === p}
                 onSelect={() => pick(p)}
@@ -147,7 +152,10 @@ export function ChildSync({ studentId, name }: { studentId: string; name: string
                 key={v}
                 title={t(`family.sync.${sheet.key}.${v}`)}
                 selected={view.settings[sheet.key] === v}
-                onSelect={() => void save({ mode: 'custom', custom: { ...view.settings, [sheet.key]: v } })}
+                onSelect={() => {
+                  const next = { ...view.settings, [sheet.key]: v };
+                  void save({ mode: 'custom', custom: next }, next);
+                }}
               />
             ))}
           </>

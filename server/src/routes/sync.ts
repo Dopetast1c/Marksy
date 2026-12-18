@@ -18,6 +18,7 @@ import { localTime } from '../sync/time';
 import type { AppDeps } from '../http/context';
 import { inBackground, memberOf } from '../http/context';
 import { HttpError } from '../http/errors';
+import { keptLogins } from '../family/access';
 import { runSync } from '../sync/run';
 import { route } from '../http/route';
 import { registry } from '../openapi';
@@ -127,7 +128,11 @@ export function syncRoutes(deps: AppDeps): Router {
     async (req) => {
       const m = memberOf(req);
       const now = deps.now?.() ?? new Date();
-      const accounts = await deps.db.select().from(diaryAccounts).where(eq(diaryAccounts.familyId, m.familyId));
+      // a login that reads only children kept from this parent is not shown (design.md 7.6)
+      const kept = await keptLogins(deps.db, m);
+      const accounts = (
+        await deps.db.select().from(diaryAccounts).where(eq(diaryAccounts.familyId, m.familyId))
+      ).filter((a) => !kept.has(a.id));
       const ids = accounts.map((a) => a.id);
       const runs = ids.length
         ? await deps.db
@@ -274,28 +279,31 @@ export function syncRoutes(deps: AppDeps): Router {
         .where(eq(syncRuns.familyId, m.familyId))
         .orderBy(desc(syncRuns.startedAt))
         .limit(query.limit);
-      return rows.map((x) => ({
-        id: x.id,
-        accountId: x.diaryAccountId,
-        kind: x.kind,
-        trigger: x.trigger.startsWith('user:') ? 'user' : x.trigger,
-        status: x.status,
-        errorClass: x.errorClass,
-        requests: x.requests,
-        startedAt: x.startedAt,
-        finishedAt: x.finishedAt,
-        stats: x.stats,
-      }));
+      const kept = await keptLogins(deps.db, m);
+      return rows
+        .filter((x) => !kept.has(x.diaryAccountId))
+        .map((x) => ({
+          id: x.id,
+          accountId: x.diaryAccountId,
+          kind: x.kind,
+          trigger: x.trigger.startsWith('user:') ? 'user' : x.trigger,
+          status: x.status,
+          errorClass: x.errorClass,
+          requests: x.requests,
+          startedAt: x.startedAt,
+          finishedAt: x.finishedAt,
+          stats: x.stats,
+        }));
     },
   );
 
-  /** The family's account by id, or 404 */
-  const accountOf = async (familyId: string, id: string) => {
+  /** The family's account by id, or 404 (also for a login that reads only children kept from this parent, 7.6) */
+  const accountOf = async (m: ReturnType<typeof memberOf>, id: string) => {
     const [a] = await deps.db
       .select()
       .from(diaryAccounts)
-      .where(and(eq(diaryAccounts.id, id), eq(diaryAccounts.familyId, familyId)));
-    if (!a) throw new HttpError(404, 'not_found', 'No such diary account');
+      .where(and(eq(diaryAccounts.id, id), eq(diaryAccounts.familyId, m.familyId)));
+    if (!a || (await keptLogins(deps.db, m)).has(a.id)) throw new HttpError(404, 'not_found', 'No such diary account');
     return a;
   };
 
@@ -355,7 +363,7 @@ export function syncRoutes(deps: AppDeps): Router {
     },
     async (req, { body }) => {
       const m = memberOf(req);
-      return refresh(m.userId, await accountOf(m.familyId, body.accountId));
+      return refresh(m.userId, await accountOf(m, body.accountId));
     },
   );
 
@@ -381,7 +389,7 @@ export function syncRoutes(deps: AppDeps): Router {
     },
     async (req, { body }) => {
       const m = memberOf(req);
-      const a = await accountOf(m.familyId, body.accountId);
+      const a = await accountOf(m, body.accountId);
       // the demo's weeks stay checked: nothing would ever read them again
       if (!a.credentialsEnc) return { ...(await refresh(m.userId, a)), weeks: 0 };
       const read = await deps.db
