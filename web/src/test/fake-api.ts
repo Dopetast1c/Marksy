@@ -45,6 +45,12 @@ export interface FakeState {
   uiMode?: 'full' | 'simple';
   /** the school's today for Timetable's days (a weekend, to see where Day opens) */
   scheduleToday?: string;
+  /** a child's sync mode: the provider shows no lessons ahead (no next-week setting) */
+  syncNoAhead?: boolean;
+  /** a child's sync mode: PUT answers only once this settles */
+  syncHold?: Promise<unknown>;
+  /** a child's sync mode: PUT fails and nothing is stored */
+  syncFails?: boolean;
 }
 
 const CARDS = [
@@ -894,7 +900,11 @@ export function fakeApi(start: Partial<FakeState> = {}) {
     const kidSync = route.match(/^(GET|PUT) \/api\/family\/students\/([^/]+)\/sync$/);
     if (kidSync) {
       const [, method, id] = kidSync as [string, string, string];
-      if (method === 'PUT') childSync[id] = state.bodies[route] as (typeof childSync)[string];
+      if (method === 'PUT') {
+        await state.syncHold;
+        if (state.syncFails) return error(500, 'internal');
+        childSync[id] = state.bodies[route] as (typeof childSync)[string];
+      }
       const chosen = childSync[id];
       const year = id === 'kid-mark' ? 'noMarks' : 'marks';
       const settings = resolveCadence(
@@ -909,7 +919,7 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         weekRequests: 1,
         schoolDays: 5,
         termWeeks: 9,
-        readsAhead: true,
+        readsAhead: !state.syncNoAhead,
         finalMarks: true,
       };
       return json({
@@ -918,7 +928,9 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         settings,
         otherFamilyReadsMore: JSON.stringify(effective) !== JSON.stringify(settings),
         effectiveEstimate: estimateDay(effective, estimate),
-        offered: ['day', 'previousWeek', 'nextWeek', 'termRecheck', 'finals', 'school', 'calendar'],
+        offered: ['day', 'previousWeek', 'nextWeek', 'termRecheck', 'finals', 'school', 'calendar'].filter(
+          (k) => !(state.syncNoAhead && k === 'nextWeek'),
+        ),
         estimate,
       });
     }

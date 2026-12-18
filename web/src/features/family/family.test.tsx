@@ -103,6 +103,42 @@ describe('Family', () => {
     expect(api.bodies['PUT /api/family/students/kid-milena/sync']).toEqual({ mode: null });
   });
 
+  it('without lessons ahead the presets promise no next week', async () => {
+    fakeApi({ signedIn: true, syncNoAhead: true });
+    const user = userEvent.setup();
+    render(<App at="/more/family/child/kid-milena" />);
+    await user.click(await screen.findByRole('button', { name: /Reading the diary/ }));
+    const sheet = screen.getByRole('dialog', { name: 'How often to read the diary' });
+    expect(within(sheet).getByRole('button', { name: /^With marks/ }).textContent).toContain(
+      'Today’s marks within the hour; last week’s late marks once a day',
+    );
+    expect(within(sheet).getByRole('button', { name: /^Without marks/ }).textContent).toContain(
+      'Once a day after the lessons: homework and absences',
+    );
+    expect(sheet.textContent).not.toMatch(/next week/i);
+  });
+
+  it('the choice and its estimate show at once; a failure puts the old one back', async () => {
+    let answer = () => {};
+    const api = fakeApi({ signedIn: true, syncHold: new Promise<void>((done) => (answer = done)) });
+    const user = userEvent.setup();
+    render(<App at="/more/family/child/kid-milena" />);
+    await user.click(await screen.findByRole('button', { name: /Reading the diary/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Light/ }));
+    // the server has not answered yet
+    expect((await screen.findByText(/About 4 requests on a school day/)).textContent).toContain('after the lessons');
+    expect(screen.getByRole('button', { name: /Reading the diary/ }).textContent).toContain('Light');
+    answer();
+    expect(await screen.findByText(/About 4 requests on a school day/)).toBeTruthy();
+
+    api.syncFails = true;
+    await user.click(screen.getByRole('button', { name: /Reading the diary/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^With marks/ }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/About 4 requests on a school day/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Reading the diary/ }).textContent).toContain('Light');
+  });
+
   it('a child another family reads more often says so, without that family', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/more/family/child/kid-mark" />);
