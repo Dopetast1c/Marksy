@@ -284,6 +284,23 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
   const r = Router();
   const now = () => deps.now?.() ?? new Date();
 
+  /** A parent manages only the children they see (user_student_access, design.md 7.6); the admin, every child of the
+   * family. 404 like a child the family does not follow: a parent learns nothing about a child kept from them. */
+  const mayManage = async (m: ReturnType<typeof memberOf>, studentId: string) => {
+    if (m.role === 'admin') return;
+    const [row] = await deps.db
+      .select({ studentId: userStudentAccess.studentId })
+      .from(userStudentAccess)
+      .where(
+        and(
+          eq(userStudentAccess.familyId, m.familyId),
+          eq(userStudentAccess.userId, m.userId),
+          eq(userStudentAccess.studentId, studentId),
+        ),
+      );
+    if (!row) throw new HttpError(404, 'not_found', 'No such child in this family');
+  };
+
   route(
     r,
     {
@@ -438,6 +455,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     },
     async (req, { params, body }) => {
       const m = memberOf(req);
+      await mayManage(m, params.id);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
       const [row] = await deps.db.select().from(familyStudents).where(link);
       if (!row) throw new HttpError(404, 'not_found', 'No such child in this family');
@@ -485,7 +503,11 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
       response: childSyncOut,
       errors: { 404: 'No such child in this family' },
     },
-    async (req, { params }) => syncViewOf(memberOf(req).familyId, params.id),
+    async (req, { params }) => {
+      const m = memberOf(req);
+      await mayManage(m, params.id);
+      return syncViewOf(m.familyId, params.id);
+    },
   );
 
   route(
@@ -504,6 +526,7 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     },
     async (req, { params, body }) => {
       const m = memberOf(req);
+      await mayManage(m, params.id);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
       const [row] = await deps.db
         .select({ settings: familyStudents.settings })

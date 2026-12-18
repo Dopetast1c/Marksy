@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle } from '../../test/app';
 import { agentWith, CONSENT, connectFamily, otherParentTransport } from '../../test/connect';
 import { resetDb, testDb } from '../../test/db';
-import { familyStudents, students } from '../db/schema';
+import { familyStudents, students, users } from '../db/schema';
 
 // Family → the child → "Reading the diary" (family.sync.title; docs/design.md 10.2, ux-principles D63)
 
@@ -110,6 +110,40 @@ describe('a child’s sync mode', () => {
     expect((await agent.delete(`/api/family/students/${child.id}`)).body).toEqual({ outcome: 'stopped' });
     expect((await agent.get(`/api/family/students/${child.id}/sync`)).status).toBe(404);
     expect((await agent.put(`/api/family/students/${child.id}/sync`).send({ mode: 'light' })).status).toBe(404);
+  });
+
+  it('a parent manages only the children they see (design.md 7.6); the admin, every child', async () => {
+    const mama = agentWith();
+    const { students: kids } = await connectFamily(mama);
+    const child = kids[0]!;
+    // an invite names every child unless it names some; the admin then narrows what the member sees
+    const join = async (login: string, studentIds: string[]) => {
+      const code = (await mama.post('/api/family/invites').send({ role: 'parent' })).body.code as string;
+      const agent = agentWith();
+      const res = await agent
+        .post(`/api/invites/${code}/accept`)
+        .send({ login, password: 'correct horse battery', displayName: 'Родитель' });
+      expect(res.status).toBe(200);
+      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.login, login));
+      expect((await mama.patch(`/api/family/members/${user!.id}`).send({ studentIds })).status).toBe(204);
+      return agent;
+    };
+    const kept = await join('kept@example.com', []);
+    const sync = `/api/family/students/${child.id}/sync`;
+    expect((await kept.get(sync)).status).toBe(404);
+    expect((await kept.put(sync).send({ mode: 'light' })).status).toBe(404);
+    expect((await kept.patch(`/api/family/students/${child.id}`).send({ settings: { callAfter: 5 } })).status).toBe(
+      404,
+    );
+    // nothing changed for the family
+    expect((await mama.get(sync)).body.mode).toBeNull();
+
+    const seeing = await join('seeing@example.com', [child.id]);
+    expect((await seeing.get(sync)).status).toBe(200);
+    expect((await seeing.put(sync).send({ mode: 'light' })).body.mode).toBe('light');
+    expect((await seeing.patch(`/api/family/students/${child.id}`).send({ settings: { callAfter: 5 } })).status).toBe(
+      204,
+    );
   });
 
   it('only a child of the family, only for adults', async () => {
