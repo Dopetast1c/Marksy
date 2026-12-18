@@ -1,5 +1,12 @@
-import { addDays, CADENCE_OPTIONS, defaultPreset, resolveCadence } from '@marksy/core';
-import type { ChildSyncSettings, DayEstimateInput, ProviderManifest, SyncCadence, SyncMode } from '@marksy/core';
+import { addDays, CADENCE_OPTIONS, defaultPreset, estimateDay, resolveCadence } from '@marksy/core';
+import type {
+  ChildSyncSettings,
+  DayEstimate,
+  DayEstimateInput,
+  ProviderManifest,
+  SyncCadence,
+  SyncMode,
+} from '@marksy/core';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { families, familyStudents, students } from '../db/schema';
@@ -31,8 +38,13 @@ export interface ChildSyncView {
   defaultMode: 'marks' | 'noMarks';
   /** This family's settings, resolved */
   settings: SyncCadence;
-  /** What the child is read with: the most frequent setting of every family that follows the child */
-  effective: SyncCadence;
+  /**
+   * Another family that follows the child chose to read some offered setting more often, so the child is read more
+   * often than this family chose (D63: one line, never who, never that family's settings)
+   */
+  otherFamilyReadsMore: boolean;
+  /** The school day as the child is actually read (with another family's more frequent choices) */
+  effectiveEstimate: DayEstimate;
   /** The settings the child's provider can serve, in display order */
   offered: (keyof SyncCadence)[];
   estimate: DayEstimateInput;
@@ -50,7 +62,14 @@ export async function childSyncView(
     .select({ settings: familyStudents.settings, scale: students.gradingScaleId })
     .from(familyStudents)
     .innerJoin(students, eq(students.id, familyStudents.studentId))
-    .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
+    .where(
+      and(
+        eq(familyStudents.familyId, familyId),
+        eq(familyStudents.studentId, studentId),
+        // a stopped child is not read for this family: nothing to choose, nothing to learn about another family
+        eq(familyStudents.status, 'active'),
+      ),
+    );
   if (!row) return null;
   const hasMarks = row.scale != null;
   const chosen: ChildSyncSettings | undefined = row.settings.sync;
@@ -58,13 +77,17 @@ export async function childSyncView(
     const need = NEEDS[k];
     return !need || manifest.capabilities[need];
   });
+  const settings = resolveCadence(chosen, hasMarks);
+  const effective = await cadenceOf(db, studentId);
+  const estimate = await estimateInput(db, familyId, studentId, manifest, config, now);
   return {
     mode: chosen?.mode ?? null,
     defaultMode: defaultPreset(hasMarks) as 'marks' | 'noMarks',
-    settings: resolveCadence(chosen, hasMarks),
-    effective: await cadenceOf(db, studentId),
+    settings,
+    otherFamilyReadsMore: offered.some((k) => effective[k] !== settings[k]),
+    effectiveEstimate: estimateDay(effective, estimate),
     offered,
-    estimate: await estimateInput(db, familyId, studentId, manifest, config, now),
+    estimate,
   };
 }
 

@@ -69,8 +69,17 @@ const childSyncOut = registry.register(
     defaultMode: z.enum(['marks', 'noMarks']),
     /** this family's settings, resolved */
     settings: cadenceOut,
-    /** what the child is read with: another family's more frequent choice wins (family.sync.otherFamily) */
-    effective: cadenceOut,
+    /**
+     * another family that follows the child reads some setting more often (family.sync.otherFamily): one line, never
+     * who and never that family's settings (D63)
+     */
+    otherFamilyReadsMore: z.boolean(),
+    /** the school day as the child is actually read, with another family's more frequent choices */
+    effectiveEstimate: z.object({
+      runs: z.number(),
+      requests: z.number(),
+      markWithinMinutes: z.number().nullable(),
+    }),
     /** the settings the child's provider serves, in display order */
     offered: z.array(z.enum(Object.keys(cadenceShape) as [keyof typeof cadenceShape])),
     /** the inputs of estimateDay (@marksy/core): the app recomputes the estimate as the settings change */
@@ -496,7 +505,11 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
     async (req, { params, body }) => {
       const m = memberOf(req);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
-      const [row] = await deps.db.select({ settings: familyStudents.settings }).from(familyStudents).where(link);
+      const [row] = await deps.db
+        .select({ settings: familyStudents.settings })
+        .from(familyStudents)
+        .where(and(link, eq(familyStudents.status, 'active')));
+      // a stopped child is not read for this family: a mode stored now would act only after "Follow again"
       if (!row) throw new HttpError(404, 'not_found', 'No such child in this family');
       const settings = { ...row.settings };
       if (body.mode === null) delete settings.sync;

@@ -4395,7 +4395,12 @@ export interface components {
             /** @enum {string} */
             defaultMode: "marks" | "noMarks";
             settings: components["schemas"]["SyncCadence"];
-            effective: components["schemas"]["SyncCadence"];
+            otherFamilyReadsMore: boolean;
+            effectiveEstimate: {
+                runs: number;
+                requests: number;
+                markWithinMinutes: number | null;
+            };
             offered: ("day" | "previousWeek" | "nextWeek" | "termRecheck" | "finals" | "school" | "calendar")[];
             estimate: {
                 windowMinutes: number;

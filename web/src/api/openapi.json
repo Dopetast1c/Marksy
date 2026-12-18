@@ -928,8 +928,30 @@
           "settings": {
             "$ref": "#/components/schemas/SyncCadence"
           },
-          "effective": {
-            "$ref": "#/components/schemas/SyncCadence"
+          "otherFamilyReadsMore": {
+            "type": "boolean"
+          },
+          "effectiveEstimate": {
+            "type": "object",
+            "properties": {
+              "runs": {
+                "type": "number"
+              },
+              "requests": {
+                "type": "number"
+              },
+              "markWithinMinutes": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "runs",
+              "requests",
+              "markWithinMinutes"
+            ]
           },
           "offered": {
             "type": "array",
@@ -986,7 +1008,8 @@
           "mode",
           "defaultMode",
           "settings",
-          "effective",
+          "otherFamilyReadsMore",
+          "effectiveEstimate",
           "offered",
           "estimate"
         ]

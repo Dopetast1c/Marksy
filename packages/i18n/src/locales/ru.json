@@ -133,7 +133,7 @@
   "family.sync.markWithin_many": "новая оценка появится примерно в течение {{count}} часов",
   "family.sync.markWithin_other": "новая оценка появится примерно в течение {{count}} часа",
   "family.sync.markAfterSchool": "новая оценка появится в тот же день, после уроков",
-  "family.sync.otherFamily": "{{name}} — также в другой семье. Где там выбрали читать чаще, действует их выбор.",
+  "family.sync.otherFamily": "Также следит другая семья. Где там выбрали читать чаще, действует их выбор.",
   "family.sync.day": "В течение учебного дня",
   "family.sync.day.hourly": "Каждый час",
   "family.sync.day.every2h": "Каждые два часа",

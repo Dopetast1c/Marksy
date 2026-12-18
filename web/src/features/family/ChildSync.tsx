@@ -67,8 +67,8 @@ export function ChildSync({ studentId, name }: { studentId: string; name: string
         : // the year's default stores nothing: a move into a year with marks changes it by itself
           { mode: m === view.defaultMode ? null : m },
     );
-  const now = estimate(view.effective);
-  const differs = view.offered.some((k) => view.effective[k] !== view.settings[k]);
+  // another family's more frequent choice: the day as the server computed it (that family's settings never reach us)
+  const now = view.otherFamilyReadsMore ? view.effectiveEstimate : estimate(view.settings);
 
   return (
     <section className="flex flex-col gap-2">
@@ -101,7 +101,9 @@ export function ChildSync({ studentId, name }: { studentId: string; name: string
           ? t('family.sync.markAfterSchool')
           : t('family.sync.markWithin', { count: Math.max(1, Math.round(now.markWithinMinutes / 60)) })}
       </p>
-      {differs && <p className="m-0 text-small text-ink3">{t('family.sync.otherFamily', { name })}</p>}
+      {view.otherFamilyReadsMore && (
+        <p className="m-0 text-small text-ink3">{t('family.sync.otherFamily', { name })}</p>
+      )}
       {error && (
         <p role="alert" className="m-0 text-small font-semibold text-band-critical-fg">
           {t('family.error.failed')}

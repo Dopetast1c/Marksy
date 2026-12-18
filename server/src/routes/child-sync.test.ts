@@ -27,7 +27,7 @@ describe('a child’s sync mode', () => {
       mode: null,
       defaultMode: year,
       settings: CADENCE_PRESETS[year],
-      effective: CADENCE_PRESETS[year],
+      otherFamilyReadsMore: false,
     });
     // demo-full shows lessons ahead and has finals: every setting is offered
     expect(res.body.offered).toEqual([
@@ -57,7 +57,8 @@ describe('a child’s sync mode', () => {
     const custom = await agent.put(url).send({ mode: 'custom', custom: { ...CADENCE_PRESETS.light, day: 'thrice' } });
     expect(custom.body.mode).toBe('custom');
     expect(custom.body.settings).toEqual({ ...CADENCE_PRESETS.light, day: 'thrice' });
-    expect(custom.body.effective.day).toBe('thrice');
+    expect(custom.body.otherFamilyReadsMore).toBe(false);
+    expect(custom.body.effectiveEstimate.runs).toBeLessThanOrEqual(3);
 
     expect((await agent.put(url).send({ mode: 'custom', custom: { day: 'never' } })).status).toBe(400);
     expect((await agent.put(url).send({ mode: 'turbo' })).status).toBe(400);
@@ -95,7 +96,20 @@ describe('a child’s sync mode', () => {
     await papa.put(`/api/family/students/${shared}/sync`).send({ mode: 'custom', custom: { day: 'every2h' } });
     const mine = (await mama.get(`/api/family/students/${shared}/sync`)).body;
     expect(mine.settings.day).toBe('afterSchool');
-    expect(mine.effective.day).toBe('every2h');
+    // one line that another family reads more often, and the day as the child is read; never that family's settings
+    expect(mine.otherFamilyReadsMore).toBe(true);
+    expect(mine.effectiveEstimate.markWithinMinutes).toBe(120);
+    expect(mine).not.toHaveProperty('effective');
+    expect((await papa.get(`/api/family/students/${shared}/sync`)).body.otherFamilyReadsMore).toBe(false);
+  });
+
+  it('a child the family stopped following has no mode to read or change', async () => {
+    const agent = agentWith();
+    const { students: kids } = await connectFamily(agent);
+    const child = kids[0]!;
+    expect((await agent.delete(`/api/family/students/${child.id}`)).body).toEqual({ outcome: 'stopped' });
+    expect((await agent.get(`/api/family/students/${child.id}/sync`)).status).toBe(404);
+    expect((await agent.put(`/api/family/students/${child.id}/sync`).send({ mode: 'light' })).status).toBe(404);
   });
 
   it('only a child of the family, only for adults', async () => {
