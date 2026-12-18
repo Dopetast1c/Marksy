@@ -81,25 +81,19 @@ export async function changeMember(
         .update(memberships)
         .set({ role: change.role })
         .where(and(eq(memberships.familyId, familyId), eq(memberships.userId, userId)));
-    if (change.studentIds) {
+    if (change.studentIds || (roleChanged && role === 'admin')) {
       const followed = await tx
         .select({ studentId: familyStudents.studentId })
         .from(familyStudents)
         .where(and(eq(familyStudents.familyId, familyId), inArray(familyStudents.status, ['active', 'stopped'])));
-      const ids = new Set(followed.map((f) => f.studentId));
-      if (change.studentIds.some((id) => !ids.has(id))) throw new HttpError(404, 'not_found', 'No such child');
+      const ids = followed.map((f) => f.studentId);
+      if (change.studentIds?.some((id) => !ids.includes(id))) throw new HttpError(404, 'not_found', 'No such child');
+      // the admin manages every child of the family (7.6): an admin sees them all, whatever children were sent
+      const grant = role === 'admin' ? ids : change.studentIds!;
       await tx
         .delete(userStudentAccess)
         .where(and(eq(userStudentAccess.familyId, familyId), eq(userStudentAccess.userId, userId)));
-      for (const studentId of change.studentIds)
-        await tx.insert(userStudentAccess).values({ userId, familyId, studentId }).onConflictDoNothing();
-    } else if (roleChanged && role === 'admin') {
-      // the admin manages every child of the family (7.6): a new admin sees them all, like the one who made the family
-      const followed = await tx
-        .select({ studentId: familyStudents.studentId })
-        .from(familyStudents)
-        .where(and(eq(familyStudents.familyId, familyId), inArray(familyStudents.status, ['active', 'stopped'])));
-      for (const { studentId } of followed)
+      for (const studentId of grant)
         await tx.insert(userStudentAccess).values({ userId, familyId, studentId }).onConflictDoNothing();
     }
     if (change.studentIds || roleChanged) {

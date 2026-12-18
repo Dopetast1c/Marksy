@@ -26,7 +26,7 @@ import {
   users,
 } from '../db/schema';
 import type { FamilySettings } from '../db/schema';
-import { seenBy, sees } from '../family/access';
+import { keptLogin, seenBy, sees } from '../family/access';
 import type { Manager } from '../family/access';
 import { childName, chooseMatch, decideJoin, deleteChildData, followAgain, stopFollowing } from '../family/children';
 import { connectDiary } from '../family/connect';
@@ -246,17 +246,20 @@ async function viewFamily(db: Db, me: Manager) {
       // a student member is a child: one kept from this parent is not shown either
       .filter((p) => p.role !== 'student' || p.all.some((id) => sees(seen, id)))
       .map(({ all, ...p }) => ({ ...p, studentIds: all.filter((id) => sees(seen, id)) })),
-    accounts: accountRows.map((a) => ({
-      id: a.id,
-      providerId: a.providerId,
-      providerName: getProvider(a.providerId)?.manifest.name ?? a.providerId,
-      label: a.label,
-      status: a.status,
-      requiresAction: a.requiresAction,
-      studentIds: sources
-        .filter((s) => s.accountId === a.id && linked.has(s.studentId) && sees(seen, s.studentId))
-        .map((s) => s.studentId),
-    })),
+    // a login that reads only children kept from this parent is not shown either (its label is often the child's)
+    accounts: accountRows
+      .filter((a) => keptLogin(seen, sources, linked, a.id) === false)
+      .map((a) => ({
+        id: a.id,
+        providerId: a.providerId,
+        providerName: getProvider(a.providerId)?.manifest.name ?? a.providerId,
+        label: a.label,
+        status: a.status,
+        requiresAction: a.requiresAction,
+        studentIds: sources
+          .filter((s) => s.accountId === a.id && linked.has(s.studentId) && sees(seen, s.studentId))
+          .map((s) => s.studentId),
+      })),
     children: links.map(({ link, student }) => ({
       studentId: student.id,
       name: childName(student),

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp, TEST_UPLOADS_DIR } from '../../test/app';
@@ -19,6 +19,7 @@ import {
   studentSources,
   syncRuns,
   users,
+  userStudentAccess,
 } from '../db/schema';
 import { storeStudents } from '../sync/store-school';
 import { jpegWithGps } from '../../test/images';
@@ -427,7 +428,19 @@ describe('family', () => {
       .send({ login: 'step@example.com', password: 'correct horse battery', displayName: 'Родитель' });
     const [stepUser] = await db.select().from(users).where(eq(users.login, 'step@example.com'));
     const [keptKid] = await db.select().from(users).where(eq(users.login, 'kept-kid@example.com'));
+    // an invite made while they saw both children
+    const before = await invite(step, 'parent');
     expect((await mama.patch(`/api/family/members/${stepUser!.id}`).send({ studentIds: [shown.id] })).status).toBe(204);
+    // accepted after the narrowing, it gives only what its maker still manages
+    expect((await agentWith().get(`/api/invites/${before}`)).body.students.map((s: { id: string }) => s.id)).toEqual([
+      shown.id,
+    ]);
+    await agentWith()
+      .post(`/api/invites/${before}/accept`)
+      .send({ login: 'second@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    const [second] = await db.select().from(users).where(eq(users.login, 'second@example.com'));
+    const secondSees = await db.select().from(userStudentAccess).where(eq(userStudentAccess.userId, second!.id));
+    expect(secondSees.map((a) => a.studentId)).toEqual([shown.id]);
 
     // Family lists only the child they see, and names no other child anywhere
     const view = (await step.get('/api/family')).body as {
@@ -445,17 +458,40 @@ describe('family', () => {
     expect((await step.post('/api/family/invites').send({ role: 'parent', studentIds: [kept.id] })).status).toBe(404);
     expect((await step.post('/api/family/invites').send({ role: 'student', studentIds: [kept.id] })).status).toBe(404);
     expect((await step.post('/api/family/invites').send({ role: 'parent' })).status).toBe(201);
-    const made = await db.select().from(invites).where(eq(invites.createdBy, stepUser!.id));
+    const made = await db
+      .select()
+      .from(invites)
+      .where(and(eq(invites.createdBy, stepUser!.id), isNull(invites.usedAt)));
     expect(made.map((i) => i.studentIds)).toEqual([[shown.id]]);
 
     // the kept child's simple mode is not theirs to switch
     expect((await step.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(404);
     expect((await mama.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(204);
 
-    // made an admin, they see every child of the family
-    expect((await mama.patch(`/api/family/members/${stepUser!.id}`).send({ role: 'admin' })).status).toBe(204);
+    // made an admin (Family sends the member's old children too), they see every child of the family
+    expect(
+      (await mama.patch(`/api/family/members/${stepUser!.id}`).send({ role: 'admin', studentIds: [shown.id] })).status,
+    ).toBe(204);
     expect((await step.get('/api/family')).body.children).toHaveLength(2);
     expect((await step.get(`/api/students/${kept.id}/periods`)).status).toBe(200);
+  });
+
+  it('an invite of a member who has left the family is gone', async () => {
+    const mama = agentWith();
+    await connectFamily(mama);
+    const leaver = agentWith();
+    await leaver
+      .post(`/api/invites/${await invite(mama, 'parent')}/accept`)
+      .send({ login: 'leaver@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    const code = await invite(leaver, 'parent');
+    const [user] = await db.select().from(users).where(eq(users.login, 'leaver@example.com'));
+    expect((await mama.delete(`/api/family/members/${user!.id}`)).status).toBe(204);
+    expect((await agentWith().get(`/api/invites/${code}`)).status).toBe(410);
+    const late = await agentWith()
+      .post(`/api/invites/${code}/accept`)
+      .send({ login: 'late@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    expect(late.status).toBe(410);
+    expect(await db.select().from(users).where(eq(users.login, 'late@example.com'))).toEqual([]);
   });
 
   it('export: the family and its children, no credentials, no other family; erase after typing the name', async () => {

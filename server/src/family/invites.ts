@@ -63,13 +63,40 @@ async function openInvite(db: Db, code: string, now: Date, secret: string) {
   return invite;
 }
 
+/**
+ * The children an open invite gives today (7.6): what its maker may still manage, not what they could when they made
+ * it. An invite whose maker left the family is gone; an admin invite gives every child the family follows (the admin
+ * manages them all); a parent's gives only the named children the parent still sees; a student invite whose one child
+ * is out of reach is gone.
+ */
+async function invitedChildren(db: Db, invite: typeof invites.$inferSelect): Promise<string[]> {
+  const active = await db
+    .select({ studentId: familyStudents.studentId })
+    .from(familyStudents)
+    .where(and(eq(familyStudents.familyId, invite.familyId), eq(familyStudents.status, 'active')));
+  const followed = active.map((a) => a.studentId);
+  if (invite.role === 'admin') return followed;
+  let seen: Set<string> | null = null;
+  if (invite.createdBy) {
+    const [maker] = await db
+      .select({ role: memberships.role })
+      .from(memberships)
+      .where(and(eq(memberships.familyId, invite.familyId), eq(memberships.userId, invite.createdBy)));
+    if (!maker) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
+    seen = await seenBy(db, { familyId: invite.familyId, userId: invite.createdBy, role: maker.role });
+  }
+  const ids = invite.studentIds.filter((id) => followed.includes(id) && sees(seen, id));
+  if (invite.role === 'student' && ids.length !== 1)
+    throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
+  return ids;
+}
+
 /** What the invite page shows before anyone signs in: the family, the role, the children's names */
 export async function describeInvite(db: Db, code: string, now: Date, secret: string) {
   const invite = await openInvite(db, code, now, secret);
   const [family] = await db.select({ name: families.name }).from(families).where(eq(families.id, invite.familyId));
-  const kids = invite.studentIds.length
-    ? await db.select().from(students).where(inArray(students.id, invite.studentIds))
-    : [];
+  const ids = await invitedChildren(db, invite);
+  const kids = ids.length ? await db.select().from(students).where(inArray(students.id, ids)) : [];
   return {
     family: family?.name ?? '',
     role: invite.role,
@@ -120,13 +147,10 @@ export async function acceptInvite(
       .where(and(eq(invites.code, invite.code), isNull(invites.usedAt)))
       .returning({ code: invites.code });
     if (!used.length) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
+    // checked before the membership row: a maker who left or was narrowed gives nothing they no longer manage
+    const children = await invitedChildren(tx, invite);
     await tx.insert(memberships).values({ userId, familyId: invite.familyId, role: invite.role, createdAt: now });
-    const active = await tx
-      .select({ studentId: familyStudents.studentId })
-      .from(familyStudents)
-      .where(and(eq(familyStudents.familyId, invite.familyId), eq(familyStudents.status, 'active')));
-    const followed = new Set(active.map((a) => a.studentId));
-    for (const studentId of invite.studentIds.filter((id) => followed.has(id)))
+    for (const studentId of children)
       await tx.insert(userStudentAccess).values({ userId, familyId: invite.familyId, studentId }).onConflictDoNothing();
     await rulesForMember(tx, userId, invite.familyId, invite.role);
     return { userId, familyId: invite.familyId };
