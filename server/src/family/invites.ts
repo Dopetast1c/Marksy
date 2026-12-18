@@ -4,6 +4,8 @@ import { hashPassword } from '../auth/password';
 import type { Db } from '../db/client';
 import { families, familyStudents, invites, memberships, students, userStudentAccess, users } from '../db/schema';
 import { HttpError } from '../http/errors';
+import { seenBy, sees } from './access';
+import type { Manager } from './access';
 import { childName } from './children';
 import { rulesForMember } from './rules';
 import type { MemberRole } from './rules';
@@ -22,7 +24,7 @@ export const hashCode = (code: string, secret: string) =>
 
 export async function createInvite(
   db: Db,
-  by: { familyId: string; userId: string },
+  by: Manager,
   role: MemberRole,
   studentIds: string[],
   now: Date,
@@ -35,7 +37,9 @@ export async function createInvite(
     .select({ studentId: familyStudents.studentId })
     .from(familyStudents)
     .where(and(eq(familyStudents.familyId, by.familyId), eq(familyStudents.status, 'active')));
-  const ids = new Set(followed.map((f) => f.studentId));
+  // a parent invites only to the children they see (7.6): never a way to a child kept from them
+  const seen = await seenBy(db, by);
+  const ids = new Set(followed.map((f) => f.studentId).filter((id) => sees(seen, id)));
   if (studentIds.some((id) => !ids.has(id))) throw new HttpError(404, 'not_found', 'No such child in this family');
   const code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
   const expiresAt = new Date(now.getTime() + TTL_MS);

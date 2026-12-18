@@ -10,6 +10,8 @@ import {
   users,
 } from '../db/schema';
 import { HttpError } from '../http/errors';
+import { seenBy } from './access';
+import type { Manager } from './access';
 import { ensureDefaultRules } from './rules';
 import type { MemberRole } from './rules';
 
@@ -35,10 +37,21 @@ async function otherAdmins(db: Db, familyId: string, userId: string): Promise<nu
 
 /**
  * Simple mode for a student member (design.md 5.7: set by a parent or the student). It is the student's own setting,
- * so it follows them into every family they are in. Only a student has it.
+ * so it follows them into every family they are in. Only a student has it; a parent switches it only for a child they
+ * see (7.6), and a student member kept from them is "no such member", as Family does not list them.
  */
-export async function setStudentUiMode(db: Db, familyId: string, userId: string, uiMode: 'full' | 'simple') {
+export async function setStudentUiMode(db: Db, by: Manager, userId: string, uiMode: 'full' | 'simple') {
+  const { familyId } = by;
   const m = await membership(db, familyId, userId);
+  const seen = await seenBy(db, by);
+  if (seen) {
+    const theirs = await db
+      .select({ studentId: userStudentAccess.studentId })
+      .from(userStudentAccess)
+      .where(and(eq(userStudentAccess.familyId, familyId), eq(userStudentAccess.userId, userId)));
+    if (m.role === 'student' && !theirs.some((t) => seen.has(t.studentId)))
+      throw new HttpError(404, 'not_found', 'No such member');
+  }
   if (m.role !== 'student') throw new HttpError(400, 'not_a_student', 'Simple mode is for a student member');
   await db.update(users).set({ uiMode }).where(eq(users.id, userId));
 }
@@ -79,6 +92,14 @@ export async function changeMember(
         .delete(userStudentAccess)
         .where(and(eq(userStudentAccess.familyId, familyId), eq(userStudentAccess.userId, userId)));
       for (const studentId of change.studentIds)
+        await tx.insert(userStudentAccess).values({ userId, familyId, studentId }).onConflictDoNothing();
+    } else if (roleChanged && role === 'admin') {
+      // the admin manages every child of the family (7.6): a new admin sees them all, like the one who made the family
+      const followed = await tx
+        .select({ studentId: familyStudents.studentId })
+        .from(familyStudents)
+        .where(and(eq(familyStudents.familyId, familyId), inArray(familyStudents.status, ['active', 'stopped'])));
+      for (const { studentId } of followed)
         await tx.insert(userStudentAccess).values({ userId, familyId, studentId }).onConflictDoNothing();
     }
     if (change.studentIds || roleChanged) {

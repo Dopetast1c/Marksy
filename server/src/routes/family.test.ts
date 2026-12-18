@@ -413,6 +413,51 @@ describe('family', () => {
     expect((await student.delete(`/api/family/members/${kidUser!.id}`)).status).toBe(204);
   });
 
+  it('a parent narrowed to one child sees, invites to and switches only that child (design.md 7.6)', async () => {
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const shown = first.students[0]!;
+    const kept = first.students[1]!;
+    await agentWith()
+      .post(`/api/invites/${await invite(mama, 'student', [kept.id])}/accept`)
+      .send({ login: 'kept-kid@example.com', password: 'correct horse battery', displayName: 'Ученик' });
+    const step = agentWith();
+    await step
+      .post(`/api/invites/${await invite(mama, 'parent')}/accept`)
+      .send({ login: 'step@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    const [stepUser] = await db.select().from(users).where(eq(users.login, 'step@example.com'));
+    const [keptKid] = await db.select().from(users).where(eq(users.login, 'kept-kid@example.com'));
+    expect((await mama.patch(`/api/family/members/${stepUser!.id}`).send({ studentIds: [shown.id] })).status).toBe(204);
+
+    // Family lists only the child they see, and names no other child anywhere
+    const view = (await step.get('/api/family')).body as {
+      children: { studentId: string }[];
+      members: { userId: string; studentIds: string[] }[];
+      accounts: { studentIds: string[] }[];
+    };
+    expect(view.children.map((c) => c.studentId)).toEqual([shown.id]);
+    expect(view.members.map((m) => m.userId)).not.toContain(keptKid!.id);
+    expect(JSON.stringify([view.members, view.accounts])).not.toContain(kept.id);
+    // the admin still sees everyone
+    expect((await mama.get('/api/family')).body.children).toHaveLength(2);
+
+    // an invite never reaches a child kept from them: not by name, not by "every child"
+    expect((await step.post('/api/family/invites').send({ role: 'parent', studentIds: [kept.id] })).status).toBe(404);
+    expect((await step.post('/api/family/invites').send({ role: 'student', studentIds: [kept.id] })).status).toBe(404);
+    expect((await step.post('/api/family/invites').send({ role: 'parent' })).status).toBe(201);
+    const made = await db.select().from(invites).where(eq(invites.createdBy, stepUser!.id));
+    expect(made.map((i) => i.studentIds)).toEqual([[shown.id]]);
+
+    // the kept child's simple mode is not theirs to switch
+    expect((await step.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(404);
+    expect((await mama.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(204);
+
+    // made an admin, they see every child of the family
+    expect((await mama.patch(`/api/family/members/${stepUser!.id}`).send({ role: 'admin' })).status).toBe(204);
+    expect((await step.get('/api/family')).body.children).toHaveLength(2);
+    expect((await step.get(`/api/students/${kept.id}/periods`)).status).toBe(200);
+  });
+
   it('export: the family and its children, no credentials, no other family; erase after typing the name', async () => {
     const mama = agentWith();
     const first = await connectFamily(mama);

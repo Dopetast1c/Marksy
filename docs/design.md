@@ -563,7 +563,7 @@ Marksy login and password only; verified against `users.password_hash`. e-school
 ### 7.6 Authorization
 
 - Every `/api/students/:id/*` route checks that the user is a member of the current family, that the family's `family_students` link to the child is active, and `user_student_access`. Family-owned rows are filtered by the current family; child-owned rows by the child.
-- `/api/family/students/:id` and its `/sync`: the admin for every child of the family, a parent only for a child in their `user_student_access` (404 otherwise, as for a child the family does not follow).
+- A parent manages only the children in their `user_student_access`; the admin, every child of the family (a member made admin is given access to every child) (`server/src/family/access.ts`). For a parent, Family (`GET /api/family`) lists only those children and names no other child in a member's or a login's children (a student member who is a kept child is not listed); an invite names only those children (an invite naming none means all of them, not every child of the family); a child's numbers and sync mode (`/api/family/students/:id`, `/sync`) and a student member's simple mode answer 404 otherwise, as for a child the family does not follow.
 - `POST /api/sync/run`, `POST /api/sync/rescan`: `admin` and `parent`. Family management, invites, diary accounts: `admin` (parents may invite if the admin enables it; default on).
 - All API routes except `/api/auth/login`, `/api/auth/connect`, `/api/invites/:code`, `/api/health` and `/api/docs` require a session.
 - Rate limits: login 5 failed tries per 15 minutes per IP and per login (in memory: one process); sync and rescan share the login budget of the diary account (manifest `minLoginIntervalMinutes`) (section 10).
