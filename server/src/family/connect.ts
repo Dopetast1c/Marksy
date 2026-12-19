@@ -155,7 +155,8 @@ export async function connectDiary(deps: ConnectDeps, input: ConnectInput): Prom
             login: nu.login.trim(),
             displayName: nu.displayName.trim(),
             passwordHash: passwordHash!,
-            ...(nu.locale && { locale: nu.locale }),
+            // the form sends the language in use (else the browser's); without one, English, never the column's default
+            locale: nu.locale ?? 'en',
           })
           .returning();
         userId = user!.id;

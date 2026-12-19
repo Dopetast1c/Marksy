@@ -36,7 +36,8 @@ describe('the login screen', () => {
       providerId: 'demo-full',
       credentials: { login: 'diary-user', password: 'x' },
       role: 'parent',
-      user: { login: 'parent@example.com', password: 'correct horse battery', displayName: 'Мама' },
+      // the language in use names the family's tag presets (design.md 6.3)
+      user: { login: 'parent@example.com', password: 'correct horse battery', displayName: 'Мама', locale: 'en' },
       consentVersion: CONSENT_VERSION,
     });
     // a child another family follows: the choice, "From your own family" (match.follow) by default

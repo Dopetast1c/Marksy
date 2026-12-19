@@ -51,10 +51,14 @@ describe('auth: connect, login, logout, me', () => {
     expect(JSON.stringify(res.body)).not.toContain('diary-pw-123');
     expect(account!.credentialsEnc!.toString('latin1')).not.toContain('diary-pw-123');
     expect((await agent.get('/api/auth/me')).body.user.login).toBe('parent@example.com');
-    // the tag presets: once, named in the interface language (ru by default), with the diary's stems (design.md 6.3)
+    // the tag presets: once, named in the interface language (English when the request names none, never the
+    // column's default), with the diary's stems (design.md 6.3)
+    expect(res.body.user.locale).toBe('en');
     const tags = await db.select().from(lessonTags);
     expect(tags.map((t) => t.presetKey).sort()).toEqual(['bring', 'essay', 'poem', 'project', 'test']);
-    expect(tags.find((t) => t.presetKey === 'test')!.name).toBe('Контрольная');
+    const test = tags.find((t) => t.presetKey === 'test')!;
+    expect(test.name).toBe('Test');
+    expect(test.keywords).toContain('контрольн');
   });
 
   it('a family that connects in English gets English tag names, with the diary’s own stems', async () => {
