@@ -46,5 +46,8 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // half the cores: with one jsdom per core, a screen under the full `pnpm check` could take longer than the one
+    // second a findBy waits, and a test failed on the machine's load (never fixed with a longer timeout)
+    maxWorkers: '50%',
   },
 }));
