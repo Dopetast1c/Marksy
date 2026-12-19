@@ -29,6 +29,8 @@ export async function linkFamily(
   familyId: string,
   studentId: string,
   now: Date,
+  /** who brought the child in (connected the diary): they see the child even when narrowed (welcomeChild) */
+  by?: string,
 ): Promise<'new' | 'kept' | 'restored'> {
   const [existing] = await db
     .select({ status: familyStudents.status })
@@ -43,7 +45,7 @@ export async function linkFamily(
     return 'restored';
   }
   await db.insert(familyStudents).values({ familyId, studentId, status: 'active', linkedAt: now });
-  await welcomeChild(db, familyId, studentId);
+  await welcomeChild(db, familyId, studentId, by);
   const others = await db
     .select({ familyId: familyStudents.familyId })
     .from(familyStudents)

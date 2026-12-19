@@ -476,6 +476,43 @@ describe('family', () => {
     expect((await step.get(`/api/students/${kept.id}/periods`)).status).toBe(200);
   });
 
+  it('a child to choose about is for whom sees every child; a new child is not given to a narrowed parent', async () => {
+    // the other family follows p-1 first, so the demo family's login shows it as a choice
+    await secondFamily();
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const shared = first.connect.matches[0]!.studentId;
+    const join = async (login: string) => {
+      const agent = agentWith();
+      await agent
+        .post(`/api/invites/${await invite(mama, 'parent')}/accept`)
+        .send({ login, password: 'correct horse battery', displayName: 'Родитель' });
+      const [user] = await db.select().from(users).where(eq(users.login, login));
+      return { agent, id: user!.id };
+    };
+    const whole = await join('whole@example.com');
+    const step = await join('step@example.com');
+    expect((await mama.patch(`/api/family/members/${step.id}`).send({ studentIds: [] })).status).toBe(204);
+
+    // the narrowed parent neither sees the choice nor can make it
+    expect((await step.agent.get('/api/family')).body.matches).toEqual([]);
+    const url = `/api/family/accounts/${first.connect.accountId}/matches/${shared}`;
+    expect((await step.agent.post(url).send({ action: 'follow' })).status).toBe(404);
+    expect((await whole.agent.get('/api/family')).body.matches).toHaveLength(1);
+
+    // the admin follows: the admin and the parent who sees every child get the child, the narrowed parent does not
+    expect((await mama.post(url).send({ action: 'follow' })).body).toEqual({ outcome: 'followed' });
+    const seen = async (userId: string) =>
+      (await db.select().from(userStudentAccess).where(eq(userStudentAccess.userId, userId))).map((a) => a.studentId);
+    expect(await seen(whole.id)).toContain(shared);
+    expect(await seen(step.id)).toEqual([]);
+    expect((await step.agent.get('/api/family')).body.children).toEqual([]);
+
+    // a stopped child's numbers are not stored, as its sync mode is not (they would act only after "Follow again")
+    expect((await mama.delete(`/api/family/students/${shared}`)).body).toEqual({ outcome: 'stopped' });
+    expect((await mama.patch(`/api/family/students/${shared}`).send({ settings: { callAfter: 5 } })).status).toBe(404);
+  });
+
   it('an invite of a member who has left the family is gone', async () => {
     const mama = agentWith();
     await connectFamily(mama);

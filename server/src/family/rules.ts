@@ -5,6 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { alertRules, memberships, students, userStudentAccess } from '../db/schema';
 import { studentScale } from '../students/scale';
+import { familyChildren } from './access';
 
 // The default notification rules (docs/design.md 11 and 5.6): one set per user and child, on that child's scale
 // (6.4, D53), created when the user joins a family and, for every member, when a child comes into it (7.1). A student
@@ -115,14 +116,26 @@ export async function rulesForMember(db: Db, userId: string, familyId: string, r
 
 /**
  * A child came into the family (a new diary, "From your own family" (match.follow), a child appearing in a connected
- * account):
- * every admin and parent sees the child (their default, design.md 7.1) and gets the default rules about them.
+ * account): every admin, every parent who sees all the family's other children (their default, design.md 7.1) and the
+ * person who brought the child (`by`, who connected the diary) see the child and get the default rules about them. A
+ * parent the admin narrowed to some children is not given a new one (7.6); the admin adds them if they should.
  */
-export async function welcomeChild(db: Db, familyId: string, studentId: string): Promise<void> {
-  const adults = await db
+export async function welcomeChild(db: Db, familyId: string, studentId: string, by?: string): Promise<void> {
+  const members = await db
     .select({ userId: memberships.userId, role: memberships.role })
     .from(memberships)
     .where(and(eq(memberships.familyId, familyId), inArray(memberships.role, ['admin', 'parent'])));
+  const others = await familyChildren(db, familyId, studentId);
+  const access = await db
+    .select({ userId: userStudentAccess.userId, studentId: userStudentAccess.studentId })
+    .from(userStudentAccess)
+    .where(eq(userStudentAccess.familyId, familyId));
+  const adults = members.filter(
+    (a) =>
+      a.role === 'admin' ||
+      a.userId === by ||
+      others.every((id) => access.some((x) => x.userId === a.userId && x.studentId === id)),
+  );
   for (const a of adults) {
     await db.insert(userStudentAccess).values({ userId: a.userId, familyId, studentId }).onConflictDoNothing();
     await ensureDefaultRules(db, { userId: a.userId, familyId, studentId, role: a.role });

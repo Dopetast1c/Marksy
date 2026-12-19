@@ -192,7 +192,7 @@ export async function connectDiary(deps: ConnectDeps, input: ConnectInput): Prom
           children.push({ studentId: student.id, outcome: 'match' });
           continue;
         }
-        await linkFamily(tx, familyId, student.id, now);
+        await linkFamily(tx, familyId, student.id, now, userId);
         await rebalance(tx, student.id, now);
         children.push({ studentId: student.id, outcome: 'linked' });
       }
