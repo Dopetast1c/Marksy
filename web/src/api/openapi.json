@@ -10734,6 +10734,114 @@
         }
       }
     },
+    "/api/students/{id}/tags": {
+      "get": {
+        "summary": "The tags the child’s lessons show, for the mark filter (filter.tags): enabled, for this child; a student’s families’ same tags as one",
+        "tags": [
+          "tags"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "normal",
+                              "important"
+                            ]
+                          },
+                          "presetKey": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "prepDays": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "icon",
+                          "tone",
+                          "presetKey",
+                          "prepDays"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "tags"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such child",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/students/{id}/tags/check": {
       "post": {
         "summary": "\"Check on the timetable\" (tagEdit.check): where a draft tag would land on the child’s lessons in the next two weeks; nothing is stored",

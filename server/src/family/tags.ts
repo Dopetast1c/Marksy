@@ -1,8 +1,9 @@
-import { addDays, matchTags, presetTags } from '@marksy/core';
+import { addDays, matchTags, MAX_HOMEWORK_DAYS, presetTags } from '@marksy/core';
 import type { HomeworkSemantics, ISODate, MatchLesson, MatchTag, TagHitDraft } from '@marksy/core';
 import { getProvider } from '@marksy/registry';
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Db as Pool } from '../db/client';
+import { readRetention } from '../retention';
 import type { Tx } from '../sync/upsert';
 import {
   diaryAccounts,
@@ -21,10 +22,11 @@ import {
 // sync of the child, when a tag changes, when a lesson will not take place or is back, and when the child's link to the
 // family changes. Recomputing is idempotent and sends nothing: tags never notify (notification rules do, M9).
 
-/** Hits due from this many days back are matched again; older ones stay as they were until retention takes them */
-export const HIT_WINDOW_DAYS = 14;
-/** Homework set this many days before the window can still be due inside it */
-const SOURCE_DAYS = 21;
+/**
+ * Hits due from this many days back are matched again: as long as retention keeps them, so every stored hit is what
+ * matching says today and a mark's tags (matched on read, students/tags.ts) equal its lesson's hits.
+ */
+export const hitWindowDays = () => readRetention().tagHitsDays;
 
 /** The database or a transaction of it: the seed and the jobs copy presets inside theirs */
 type Db = Pool | Tx;
@@ -147,7 +149,8 @@ export async function semanticsOf(db: Db, studentId: string): Promise<HomeworkSe
 
 /**
  * Where these tags land in a child's lessons from `from` to `to`, without storing anything: the live check of the
- * tag editor and the tags of marks over any period. Homework set before `from` is read too.
+ * tag editor, the tags of marks over any period and, stored, the hits (recomputeTagHits): one matching for all of
+ * them. Homework set up to MAX_HOMEWORK_DAYS before `from` is read too, so the window never changes a hit.
  */
 export async function liveHits(
   db: Db,
@@ -156,13 +159,13 @@ export async function liveHits(
   range: { from: ISODate; to?: ISODate },
 ): Promise<TagHitDraft[]> {
   if (!tags.length) return [];
-  const lessonsIn = await lessonsForMatching(db, studentId, addDays(range.from, -SOURCE_DAYS), range.to);
+  const lessonsIn = await lessonsForMatching(db, studentId, addDays(range.from, -MAX_HOMEWORK_DAYS), range.to);
   const hits = matchTags(tags, lessonsIn, studentId, await semanticsOf(db, studentId));
   return hits.filter((h) => h.dueDate >= range.from && (!range.to || h.dueDate <= range.to));
 }
 
 /**
- * Recomputes one family's hits for one child from HIT_WINDOW_DAYS ago on: the family's tags against the child's
+ * Recomputes one family's hits for one child from hitWindowDays() ago on: the family's tags against the child's
  * lessons while the family follows the child (an active link), none otherwise. Hits that no longer match get
  * removed_at; a hit that matches again is the same row, back.
  */
@@ -172,7 +175,7 @@ export async function recomputeTagHits(
   studentId: string,
   now = new Date(),
 ): Promise<{ hits: number; removed: number }> {
-  const from = addDays(isoDay(now), -HIT_WINDOW_DAYS);
+  const from = addDays(isoDay(now), -hitWindowDays());
   const [link] = await db
     .select({ status: familyStudents.status })
     .from(familyStudents)

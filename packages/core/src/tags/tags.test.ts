@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containsKeyword, matchTags, snippetOf } from './match';
+import { containsKeyword, MAX_HOMEWORK_DAYS, matchTags, snippetOf } from './match';
 import type { MatchLesson, MatchTag } from './match';
 import { hasPresets, PRESET_WORDS, presetTags } from './presets';
 
@@ -138,6 +138,16 @@ describe('matchTags', () => {
       dueLessonId: 'dated',
       sourceLessonId: 'set',
     });
+  });
+
+  it('homework counts for a lesson at most MAX_HOMEWORK_DAYS after it was set', () => {
+    const lessons = (due: string) => [
+      lesson('set', '2026-09-01', { homework: 'стих', homeworkDueDate: due }),
+      lesson('due', due),
+    ];
+    expect(matchTags([tag()], lessons('2026-10-06'), 'kid', 'assigned-at-lesson')).toHaveLength(1);
+    expect(matchTags([tag()], lessons('2026-10-07'), 'kid', 'assigned-at-lesson')).toEqual([]);
+    expect(MAX_HOMEWORK_DAYS).toBe(35);
   });
 
   it('no next lesson in the timetable: no hit yet', () => {

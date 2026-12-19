@@ -1,5 +1,5 @@
 import type { DateRange, ISODate } from '@marksy/core';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { familyStudents, lessons, lessonTagHits, lessonTags, memberships } from '../db/schema';
 import { liveHits, matchTagOf } from '../family/tags';
@@ -28,10 +28,13 @@ export interface TagHit {
   snippet: string | null;
 }
 
+type TagRow = typeof lessonTags.$inferSelect;
+
 /**
  * Whose tags show on the child's lessons: the current family's, and for a student who is a member of several families
  * that follow them, each of those families' (they are about the student's own lessons). An adult sees only the current
- * family's tags (D54): another household's tags never reach them.
+ * family's tags (D54): another household's tags never reach them. The current family first, the others in a fixed
+ * order.
  */
 export async function tagFamilies(db: Db, ctx: ChildContext): Promise<string[]> {
   if (ctx.role !== 'student') return [ctx.familyId];
@@ -45,35 +48,123 @@ export async function tagFamilies(db: Db, ctx: ChildContext): Promise<string[]> 
     .where(
       and(eq(memberships.userId, ctx.userId), eq(memberships.role, 'student'), eq(familyStudents.status, 'active')),
     );
-  return [...new Set([ctx.familyId, ...rows.map((r) => r.familyId)])];
+  const others = rows.map((r) => r.familyId).filter((f) => f !== ctx.familyId);
+  return [ctx.familyId, ...[...new Set(others)].sort()];
 }
+
+/** A tag as the child's lessons show it: for a student in several families, the same tag of each is one */
+export interface ShownTag extends TagRef {
+  /** the stricter of the merged tags': the larger, the day before (1) standing for none; null when none has any */
+  prepDays: number | null;
+}
+
+export interface ShownTags {
+  /** what the child's lessons show, in the families' order */
+  list: ShownTag[];
+  /** the shown tag each family tag is part of */
+  of: Map<string, ShownTag>;
+  /** the family tags themselves, for matching */
+  rows: TagRow[];
+}
+
+/** The same tag in two families: the same preset, or for a tag of the family's own the same name */
+const sameTag = (t: TagRow) => (t.presetKey ? `preset:${t.presetKey}` : `name:${t.name.trim().toLocaleLowerCase()}`);
+
+const stricterPrep = (a: number | null, b: number | null) =>
+  a === null && b === null ? null : Math.max(a ?? 1, b ?? 1);
+
+/**
+ * The enabled tags on the child's lessons, of every family in tagFamilies, that apply to this child. For a student in
+ * several families the same tag of each (sameTag) is merged into one under the current family's (or the first
+ * family's) id, name and icon, with the stricter settings: important wins, the larger prep days. Tags of one family
+ * never merge with each other, and an adult has one family, so this changes only a student's view.
+ */
+export async function shownTags(db: Db, ctx: ChildContext): Promise<ShownTags> {
+  const families = await tagFamilies(db, ctx);
+  const rows = (
+    await db
+      .select()
+      .from(lessonTags)
+      .where(and(inArray(lessonTags.familyId, families), eq(lessonTags.enabled, true)))
+      .orderBy(asc(lessonTags.createdAt), asc(lessonTags.id))
+  )
+    .filter((t) => t.studentIds === null || t.studentIds.includes(ctx.student.id))
+    .sort((a, b) => families.indexOf(a.familyId) - families.indexOf(b.familyId));
+  const groups: { key: string; families: Set<string>; tag: ShownTag }[] = [];
+  const of = new Map<string, ShownTag>();
+  for (const t of rows) {
+    const key = sameTag(t);
+    const into = groups.find((g) => g.key === key && !g.families.has(t.familyId));
+    if (into) {
+      into.families.add(t.familyId);
+      if (t.tone === 'important') into.tag.tone = 'important';
+      into.tag.prepDays = stricterPrep(into.tag.prepDays, t.prepDays);
+      of.set(t.id, into.tag);
+      continue;
+    }
+    const tag: ShownTag = {
+      id: t.id,
+      name: t.name,
+      icon: t.icon,
+      tone: t.tone,
+      presetKey: t.presetKey,
+      prepDays: t.prepDays,
+    };
+    groups.push({ key, families: new Set([t.familyId]), tag });
+    of.set(t.id, tag);
+  }
+  return { list: groups.map((g) => g.tag), of, rows };
+}
+
+/** The shown tags' ids for these (a shown tag's own id, or any family tag merged into it) */
+export const shownIds = (shown: ShownTags, ids: readonly string[]) => [
+  ...new Set(ids.map((id) => shown.of.get(id)?.id).filter((x): x is string => !!x)),
+];
+
+/**
+ * Hits merged as shown: each hit under its shown tag, one per shown tag and due lesson (the current family's when
+ * both families have one); hits of tags not shown (switched off, not for this child) are left out.
+ */
+export function mergeHits<H extends { tagId: string; dueLessonId: string }>(shown: ShownTags, hits: readonly H[]) {
+  const out = new Map<string, H & { shown: ShownTag }>();
+  for (const h of hits) {
+    const tag = shown.of.get(h.tagId);
+    if (!tag) continue;
+    const key = `${tag.id}|${h.dueLessonId}`;
+    const was = out.get(key);
+    if (!was || (h.tagId === tag.id && was.tagId !== tag.id)) out.set(key, { ...h, shown: tag });
+  }
+  return [...out.values()];
+}
+
+export const refOfShown = ({ id, name, icon, tone, presetKey }: ShownTag): TagRef => ({
+  id,
+  name,
+  icon,
+  tone,
+  presetKey,
+});
 
 /** Whether a mark (by its lesson) passes the mark filter (MarkFilter, 5.3) */
 export type MarkPass = (m: { lessonId: string | null }) => boolean;
 
 /**
- * The family's tags on each of a child's lessons, by lesson id, computed from the lessons themselves: stored hits are
- * kept 30 days after their lesson (retention), while the mark filter spans whole periods. Only the family's enabled
- * tags that apply to this child.
+ * The tags shown on each of a child's lessons, by lesson id, matched from the lessons themselves by the same matching
+ * that stores the hits (liveHits): stored hits are kept 30 days after their lesson, while the mark filter spans whole
+ * periods. Inside that window a lesson's tags here equal its stored hits.
  */
 export async function lessonTagsIn(
   db: Db,
   ctx: ChildContext,
   range: { from: string; to: string } = { from: '2000-01-01', to: ctx.today },
-): Promise<Map<string, string[]>> {
-  const tags = (
-    await db
-      .select()
-      .from(lessonTags)
-      .where(and(inArray(lessonTags.familyId, await tagFamilies(db, ctx)), eq(lessonTags.enabled, true)))
-  )
-    .filter((t) => t.studentIds === null || t.studentIds.includes(ctx.student.id))
-    .map(matchTagOf);
+  shown?: ShownTags,
+): Promise<{ byLesson: Map<string, string[]>; shown: ShownTags }> {
+  const s = shown ?? (await shownTags(db, ctx));
   const byLesson = new Map<string, string[]>();
-  if (!tags.length) return byLesson;
-  for (const h of await liveHits(db, ctx.student.id, tags, range as { from: ISODate; to: ISODate }))
-    byLesson.set(h.dueLessonId, [...(byLesson.get(h.dueLessonId) ?? []), h.tagId]);
-  return byLesson;
+  if (!s.rows.length) return { byLesson, shown: s };
+  const hits = await liveHits(db, ctx.student.id, s.rows.map(matchTagOf), range as { from: ISODate; to: ISODate });
+  for (const h of mergeHits(s, hits)) byLesson.set(h.dueLessonId, [...(byLesson.get(h.dueLessonId) ?? []), h.shown.id]);
+  return { byLesson, shown: s };
 }
 
 /** A mark passes when its lesson carries any (or all) of the tags asked for */
@@ -91,20 +182,30 @@ export async function markPassOf(
 ): Promise<MarkPass> {
   if (q.comments === 'only') return () => false;
   if (!q.tags?.length) return () => true;
-  const wanted = q.tags;
-  const byLesson = await lessonTagsIn(db, ctx);
-  return (m) => !!m.lessonId && tagsPass(byLesson.get(m.lessonId), wanted, q.tagMode ?? 'any');
+  const { byLesson, shown } = await lessonTagsIn(db, ctx);
+  const pass = tagFilter(shown, q.tags, q.tagMode ?? 'any');
+  return (m) => !!m.lessonId && pass(byLesson.get(m.lessonId));
+}
+
+/** Whether a lesson's shown tags pass the tags asked for; a tag the child's lessons do not show is on no lesson */
+export function tagFilter(shown: ShownTags, asked: readonly string[], mode: 'any' | 'all') {
+  const wanted = shownIds(shown, asked);
+  const unknown = asked.some((id) => !shown.of.has(id));
+  if (!wanted.length || (mode === 'all' && unknown)) return () => false;
+  return (has: readonly string[] | undefined) => tagsPass(has, wanted, mode);
 }
 
 /**
- * The family's tag hits touching a range: due at a lesson of the range, or set at one (for "Set: …", lesson.taggedHomework). Materialised at
- * and recomputed (family/tags.ts). Only the current family's tags (D54: tags are a household's), and for a student
- * those of each family of theirs (tagFamilies).
+ * The tag hits touching a range: due at a lesson of the range, or set at one (for "Set: …", lesson.taggedHomework).
+ * Materialised and recomputed (family/tags.ts). Only the current family's tags (D54: tags are a household's), and for
+ * a student those of each family of theirs, merged (shownTags).
  */
 export async function tagHitsIn(db: Db, ctx: ChildContext, range: DateRange, lessonIds: readonly string[]) {
+  const shown = await shownTags(db, ctx);
+  if (!shown.rows.length) return [];
   const families = await tagFamilies(db, ctx);
   const rows = await db
-    .select({ hit: lessonTagHits, tag: lessonTags })
+    .select({ hit: lessonTagHits })
     .from(lessonTagHits)
     .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
     .where(
@@ -113,21 +214,25 @@ export async function tagHitsIn(db: Db, ctx: ChildContext, range: DateRange, les
         // the tag too: a hit can never show another household's tag by name
         eq(lessonTags.familyId, lessonTagHits.familyId),
         eq(lessonTagHits.studentId, ctx.student.id),
-        eq(lessonTags.enabled, true),
         isNull(lessonTagHits.removedAt),
       ),
     );
-  const touching = rows.filter(
-    (r) =>
-      (r.hit.dueDate >= range.from && r.hit.dueDate <= range.to) ||
-      (r.hit.sourceLessonId && lessonIds.includes(r.hit.sourceLessonId)),
+  const touching = mergeHits(
+    shown,
+    rows
+      .map((r) => r.hit)
+      .filter(
+        (h) =>
+          (h.dueDate >= range.from && h.dueDate <= range.to) ||
+          (h.sourceLessonId && lessonIds.includes(h.sourceLessonId)),
+      ),
   );
-  const sourceIds = [...new Set(touching.map((r) => r.hit.sourceLessonId).filter((x): x is string => !!x))];
+  const sourceIds = [...new Set(touching.map((h) => h.sourceLessonId).filter((x): x is string => !!x))];
   const sources = sourceIds.length
     ? await db.select({ id: lessons.id, date: lessons.date }).from(lessons).where(inArray(lessons.id, sourceIds))
     : [];
-  return touching.map(({ hit, tag }): TagHit => ({
-    tag: { id: tag.id, name: tag.name, icon: tag.icon, tone: tag.tone, presetKey: tag.presetKey },
+  return touching.map((hit): TagHit => ({
+    tag: refOfShown(hit.shown),
     dueLessonId: hit.dueLessonId,
     dueDate: hit.dueDate,
     sourceLessonId: hit.sourceLessonId,

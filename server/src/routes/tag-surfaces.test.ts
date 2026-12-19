@@ -1,9 +1,18 @@
-import { and, asc, desc, eq, gt, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
 import { resetDb, testDb } from '../../test/db';
-import { familyStudents, lessons, lessonTags, marks, memberships, users } from '../db/schema';
+import {
+  familyStudents,
+  lessonOverrides,
+  lessons,
+  lessonTagHits,
+  lessonTags,
+  marks,
+  memberships,
+  users,
+} from '../db/schema';
 import { recomputeStudentTags } from '../family/tags';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoFamilyId, demoStudents, seedDemo } from '../seed/seed';
 
@@ -30,6 +39,12 @@ const attentionOf = async (a: Agent, studentId: string) => {
   const res = await a.get(`/api/students/${studentId}/overview?period=week`);
   expect(res.status).toBe(200);
   return res.body.attention as Event[];
+};
+/** Attention (screen.events) as a whole; Home shows its first five */
+const allEventsOf = async (a: Agent, studentId: string) => {
+  const res = await a.get(`/api/students/${studentId}/events?period=week`);
+  expect(res.status).toBe(200);
+  return res.body.items as Event[];
 };
 /** The tag's whole body for PUT, from its row */
 const bodyOf = (t: typeof lessonTags.$inferSelect) => ({
@@ -192,19 +207,11 @@ describe('households', () => {
   });
 
   it('a student who is a member of two families sees both families’ tags on their own lessons; their parents do not', async () => {
-    // the second household follows Milena too, and Milena is a student member there
-    const [other] = await db
-      .select({ familyId: memberships.familyId })
-      .from(memberships)
-      .innerJoin(users, eq(users.id, memberships.userId))
-      .where(eq(users.login, DEMO_LOGINS.otherParent));
-    const [milenaUser] = await db.select().from(users).where(eq(users.login, DEMO_LOGINS.student));
-    await db.insert(familyStudents).values({ familyId: other!.familyId, studentId: milena.id, linkedAt: NOW });
-    await db.insert(memberships).values({ userId: milenaUser!.id, familyId: other!.familyId, role: 'student' });
+    const other = await secondFamilyFollowsMilena();
     const [next] = await lessonsAhead();
     await db.update(lessons).set({ topic: 'Клей и ножницы' }).where(eq(lessons.id, next!.id));
     await db.insert(lessonTags).values({
-      familyId: other!.familyId,
+      familyId: other,
       name: 'Их тег',
       keywords: ['клей'],
       fields: ['topic'],
@@ -220,5 +227,160 @@ describe('households', () => {
     };
     expect(await lessonTagsOf(await signIn(DEMO_LOGINS.student))).toContain('Их тег');
     expect(await lessonTagsOf(await signIn(DEMO_LOGINS.parent))).not.toContain('Их тег');
+  });
+
+  it('merges the same tag of a student’s two families into one, with the stricter settings', async () => {
+    const other = await secondFamilyFollowsMilena();
+    const ahead = await lessonsAhead();
+    const next = ahead[0]!;
+    const far = ahead.find((l) => l.date >= '2026-10-21')!;
+    expect(far).toBeDefined();
+    await db.update(lessons).set({ topic: 'Контрольная работа: клей' }).where(eq(lessons.id, next.id));
+    await db.update(lessons).set({ topic: 'Стихи о осени' }).where(eq(lessons.id, far.id));
+    // the family's own tags: the same name (case and spaces aside) merges, another name stays apart
+    await db.insert(lessonTags).values([
+      { familyId, name: 'Клей', keywords: ['клей'], fields: ['topic'] },
+      { familyId: other, name: ' КЛЕЙ ', keywords: ['клей'], fields: ['topic'], tone: 'important' },
+      { familyId: other, name: 'Их тег', keywords: ['клей'], fields: ['topic'] },
+    ]);
+    // the other family gives poems more time
+    await db
+      .update(lessonTags)
+      .set({ prepDays: 10 })
+      .where(and(eq(lessonTags.familyId, other), eq(lessonTags.presetKey, 'poem')));
+    // a past marked lesson with a test
+    const [past] = await db
+      .select({ id: marks.id, lessonId: marks.lessonId })
+      .from(marks)
+      .where(and(eq(marks.studentId, milena.id), isNotNull(marks.lessonId), lte(marks.date, TODAY)))
+      .orderBy(desc(marks.date))
+      .limit(1);
+    await db.update(lessons).set({ topic: 'Контрольная работа №1' }).where(eq(lessons.id, past!.lessonId!));
+    await recomputeStudentTags(db, milena.id, NOW);
+    const [ourTest] = await db
+      .select()
+      .from(lessonTags)
+      .where(and(eq(lessonTags.familyId, familyId), eq(lessonTags.presetKey, 'test')));
+    const [theirTest] = await db
+      .select()
+      .from(lessonTags)
+      .where(and(eq(lessonTags.familyId, other), eq(lessonTags.presetKey, 'test')));
+
+    const student = await signIn(DEMO_LOGINS.student);
+    type Note = { tag: { id: string; name: string; tone: string } };
+    const lessonOf = async (a: Agent, day: string, id: string) => {
+      const res = await a.get(`/api/students/${milena.id}/schedule?day=${day}`);
+      expect(res.status).toBe(200);
+      return (res.body.days[0].lessons as { id: string; isTest: boolean; tags: Note[] }[]).find((l) => l.id === id)!;
+    };
+    // the lesson: one note per tag, the current family's test, the important one's tone
+    const shown = await lessonOf(student, next.date, next.id);
+    expect(shown.tags.map((n) => n.tag.name).sort()).toEqual(['Их тег', 'Клей', 'Контрольная']);
+    expect(shown.tags.find((n) => n.tag.name === 'Контрольная')!.tag.id).toBe(ourTest!.id);
+    expect(shown.tags.find((n) => n.tag.name === 'Клей')!.tag.tone).toBe('important');
+    expect(shown.isTest).toBe(true);
+
+    // the filter sheet lists each once; filtering by either family's test finds the mark, which carries it once
+    const list = (await student.get(`/api/students/${milena.id}/tags`)).body.tags as Tag[];
+    expect(list.filter((t) => t.presetKey === 'test')).toHaveLength(1);
+    expect(list.filter((t) => t.name.trim().toLocaleLowerCase() === 'клей')).toHaveLength(1);
+    expect(list.map((t) => t.name)).toContain('Их тег');
+    for (const id of [ourTest!.id, theirTest!.id]) {
+      const feed = await student.get(`/api/students/${milena.id}/marks?period=year&tags=${id}`);
+      const item = (feed.body.items as { id: string; tagIds: string[] }[]).find((i) => i.id === past!.id)!;
+      expect(item.tagIds).toEqual([ourTest!.id]);
+    }
+
+    // Attention and "In the timetable now": one row per tag; the poem from the larger prep days
+    const events = (await allEventsOf(student, milena.id)).filter((e) => e.kind === 'tag');
+    expect(events.filter((e) => e.link.lessonId === next.id).map((e) => e.facts.tag!.name)).toHaveLength(3);
+    expect(events.some((e) => e.link.lessonId === far.id)).toBe(true);
+    const now = (await student.get(`/api/students/${milena.id}/tag-hits`)).body.hits as {
+      lessonId: string;
+      tag: { name: string };
+    }[];
+    expect(now.filter((h) => h.lessonId === next.id && h.tag.name === 'Контрольная')).toHaveLength(1);
+
+    // the parents see their own family's tags only, with their own settings
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const theirs = await lessonOf(mama, next.date, next.id);
+    expect(theirs.tags.map((n) => n.tag.name).sort()).toEqual(['Клей', 'Контрольная']);
+    expect(theirs.tags.find((n) => n.tag.name === 'Клей')!.tag.tone).toBe('normal');
+    expect((await allEventsOf(mama, milena.id)).some((e) => e.link.lessonId === far.id)).toBe(false);
+  });
+});
+
+/** The second household follows Milena too, and Milena is a student member there; returns its id */
+async function secondFamilyFollowsMilena() {
+  const [other] = await db
+    .select({ familyId: memberships.familyId })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(eq(users.login, DEMO_LOGINS.otherParent));
+  const [milenaUser] = await db.select().from(users).where(eq(users.login, DEMO_LOGINS.student));
+  await db.insert(familyStudents).values({ familyId: other!.familyId, studentId: milena.id, linkedAt: NOW });
+  await db.insert(memberships).values({ userId: milenaUser!.id, familyId: other!.familyId, role: 'student' });
+  return other!.familyId;
+}
+
+describe('a mark’s tags and its lesson’s hits', () => {
+  it('are the same inside the hits’ 30 days: one matching, the same due lesson, the same lesson that won’t take place', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const recent = await db
+      .select({ id: marks.id, lessonId: marks.lessonId, date: marks.date })
+      .from(marks)
+      .where(
+        and(
+          eq(marks.studentId, milena.id),
+          isNotNull(marks.lessonId),
+          lte(marks.date, TODAY),
+          gte(marks.date, '2026-09-15'),
+        ),
+      )
+      .orderBy(desc(marks.date));
+    expect(recent.length).toBeGreaterThan(3);
+    const lessonIds = [...new Set(recent.map((m) => m.lessonId!))];
+    // tests on some lessons, a poem set as homework at a lesson before another, and a test on a lesson that won't take place
+    await db.update(lessons).set({ topic: 'Контрольная работа' }).where(eq(lessons.id, lessonIds[0]!));
+    await db.update(lessons).set({ topic: 'К/р №3' }).where(eq(lessons.id, lessonIds[2]!));
+    const [due] = await db.select().from(lessons).where(eq(lessons.id, lessonIds[1]!));
+    const [setAt] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.studentId, milena.id), eq(lessons.subjectId, due!.subjectId), lt(lessons.date, due!.date)))
+      .orderBy(desc(lessons.date))
+      .limit(1);
+    if (setAt) await db.update(lessons).set({ homework: 'выучить стихотворение' }).where(eq(lessons.id, setAt.id));
+    await db.update(lessons).set({ topic: 'Контрольная работа' }).where(eq(lessons.id, lessonIds[3]!));
+    await db
+      .insert(lessonOverrides)
+      .values({ studentId: milena.id, lessonId: lessonIds[3]!, cancelled: true, setAt: NOW });
+    await recomputeStudentTags(db, milena.id, NOW);
+
+    const feed = await mama.get(`/api/students/${milena.id}/marks?period=year&limit=200`);
+    expect(feed.status).toBe(200);
+    const items = feed.body.items as { type: string; id: string; tagIds: string[] }[];
+    const stored = await db
+      .select({ tagId: lessonTagHits.tagId, lessonId: lessonTagHits.dueLessonId })
+      .from(lessonTagHits)
+      .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
+      .where(
+        and(
+          eq(lessonTagHits.familyId, familyId),
+          eq(lessonTagHits.studentId, milena.id),
+          eq(lessonTags.enabled, true),
+          isNull(lessonTagHits.removedAt),
+        ),
+      );
+    let tagged = 0;
+    for (const m of recent) {
+      const shown = [...items.find((i) => i.id === m.id)!.tagIds].sort();
+      const hits = stored.filter((h) => h.lessonId === m.lessonId).map((h) => h.tagId);
+      expect(shown).toEqual([...new Set(hits)].sort());
+      if (shown.length) tagged++;
+    }
+    expect(tagged).toBeGreaterThan(0);
+    // the lesson that won't take place carries nothing either way
+    expect(stored.some((h) => h.lessonId === lessonIds[3])).toBe(false);
   });
 });

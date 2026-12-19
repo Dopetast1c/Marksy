@@ -1,9 +1,9 @@
 import { addDays, PRESET_KEYS, TAG_ICONS, TAG_LESSON_TYPES } from '@marksy/core';
 import type { ISODate } from '@marksy/core';
-import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { lessons, lessonTagHits, lessonTags } from '../db/schema';
+import { lessons, lessonTags } from '../db/schema';
 import { everyLinkedChild, seenBy } from '../family/access';
 import { liveHits, recomputeFamilyTags } from '../family/tags';
 import { memberOf } from '../http/context';
@@ -11,6 +11,8 @@ import type { AppDeps } from '../http/context';
 import { HttpError } from '../http/errors';
 import { route } from '../http/route';
 import { loadChild } from '../students/context';
+import { tagsAhead } from '../students/events';
+import { shownTags } from '../students/tags';
 
 // The family's tags (docs/design.md 6.3): Tags (tags.title) in More and the tag editor with its live check. Parents
 // and the admin edit the family's tags; a parent kept from a child neither sees nor names that child (a tag for that
@@ -128,6 +130,18 @@ const out = (t: TagRow, m: Member, seen: Seen): z.infer<typeof tagOut> => ({
   editable: editable(t, m, seen),
 });
 
+/** The presets in their own order, then the family's tags as they were added */
+const presetsFirst = <T extends { presetKey: string | null }>(tags: readonly T[]): T[] => {
+  const rank = (t: T) => {
+    const i = (PRESET_KEYS as readonly (string | null)[]).indexOf(t.presetKey);
+    return i < 0 ? PRESET_KEYS.length : i;
+  };
+  return tags
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i)
+    .map(({ t }) => t);
+};
+
 /** Unique keywords, the first spelling kept */
 const uniqueWords = (words: readonly string[]) => {
   const seen = new Set<string>();
@@ -188,13 +202,7 @@ export function tagRoutes(deps: AppDeps): Router {
         .from(lessonTags)
         .where(eq(lessonTags.familyId, m.familyId))
         .orderBy(asc(lessonTags.createdAt), asc(lessonTags.id));
-      // the presets in their own order, then the family's tags as they were added
-      const rank = (t: TagRow) => {
-        const i = (PRESET_KEYS as readonly (string | null)[]).indexOf(t.presetKey);
-        return i < 0 ? PRESET_KEYS.length : i;
-      };
-      const sorted = rows.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i);
-      return { tags: sorted.filter(({ t }) => visible(t, seen)).map(({ t }) => out(t, m, seen)) };
+      return { tags: presetsFirst(rows.filter((t) => visible(t, seen))).map((t) => out(t, m, seen)) };
     },
   );
 
@@ -325,32 +333,40 @@ export function tagRoutes(deps: AppDeps): Router {
     },
     async (req, { params, query }) => {
       const ctx = await loadChild(deps, req, params.id);
-      const to = addDays(ctx.today, query.days - 1);
-      const rows = await db
-        .select({ hit: lessonTagHits, tag: lessonTags })
-        .from(lessonTagHits)
-        .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
-        .innerJoin(lessons, eq(lessons.id, lessonTagHits.dueLessonId))
-        .where(
-          and(
-            eq(lessonTagHits.familyId, ctx.familyId),
-            eq(lessonTags.familyId, ctx.familyId),
-            eq(lessonTagHits.studentId, ctx.student.id),
-            eq(lessonTags.enabled, true),
-            isNull(lessonTagHits.removedAt),
-            isNull(lessons.removedAt),
-            gte(lessonTagHits.dueDate, ctx.today),
-            lte(lessonTagHits.dueDate, to),
-          ),
-        );
+      const ahead = await tagsAhead(db, ctx, query.days);
       return {
-        hits: await withLessons(
-          rows.map(({ hit, tag }) => ({
-            ...hit,
-            tag: { id: tag.id, name: tag.name, icon: tag.icon, tone: tag.tone, presetKey: tag.presetKey },
-          })),
-        ),
+        hits: ahead.map((h) => ({
+          tag: h.tag,
+          lessonId: h.lessonId,
+          date: h.date,
+          number: h.slot,
+          startTime: h.startTime,
+          subjectId: h.subjectId,
+          subjectName: h.subjectName,
+          field: h.field,
+          snippet: h.snippet,
+          sourceDate: h.sourceDate,
+        })),
       };
+    },
+  );
+
+  route(
+    r,
+    {
+      method: 'get',
+      path: '/api/students/:id/tags',
+      summary:
+        'The tags the child’s lessons show, for the mark filter (filter.tags): enabled, for this child; a student’s families’ same tags as one',
+      tags: ['tags'],
+      access: 'member',
+      params: z.object({ id }),
+      response: z.object({ tags: z.array(tagRef.extend({ prepDays: z.number().nullable() })) }),
+      errors: { 404: 'No such child' },
+    },
+    async (req, { params }) => {
+      const ctx = await loadChild(deps, req, params.id);
+      return { tags: presetsFirst((await shownTags(db, ctx)).list) };
     },
   );
 

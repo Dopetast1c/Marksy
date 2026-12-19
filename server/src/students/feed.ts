@@ -10,7 +10,7 @@ import { markChip, subjectRef, termRefOut } from '../routes/read-schemas';
 import type { ChildContext } from './context';
 import { absencesIn, chipOf, factOf, marksIn, refOf, refOrNull, remarksIn, subjectsOf } from './data';
 import { finalsOf, postedOn, termRef } from './finals';
-import { lessonTagsIn, tagsPass } from './tags';
+import { lessonTagsIn, tagFilter } from './tags';
 
 // The feed of Marks (screen.marks) and the timeline of a subject (docs/design.md 5.3, 5.4): marks by day, newest first; in a day the
 // finals card, the marks, the absences (quiet rows, never marks), the teacher's comments without a mark (D56), then
@@ -109,11 +109,12 @@ export async function feedItems(
   const subjectOk = (sid: string | null) => !opts.subjectId || sid === opts.subjectId;
   if (opts.comments !== 'only') {
     // a mark carries its lesson's tags (6.3); with tags asked for, only the marks whose lesson carries them
-    const byLesson = await lessonTagsIn(deps.db, ctx, range);
+    const { byLesson, shown } = await lessonTagsIn(deps.db, ctx, range);
+    const pass = opts.tags?.length ? tagFilter(shown, opts.tags, opts.tagMode ?? 'any') : null;
     for (const m of await marksIn(deps.db, ctx.student.id, range)) {
       if (!subjectOk(m.subjectId)) continue;
       const tagIds = (m.lessonId && byLesson.get(m.lessonId)) || [];
-      if (opts.tags?.length && !tagsPass(tagIds, opts.tags, opts.tagMode ?? 'any')) continue;
+      if (pass && !pass(tagIds)) continue;
       items.push({
         type: 'mark',
         id: m.id,

@@ -1,3 +1,5 @@
+import { addDays } from '../marks/dates';
+import type { ISODate } from '../model/schemas';
 import type { TagField } from './presets';
 
 // Where a family's tags land in a child's timetable (docs/design.md 6.3). Pure: the server feeds it the tags and the
@@ -6,7 +8,7 @@ import type { TagField } from './presets';
 // - A keyword in the homework puts it on the lesson the homework is for: the provider's due date when it knows one;
 //   else the lesson itself where homework is shown on the lesson it is due at (manifest homeworkSemantics
 //   due-at-lesson); else the next lesson of the same subject that takes place. A lesson that will not take place is
-//   skipped either way.
+//   skipped either way. Homework set more than MAX_HOMEWORK_DAYS before that lesson does not count.
 // - One hit per tag and lesson: the lesson type first, then the topic, then the homework.
 // Keywords are stems found anywhere in the text, case-insensitive, Cyrillic yo as ye and every apostrophe as one.
 
@@ -87,6 +89,13 @@ const order = (a: MatchLesson, b: MatchLesson) =>
 
 const FIELD_RANK = { type: 0, topic: 1, homework: 2 } as const;
 
+/**
+ * Homework counts for a lesson at most this many days after it was set. A property of the hit, not of how many lessons
+ * the caller read: the stored hits and the tags of marks (matched over a whole period) agree on every lesson, as long
+ * as the caller reads at least this many days before the first due date it keeps.
+ */
+export const MAX_HOMEWORK_DAYS = 35;
+
 /** Every hit of the tags in one child's lessons */
 export function matchTags(
   tags: readonly MatchTag[],
@@ -134,7 +143,7 @@ export function matchTags(
         });
       if (tag.fields.includes('homework') && containsKeyword(l.homework, tag.keywords)) {
         const due = dueOf(l);
-        if (due)
+        if (due && due.date <= addDays(l.date as ISODate, MAX_HOMEWORK_DAYS))
           add({
             tagId: tag.id,
             dueLessonId: due.id,

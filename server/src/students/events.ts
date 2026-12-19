@@ -24,7 +24,7 @@ import {
 import type { MarkDiff } from '../db/schema';
 import type { ChildContext, ResolvedPeriod } from './context';
 import { absencesIn, chipOf, factOf, marksIn, refOf, refOrNull, remarksIn, subjectsOf } from './data';
-import { tagFamilies } from './tags';
+import { mergeHits, refOfShown, shownTags, tagFamilies } from './tags';
 
 // Attention (screen.events; docs/design.md 5.2a): computed on read from what sync recorded, never stored. Facts only: what a row says
 // is data (a mark, a subject, a date), the words come from the app's i18n. Rows about the past follow the selected
@@ -66,13 +66,16 @@ const HOLIDAYS_AHEAD_DAYS = 7;
 const MAX_PREP_DAYS = 14;
 
 /**
- * The family's tag hits on the child's lessons still ahead within MAX_PREP_DAYS, nearest first (6.3): Attention
- * (screen.events) shows those inside their prep days, the picker card the nearest one. A lesson that ended today is
- * not ahead any more.
+ * The tag hits on the child's lessons still ahead in the next `days` days (today and MAX_PREP_DAYS after it by
+ * default), nearest first (6.3), merged as shown (shownTags): Attention (screen.events) shows those inside their prep
+ * days, the picker card the nearest one, "In the timetable now" (tags.now) and "Don't forget" (home.dontForget) all
+ * of them. A lesson that ended today is not ahead any more.
  */
-export async function tagsAhead(db: Db, ctx: ChildContext) {
+export async function tagsAhead(db: Db, ctx: ChildContext, days = MAX_PREP_DAYS + 1) {
+  const shown = await shownTags(db, ctx);
+  if (!shown.rows.length) return [];
   const rows = await db
-    .select({ hit: lessonTagHits, tag: lessonTags, lesson: lessons })
+    .select({ hit: lessonTagHits, lesson: lessons })
     .from(lessonTagHits)
     .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
     .innerJoin(lessons, eq(lessons.id, lessonTagHits.dueLessonId))
@@ -81,17 +84,20 @@ export async function tagsAhead(db: Db, ctx: ChildContext) {
         inArray(lessonTagHits.familyId, await tagFamilies(db, ctx)),
         eq(lessonTags.familyId, lessonTagHits.familyId),
         eq(lessonTagHits.studentId, ctx.student.id),
-        eq(lessonTags.enabled, true),
         isNull(lessonTagHits.removedAt),
         isNull(lessons.removedAt),
         gte(lessonTagHits.dueDate, ctx.today),
-        lte(lessonTagHits.dueDate, addDays(ctx.today, MAX_PREP_DAYS)),
+        lte(lessonTagHits.dueDate, addDays(ctx.today, days - 1)),
       ),
     );
-  const ahead = rows.filter(
-    ({ lesson }) => !lessonPassed({ date: lesson.date, end: lesson.endTime }, ctx.now, ctx.timezone),
+  // the same tag of a student's two families is one row (shownTags)
+  const ahead = mergeHits(
+    shown,
+    rows
+      .filter(({ lesson }) => !lessonPassed({ date: lesson.date, end: lesson.endTime }, ctx.now, ctx.timezone))
+      .map(({ hit, lesson }) => ({ ...hit, lesson })),
   );
-  const sourceIds = ahead.map((r) => r.hit.sourceLessonId).filter((x): x is string => !!x);
+  const sourceIds = ahead.map((h) => h.sourceLessonId).filter((x): x is string => !!x);
   const sources = new Map(
     sourceIds.length
       ? (
@@ -100,15 +106,16 @@ export async function tagsAhead(db: Db, ctx: ChildContext) {
       : [],
   );
   return ahead
-    .map(({ hit, tag, lesson }) => ({
-      tag: { id: tag.id, name: tag.name, icon: tag.icon, tone: tag.tone, presetKey: tag.presetKey },
-      prepDays: tag.prepDays,
-      lessonId: lesson.id,
+    .map((hit) => ({
+      tag: refOfShown(hit.shown),
+      prepDays: hit.shown.prepDays,
+      lessonId: hit.lesson.id,
       date: hit.dueDate as ISODate,
       daysLeft: daysBetween(ctx.today, hit.dueDate as ISODate),
-      slot: lesson.slot,
-      subjectId: lesson.subjectId,
-      subjectName: lesson.subjectName,
+      slot: hit.lesson.slot,
+      startTime: hit.lesson.startTime,
+      subjectId: hit.lesson.subjectId,
+      subjectName: hit.lesson.subjectName,
       field: hit.field,
       snippet: hit.snippet,
       sourceDate: (hit.sourceLessonId && sources.get(hit.sourceLessonId)) || null,
