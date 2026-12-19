@@ -1,7 +1,7 @@
 import { addDays, matchTags, MAX_HOMEWORK_DAYS, presetTags } from '@marksy/core';
 import type { HomeworkSemantics, ISODate, MatchLesson, MatchTag, TagHitDraft } from '@marksy/core';
 import { getProvider } from '@marksy/registry';
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { Db as Pool } from '../db/client';
 import { readRetention } from '../retention';
 import type { Tx } from '../sync/upsert';
@@ -73,7 +73,18 @@ export async function seedFamilyTags(
   const content = opts.contentLanguages?.length
     ? opts.contentLanguages
     : await contentLanguagesOf(db, familyId, opts.lang);
-  const presets = presetTags(opts.lang, content);
+  // a family that already has a preset (made before M6 by the demo seed, or by an older release) keeps its row and is
+  // never given the same preset twice
+  const had = new Set(
+    (
+      await db
+        .select({ key: lessonTags.presetKey })
+        .from(lessonTags)
+        .where(and(eq(lessonTags.familyId, familyId), isNotNull(lessonTags.presetKey)))
+    ).map((r) => r.key),
+  );
+  const presets = presetTags(opts.lang, content).filter((p) => !had.has(p.presetKey));
+  if (!presets.length) return true;
   await db.insert(lessonTags).values(
     presets.map((p) => ({
       familyId,

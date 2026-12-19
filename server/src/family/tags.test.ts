@@ -83,6 +83,25 @@ describe('presets', () => {
     expect(test.lessonTypes).toEqual(['test']);
   });
 
+  it('never give a family a preset it already has: a row from before tags stays, only the missing ones come', async () => {
+    // the demo seed of an older release: two presets without the flag
+    await db.delete(lessonTags).where(and(eq(lessonTags.familyId, familyId), sql`${lessonTags.presetKey} <> 'test'`));
+    const [old] = await db
+      .update(lessonTags)
+      .set({ keywords: ['контрольн'] })
+      .where(eq(lessonTags.familyId, familyId))
+      .returning();
+    await db
+      .update(families)
+      .set({ settings: sql`${families.settings} - 'tags_seeded'` })
+      .where(eq(families.id, familyId));
+
+    expect(await runJobs(db, [seedTagsJob])).toEqual(['seed-family-tags']);
+    const tags = await db.select().from(lessonTags).where(eq(lessonTags.familyId, familyId));
+    expect(tags.map((t) => t.presetKey).sort()).toEqual(['bring', 'essay', 'poem', 'project', 'test']);
+    expect(tags.find((t) => t.presetKey === 'test')).toMatchObject({ id: old!.id, keywords: ['контрольн'] });
+  });
+
   it('reach families from before tags once, in their admin’s language, and send nothing', async () => {
     await db.delete(lessonTags).where(eq(lessonTags.familyId, familyId));
     await db
