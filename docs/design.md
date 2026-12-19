@@ -424,7 +424,7 @@ The problem: a child sees "выучить стихотворение" in Thursda
 
 **Where a tag lands.** A match in the topic, or the lesson type, puts the tag on that lesson. A match in the homework puts it on the next lesson of the same subject that takes place (a cancelled lesson is skipped, 5.5), because that is when the diary's homework is checked; a provider that knows real due dates sets `Lesson.homeworkDueDate` and it wins (`docs/providers.md`, manifest `homeworkSemantics`). The lesson where the homework was set gets a quiet note "Задали: стихотворение, к вт, 20 октября".
 
-**Hit.** `lesson_tag_hits` are materialised at sync and recomputed when a tag changes: tag, student, source lesson, due lesson, matched field, snippet (the matched text), created_at, removed_at; unique per tag and due lesson. Days left and urgency (`critical` 0 to 1 days, `low` 2 days, `ok` more) are computed on read. There is no separate done tick on a hit: the lesson's own "готово" (6.5) is the one mark of readiness, so a poem learned is the Tuesday literature lesson marked ready.
+**Hit.** `lesson_tag_hits` are materialised and recomputed, never patched (`server/src/family/tags.ts`): after every sync of the child (a lesson the diary brings back included), when a tag changes, when a lesson will not take place or is back, and when the child's link to a family changes (followed, stopped, suspended, removed, moved by a join). Recomputing covers the lessons due from 14 days ago on, keeps the same row for the same tag and lesson, and sends nothing; a family that no longer follows the child keeps none of its hits. Families from before tags get the presets once from the background job `seed-family-tags`, named in the first admin's language. A hit holds: tag, student, source lesson, due lesson, matched field, snippet (the matched text), created_at, removed_at; unique per tag and due lesson. Days left and urgency (`critical` 0 to 1 days, `low` 2 days, `ok` more) are computed on read. There is no separate done tick on a hit: the lesson's own "готово" (6.5) is the one mark of readiness, so a poem learned is the Tuesday literature lesson marked ready.
 
 **Preparation.** `prep_days` decides when a hit starts to show in Внимание on Главная (the timetable's block is about the selected range only, 5.5): from `prep_days` before the due lesson (the day before when the tag has none). A hit is a fact, not advice: what the app can honestly say is that a lesson carries a tag, which lesson it is, how far away, and the diary's text that matched. It renders as **"Тег · Предмет"** with **"завтра, 2 урок · тема: …"** or **"вт, 20 окт, 4 урок · через 5 дней · задано чт, 15 окт: …"**. The matched text is quoted as the diary wrote it (abbreviations like "К/р №2", other languages, the teacher's own quotes), cut at 70 characters. No generated tips ("начать в выходные", "разбить на подходы"): they read nicely in a mockup and would be noise on real data.
 
@@ -732,7 +732,9 @@ Conventions: JSON, `camelCase`, dates as ISO strings, errors as `{ error: { code
 ```
 POST /api/auth/login              {login, password}            -> {user, students[]}   Marksy login
 POST /api/auth/connect            {providerId, credentials: {...manifest fields}, role,
-                                   user: {login, password, displayName}, consentVersion}
+                                   user: {login, password, displayName, locale?}, consentVersion}
+                                                                  (locale: the interface language, which also names
+                                                                  the family's tag presets, 6.3)
                                                                -> creates family, admin session;
                                                                   409 needs_2fa with a prompt
 POST /api/auth/logout
@@ -883,7 +885,20 @@ PATCH /api/me/settings {guidance?, appearance?: {...any part}}   -> personal swi
 PUT /api/me/wallpaper (raw image body, ≤ 5 MB, ≤ 1600 px, 14.1)   DELETE /api/me/wallpaper   GET /api/me/wallpaper -> own picture only
 PUT  /api/students/:id/subjects/:subjectId/goal {termGoal}     -> the subject's goal, shown as a row in "Обратить внимание" (5.4); student (own), parent, admin
 PUT  /api/students/:id/subjects/:subjectId/color {color|null}  -> subject colour for the family (6.6); student (own), parent, admin
-GET  /api/tags                        POST /api/tags    PUT /api/tags/:id    DELETE /api/tags/:id   (family's tags; student may create own)
+GET  /api/tags                                                 -> the family's tags you see (presets first) with
+                                                                   editable; a parent kept from a child sees no tag
+                                                                   for that child alone and never that child's id
+POST /api/tags   PUT /api/tags/:id  {name, icon, tone, keywords[], fields[], lessonTypes|null, subjectNames[],
+                                     studentIds|null, prepDays|null, enabled}
+                                                               -> 201 / 200 the tag; the family's hits are recomputed;
+                                                                   parents and the admin for the family (a narrowed parent
+                                                                   names only children they see, the kept ones stay on the
+                                                                   tag); a student only with studentIds [self], and changes
+                                                                   only their own; a renamed preset keeps its preset_key
+DELETE /api/tags/:id                                           -> 204; the hits go with it; a deleted preset never returns
+GET  /api/students/:id/tag-hits?days=14                        -> "Сейчас в расписании": the family's hits from today on
+POST /api/students/:id/tags/check {keywords[], fields[], lessonTypes|null, subjectNames[]}
+                                                               -> where a draft lands in the next 14 days; nothing stored
 GET  /api/periods                                              -> quarters, weeks, current
 
 GET  /api/sync/status                                          -> per diary account: status (ok|stale|

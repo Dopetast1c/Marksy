@@ -17,9 +17,17 @@ import { uk } from './uk';
 // family reading a Russian-language diary in a German interface still finds the Russian stem for a poem. Copied once, then the family's
 // to edit; the preset key stays, and "is this a test" is "does the lesson carry the enabled tag with preset key test".
 
-export type TagPresetKey = 'poem' | 'test' | 'essay' | 'bring' | 'project';
+/** The presets in the order a family's list shows them */
+export const PRESET_KEYS = ['poem', 'test', 'essay', 'bring', 'project'] as const;
+export type TagPresetKey = (typeof PRESET_KEYS)[number];
 export type TagField = 'topic' | 'homework';
 export type TagTone = 'normal' | 'important';
+
+/** The icons a tag may have, from the app's line icon set (the tag editor's picker) */
+export const TAG_ICONS = ['book', 'test', 'pen', 'bag', 'folder', 'lab', 'bell', 'comment'] as const;
+export type TagIcon = (typeof TAG_ICONS)[number];
+/** The diary's lesson types a tag may also match, where the provider has lessonTypes */
+export const TAG_LESSON_TYPES = ['test', 'lab'] as const;
 
 /** What a preset is in every language */
 interface PresetShape {
