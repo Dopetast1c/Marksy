@@ -21,6 +21,7 @@ import {
   users,
   userStudentAccess,
 } from '../db/schema';
+import { seesEveryChild } from '../family/access';
 import { storeStudents } from '../sync/store-school';
 import { jpegWithGps } from '../../test/images';
 
@@ -457,12 +458,10 @@ describe('family', () => {
     // an invite never reaches a child kept from them: not by name, not by "every child"
     expect((await step.post('/api/family/invites').send({ role: 'parent', studentIds: [kept.id] })).status).toBe(404);
     expect((await step.post('/api/family/invites').send({ role: 'student', studentIds: [kept.id] })).status).toBe(404);
-    expect((await step.post('/api/family/invites').send({ role: 'parent' })).status).toBe(201);
-    const made = await db
-      .select()
-      .from(invites)
-      .where(and(eq(invites.createdBy, stepUser!.id), isNull(invites.usedAt)));
-    expect(made.map((i) => i.studentIds)).toEqual([[shown.id]]);
+    const every = await step.post('/api/family/invites').send({ role: 'parent' });
+    expect(every.status).toBe(201);
+    const described = await agentWith().get(`/api/invites/${every.body.code as string}`);
+    expect(described.body.students.map((s: { id: string }) => s.id)).toEqual([shown.id]);
 
     // the kept child's simple mode is not theirs to switch
     expect((await step.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(404);
@@ -511,6 +510,39 @@ describe('family', () => {
     // a stopped child's numbers are not stored, as its sync mode is not (they would act only after "Follow again")
     expect((await mama.delete(`/api/family/students/${shared}`)).body).toEqual({ outcome: 'stopped' });
     expect((await mama.patch(`/api/family/students/${shared}`).send({ settings: { callAfter: 5 } })).status).toBe(404);
+  });
+
+  it('a parent invited to every child is not narrowed by a stopped or a suspended child', async () => {
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const [a, b] = [first.students[0]!.id, first.students[1]!.id];
+    // b is stopped (the login still shows them); the invite sheet offers only a, and the admin ticks it
+    expect((await mama.delete(`/api/family/students/${b}`)).body).toEqual({ outcome: 'stopped' });
+    const code = await invite(mama, 'parent', [a]);
+    const [made] = await db.select().from(invites).where(isNull(invites.usedAt));
+    expect(made!.studentIds).toEqual([]);
+    // a child who is away when the invite is accepted is given too, so they come back to the new member
+    await db
+      .update(familyStudents)
+      .set({ status: 'suspended' })
+      .where(and(eq(familyStudents.familyId, first.family.id), eq(familyStudents.studentId, a)));
+    const papa = agentWith();
+    await papa
+      .post(`/api/invites/${code}/accept`)
+      .send({ login: 'papa2@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    const [user] = await db.select().from(users).where(eq(users.login, 'papa2@example.com'));
+    const seen = (await db.select().from(userStudentAccess).where(eq(userStudentAccess.userId, user!.id))).map(
+      (x) => x.studentId,
+    );
+    expect(seen.sort()).toEqual([a, b].sort());
+
+    // when a comes back, the new parent still sees every child: a choice and a new child are theirs too
+    await db
+      .update(familyStudents)
+      .set({ status: 'active' })
+      .where(and(eq(familyStudents.familyId, first.family.id), eq(familyStudents.studentId, a)));
+    expect(await seesEveryChild(db, { familyId: first.family.id, userId: user!.id, role: 'parent' })).toBe(true);
+    expect((await papa.get('/api/family')).body.accounts).toHaveLength(1);
   });
 
   it('an invite of a member who has left the family is gone', async () => {

@@ -1,16 +1,8 @@
-import { and, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, eq, ne, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import {
-  alertRules,
-  familyStudents,
-  memberships,
-  notifications,
-  sessions,
-  userStudentAccess,
-  users,
-} from '../db/schema';
+import { alertRules, memberships, notifications, sessions, userStudentAccess, users } from '../db/schema';
 import { HttpError } from '../http/errors';
-import { seenBy } from './access';
+import { everyLinkedChild, seenBy } from './access';
 import type { Manager } from './access';
 import { ensureDefaultRules } from './rules';
 import type { MemberRole } from './rules';
@@ -82,11 +74,9 @@ export async function changeMember(
         .set({ role: change.role })
         .where(and(eq(memberships.familyId, familyId), eq(memberships.userId, userId)));
     if (change.studentIds || (roleChanged && role === 'admin')) {
-      const followed = await tx
-        .select({ studentId: familyStudents.studentId })
-        .from(familyStudents)
-        .where(and(eq(familyStudents.familyId, familyId), inArray(familyStudents.status, ['active', 'stopped'])));
-      const ids = followed.map((f) => f.studentId);
+      // every linked child, suspended ones too: Family lists them to the admin, and a member keeps access to a child who
+      // is away until the admin takes it
+      const ids = await everyLinkedChild(tx, familyId);
       if (change.studentIds?.some((id) => !ids.includes(id))) throw new HttpError(404, 'not_found', 'No such child');
       // the admin manages every child of the family (7.6): an admin sees them all, whatever children were sent
       const grant = role === 'admin' ? ids : change.studentIds!;

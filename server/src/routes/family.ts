@@ -249,7 +249,7 @@ async function viewFamily(db: Db, me: Manager) {
       .map(({ all, ...p }) => ({ ...p, studentIds: all.filter((id) => sees(seen, id)) })),
     // a login that reads only children kept from this parent is not shown either (its label is often the child's)
     accounts: accountRows
-      .filter((a) => keptLogin(seen, sources, linked, a.id) === false)
+      .filter((a) => keptLogin(seen, sources, linked, a.id, everyChild) === false)
       .map((a) => ({
         id: a.id,
         providerId: a.providerId,

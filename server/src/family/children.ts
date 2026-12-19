@@ -15,7 +15,7 @@ import {
 } from '../db/schema';
 import { HttpError } from '../http/errors';
 import { linkFamily, rebalance } from '../sync/sources';
-import { seesEveryChild } from './access';
+import { everyLinkedChild, seesEveryChild } from './access';
 import { rulesForMember } from './rules';
 
 // The children a family follows (docs/design.md 7.1, 7.2, D54): the choice at connect for a child another family
@@ -224,14 +224,11 @@ export async function decideJoin(
           );
       await rebalance(tx, studentId, now);
     }
-    const children = await tx
-      .select({ studentId: familyStudents.studentId })
-      .from(familyStudents)
-      .where(and(eq(familyStudents.familyId, admin.familyId), eq(familyStudents.status, 'active')));
-    for (const c of children)
+    // the requester joins as a parent who sees every child (7.6), the stopped and suspended ones too (everyLinkedChild)
+    for (const studentId of await everyLinkedChild(tx, admin.familyId))
       await tx
         .insert(userStudentAccess)
-        .values({ userId: request.fromUserId, familyId: admin.familyId, studentId: c.studentId })
+        .values({ userId: request.fromUserId, familyId: admin.familyId, studentId })
         .onConflictDoNothing();
     await rulesForMember(tx, request.fromUserId, admin.familyId, 'parent');
   });
