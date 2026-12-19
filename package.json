@@ -11,8 +11,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @marksy/server --filter @marksy/web dev",
-    "dev:lan": "pnpm --parallel --filter @marksy/server --filter @marksy/web dev:lan",
+    "dev": "node scripts/dev-start.mjs dev",
+    "dev:lan": "node scripts/dev-start.mjs dev:lan",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

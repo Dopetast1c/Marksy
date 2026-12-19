@@ -102,7 +102,8 @@ docker-compose.yml      postgres:16
 pnpm install            install the workspace (Node 22, pnpm via corepack)
 pnpm db:up              PostgreSQL 16 in Docker, waits until healthy: marksy-postgres (marksy, port 5432, volume pgdata) and
                         marksy-postgres-test (marksy_test, port 5434, in memory, no fsync: tests only)
-pnpm dev                API on 127.0.0.1:3000 (tsx watch) and PWA on :5173 (Vite, /api proxied)
+pnpm dev                API on 127.0.0.1:3000 (tsx watch) and PWA on :5173 (Vite, /api proxied); checks the ports first:
+                        already running prints the address and exits 0, a port held by another program names its process
 pnpm dev:lan            the same, with the PWA open to the home network for testing on a phone (README)
 pnpm check              formatting, typecheck, lint, tests (packages and scripts/), privacy check: must be green before every commit
 pnpm format             Prettier over the workspace
