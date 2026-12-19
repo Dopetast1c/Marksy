@@ -9,6 +9,7 @@ import type { TransportRequest } from '../http/throttled-client';
 import * as schemas from '../model/schemas';
 import { providerManifest } from '../providers/manifest';
 import type { DiaryProvider } from '../providers/types';
+import { hasPresets } from '../tags/presets';
 
 // The shared conformance suite (docs/providers.md 8). A provider calls defineConformanceSuite from its own test file;
 // `pnpm test:provider <id>` runs it. Fixtures are served through the real throttled client, so the allow-list, the
@@ -183,6 +184,10 @@ export function defineConformanceSuite(opts: ConformanceOptions): void {
     it('the manifest validates and its grading scale resolves', () => {
       expect(providerManifest.parse(manifest)).toEqual(manifest);
       expect(manifestScale(manifest).id).toBeTruthy();
+    });
+
+    it('every language of the diary’s text has tag presets (contentLanguages, design.md 6.3)', () => {
+      for (const lang of manifest.contentLanguages) expect(hasPresets(lang), lang).toBe(true);
     });
 
     it('implements the methods its capabilities promise', () => {
