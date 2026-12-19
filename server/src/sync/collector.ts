@@ -26,6 +26,7 @@ import type {
 import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { apiDriftEvents, bellSchedules, finalMarksRaw, rawResponses, syncCoverage, weekTemplates } from '../db/schema';
+import { recomputeStudentTags } from '../family/tags';
 import { applySchoolDetails, storeBells, storeWeekTemplate } from './details';
 import { massRemovalEndpoint } from './drift-scope';
 import type { SyncErrorClass, SyncRunStats } from '../db/schema';
@@ -487,6 +488,8 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
     for (const student of students) {
       const year = years.get(student.id);
       if (year) await applySchoolDetails(db, student.id, year);
+      // the families' tags on what the run stored: new and changed lessons, a removed lesson back (design.md 6.3)
+      await recomputeStudentTags(db, student.id, now());
     }
     // what the weeks showed has changed is read by the next run (design.md 10.2); a calendar read today already, or a
     // school read in this run, is not read again for it

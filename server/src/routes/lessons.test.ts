@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
@@ -8,12 +8,12 @@ import {
   homeworkItems,
   lessonPrepEvents,
   lessons,
-  lessonTagHits,
   lessonTags,
   marks,
   memberships,
   users,
 } from '../db/schema';
+import { recomputeStudentTags } from '../family/tags';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoStudents, seedDemo } from '../seed/seed';
 import { fromLocal } from '../sync/time';
 
@@ -259,36 +259,37 @@ describe('Timetable (screen.schedule): lesson notes, tags and the navigator’s 
 
   it('tag hits: the tag note, "Set: …" (lesson.taggedHomework), the test tag as a test and "Worth a look" (subject.attention); only this family’s tags', async () => {
     const mama = await signIn(DEMO_LOGINS.parent);
-    const [test] = await db.select().from(lessonTags).where(eq(lessonTags.presetKey, 'test'));
+    // the homework of the latest lesson of the subject before `next`, due on `next`'s day (the provider's due date)
     const [setAt] = await db
       .select()
       .from(lessons)
-      .where(and(eq(lessons.studentId, milena.id), eq(lessons.subjectId, next!.subjectId), eq(lessons.date, TODAY)))
+      .where(
+        and(eq(lessons.studentId, milena.id), eq(lessons.subjectId, next!.subjectId), lt(lessons.date, next!.date)),
+      )
+      .orderBy(desc(lessons.date), desc(lessons.slot))
       .limit(1);
-    await db.insert(lessonTagHits).values({
-      familyId: test!.familyId,
-      studentId: milena.id,
-      tagId: test!.id,
-      sourceLessonId: setAt?.id ?? null,
-      dueLessonId: next!.id,
-      dueDate: next!.date,
-      field: 'homework',
-      snippet: 'К/р №2 по теме «Системы уравнений»',
-    });
+    await db
+      .update(lessons)
+      .set({ homework: 'К/р №2 по теме «Системы уравнений»', homeworkDueDate: next!.date })
+      .where(eq(lessons.id, setAt!.id));
+    // `next` itself names no test, so the hit is the homework's, set at `setAt`
+    await db.update(lessons).set({ topic: null, lessonType: null }).where(eq(lessons.id, next!.id));
+    await recomputeStudentTags(db, milena.id, NOW);
+    const isTestTag = (a: { lessonId: string; tag: { name: string } }) =>
+      a.lessonId === next!.id && a.tag.name === 'Контрольная';
     const day = await dayOf(mama, milena.id, next!.date);
     const lesson = day.days[0]!.lessons.find((l) => l.id === next!.id)!;
     expect(lesson.isTest).toBe(true);
-    expect(lesson.tags.map((t) => t.tag.name)).toEqual(['Контрольная']);
-    expect(day.attention).toEqual([
-      expect.objectContaining({ lessonId: next!.id, tag: expect.objectContaining({ name: 'Контрольная' }) }),
-    ]);
-    if (setAt) {
-      const source = (await dayOf(mama, milena.id, TODAY)).days[0]!.lessons.find((l) => l.id === setAt.id)!;
-      expect(source.setHere).toEqual([expect.objectContaining({ dueDate: next!.date })]);
-    }
-    // once cancelled, the lesson leaves "Worth a look" (subject.attention)
+    expect(lesson.tags.map((t) => t.tag.name)).toContain('Контрольная');
+    expect(day.attention.some(isTestTag)).toBe(true);
+    const source = (await dayOf(mama, milena.id, setAt!.date)).days[0]!.lessons.find((l) => l.id === setAt!.id)!;
+    expect(source.setHere).toEqual(expect.arrayContaining([expect.objectContaining({ dueDate: next!.date })]));
+    // once cancelled, the lesson leaves "Worth a look" (subject.attention): the hit moves to the next lesson held
     await mama.put(`/api/students/${milena.id}/lessons/${next!.id}/cancel`);
-    expect((await dayOf(mama, milena.id, next!.date)).attention).toEqual([]);
+    expect((await dayOf(mama, milena.id, next!.date)).attention.some(isTestTag)).toBe(false);
+    // and comes back with the lesson
+    await mama.delete(`/api/students/${milena.id}/lessons/${next!.id}/cancel`);
+    expect((await dayOf(mama, milena.id, next!.date)).attention.some(isTestTag)).toBe(true);
 
     // the other family's tag on Mark, the shared child, never reaches this family
     const [otherFamily] = await db
@@ -298,7 +299,7 @@ describe('Timetable (screen.schedule): lesson notes, tags and the navigator’s 
       .where(eq(users.login, DEMO_LOGINS.otherParent));
     const [theirs] = await db
       .insert(lessonTags)
-      .values({ familyId: otherFamily!.id, name: 'Принести', keywords: ['принести'] })
+      .values({ familyId: otherFamily!.id, name: 'Их тег', keywords: ['клей'], fields: ['topic'] })
       .returning();
     const [marksNext] = await db
       .select()
@@ -306,19 +307,13 @@ describe('Timetable (screen.schedule): lesson notes, tags and the navigator’s 
       .where(and(eq(lessons.studentId, mark.id), gt(lessons.date, TODAY)))
       .orderBy(asc(lessons.date))
       .limit(1);
-    await db.insert(lessonTagHits).values({
-      familyId: otherFamily!.id,
-      studentId: mark.id,
-      tagId: theirs!.id,
-      dueLessonId: marksNext!.id,
-      dueDate: marksNext!.date,
-      field: 'homework',
-      snippet: 'Принести клей',
-    });
+    await db.update(lessons).set({ topic: 'Клей и ножницы' }).where(eq(lessons.id, marksNext!.id));
+    await recomputeStudentTags(db, mark.id, NOW);
     const ours = await dayOf(mama, mark.id, marksNext!.date);
-    expect(JSON.stringify(ours)).not.toContain('Принести клей');
+    expect(JSON.stringify(ours)).not.toContain('Их тег');
+    expect(JSON.stringify(ours)).not.toContain(theirs!.id);
     const papa = await signIn(DEMO_LOGINS.otherParent);
-    expect((await dayOf(papa, mark.id, marksNext!.date)).attention.map((a) => a.tag.name)).toEqual(['Принести']);
+    expect((await dayOf(papa, mark.id, marksNext!.date)).attention.map((a) => a.tag.name)).toContain('Их тег');
   });
 
   it('the navigator’s days: every day with lessons this school year, today included', async () => {

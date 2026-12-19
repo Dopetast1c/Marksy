@@ -16,6 +16,7 @@ import {
 import { HttpError } from '../http/errors';
 import { linkFamily, rebalance } from '../sync/sources';
 import { everyLinkedChild, seesEveryChild } from './access';
+import { recomputeStudentTags, recomputeTagHits } from './tags';
 import { rulesForMember } from './rules';
 
 // The children a family follows (docs/design.md 7.1, 7.2, D54): the choice at connect for a child another family
@@ -230,6 +231,8 @@ export async function decideJoin(
             ),
           );
       await rebalance(tx, studentId, now);
+      // the family the login came from keeps no tag hits on a child it no longer sees
+      await recomputeStudentTags(tx, studentId, now);
     }
     if (!joined.length) return;
     // the requester joins as a parent who sees every child (7.6), the stopped and suspended ones too (everyLinkedChild)
@@ -253,9 +256,11 @@ export async function stopFollowing(db: Db, familyId: string, studentId: string)
   if (await familyLoginShows(db, familyId, studentId)) {
     await db.update(familyStudents).set({ status: 'stopped' }).where(link);
     await rebalance(db, studentId, new Date());
+    await recomputeTagHits(db, familyId, studentId);
     return 'stopped';
   }
   await db.delete(familyStudents).where(link);
+  await recomputeTagHits(db, familyId, studentId);
   return 'removed';
 }
 
@@ -268,6 +273,7 @@ export async function followAgain(db: Db, familyId: string, studentId: string, n
     .set({ status: 'active' })
     .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
   await rebalance(db, studentId, now);
+  await recomputeTagHits(db, familyId, studentId, now);
 }
 
 /**
@@ -286,4 +292,5 @@ export async function deleteChildData(db: Db, familyId: string, studentId: strin
   await db
     .delete(familyStudents)
     .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
+  await recomputeTagHits(db, familyId, studentId);
 }

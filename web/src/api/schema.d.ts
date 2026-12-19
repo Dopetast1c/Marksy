@@ -397,6 +397,8 @@ export interface paths {
                             login: string;
                             password: string;
                             displayName: string;
+                            /** @enum {string} */
+                            locale?: "ru" | "be" | "uk" | "kk" | "en" | "pl" | "de" | "es" | "pt" | "fr" | "nl" | "ro";
                         };
                         /** @enum {string} */
                         consentVersion: "2026-10-24.3";
