@@ -10225,6 +10225,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The family (or the student) has as many tags as allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }

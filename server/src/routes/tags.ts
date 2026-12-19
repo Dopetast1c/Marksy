@@ -1,9 +1,9 @@
 import { addDays, PRESET_KEYS, TAG_ICONS, TAG_LESSON_TYPES } from '@marksy/core';
 import type { ISODate } from '@marksy/core';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { lessons, lessonTags } from '../db/schema';
+import { lessons, lessonTags, memberships } from '../db/schema';
 import { everyLinkedChild, seenBy } from '../family/access';
 import { liveHits, recomputeFamilyTags } from '../family/tags';
 import { memberOf } from '../http/context';
@@ -104,6 +104,9 @@ const draftIn = z.object({
 
 /** How far ahead Tags (tags.title) and the live check look: two weeks (design.md 6.3, the prototype) */
 export const TAG_DAYS = 14;
+/** At most this many tags in a family, and this many of them a student's own: every change rematches all of them */
+export const MAX_FAMILY_TAGS = 100;
+export const MAX_OWN_TAGS = 20;
 
 type TagRow = typeof lessonTags.$inferSelect;
 type Member = { familyId: string; userId: string; role: 'admin' | 'parent' | 'student' };
@@ -112,7 +115,9 @@ type Seen = Set<string> | null;
 const sees = (seen: Seen, ids: readonly string[]) => seen === null || ids.some((s) => seen.has(s));
 const visible = (t: TagRow, seen: Seen) => t.studentIds === null || sees(seen, t.studentIds);
 const editable = (t: TagRow, m: Member, seen: Seen) =>
-  m.role === 'student' ? t.createdBy === m.userId && t.studentIds !== null && visible(t, seen) : visible(t, seen);
+  m.role === 'student'
+    ? t.createdBy === m.userId && t.studentIds !== null && t.studentIds.every((s) => seen === null || seen.has(s))
+    : visible(t, seen);
 
 const out = (t: TagRow, m: Member, seen: Seen): z.infer<typeof tagOut> => ({
   id: t.id,
@@ -174,6 +179,16 @@ export function tagRoutes(deps: AppDeps): Router {
     return [...new Set([...ids, ...kept])];
   }
 
+  /** Whether a student of this family wrote the tag: then it is that student's own */
+  async function writtenByStudent(familyId: string, t: TagRow) {
+    if (!t.createdBy || t.studentIds === null) return false;
+    const [row] = await db
+      .select({ role: memberships.role })
+      .from(memberships)
+      .where(and(eq(memberships.familyId, familyId), eq(memberships.userId, t.createdBy)));
+    return row?.role === 'student';
+  }
+
   async function tagOf(m: Member, seen: Seen, tagId: string) {
     const [t] = await db
       .select()
@@ -217,12 +232,23 @@ export function tagRoutes(deps: AppDeps): Router {
       body: tagIn,
       status: 201,
       response: tagOut,
-      errors: { 403: 'A student names someone else', 404: 'A child you do not see' },
+      errors: {
+        403: 'A student names someone else',
+        404: 'A child you do not see',
+        409: 'The family (or the student) has as many tags as allowed',
+      },
     },
     async (req, { body }) => {
       const m = memberOf(req);
       const seen = await seenBy(db, m);
       const studentIds = await checkStudents(m, seen, body.studentIds);
+      const [all] = await db.select({ n: count() }).from(lessonTags).where(eq(lessonTags.familyId, m.familyId));
+      const [own] = await db
+        .select({ n: count() })
+        .from(lessonTags)
+        .where(and(eq(lessonTags.familyId, m.familyId), eq(lessonTags.createdBy, m.userId)));
+      if (all!.n >= MAX_FAMILY_TAGS || (m.role === 'student' && own!.n >= MAX_OWN_TAGS))
+        throw new HttpError(409, 'too_many_tags', 'There are as many tags as allowed');
       const [t] = await db
         .insert(lessonTags)
         .values({
@@ -256,7 +282,11 @@ export function tagRoutes(deps: AppDeps): Router {
       const seen = await seenBy(db, m);
       const had = await tagOf(m, seen, params.tagId);
       const kept = seen === null ? [] : (had.studentIds ?? []).filter((s) => !seen.has(s));
-      const studentIds = await checkStudents(m, seen, body.studentIds, kept);
+      // a student's own tag stays theirs alone (design.md 6.3): a parent may change the rest of it, never whom it is for
+      const studentIds =
+        m.role !== 'student' && (await writtenByStudent(m.familyId, had))
+          ? had.studentIds
+          : await checkStudents(m, seen, body.studentIds, kept);
       const [t] = await db
         .update(lessonTags)
         .set({ ...body, keywords: uniqueWords(body.keywords), studentIds, updatedAt: now() })

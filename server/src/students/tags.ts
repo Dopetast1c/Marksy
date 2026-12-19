@@ -1,7 +1,7 @@
 import type { DateRange, ISODate } from '@marksy/core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { familyStudents, lessons, lessonTagHits, lessonTags, memberships } from '../db/schema';
+import { familyStudents, lessons, lessonTagHits, lessonTags, memberships, userStudentAccess } from '../db/schema';
 import { liveHits, matchTagOf } from '../family/tags';
 import type { ChildContext } from './context';
 
@@ -44,6 +44,15 @@ export async function tagFamilies(db: Db, ctx: ChildContext): Promise<string[]> 
     .innerJoin(
       familyStudents,
       and(eq(familyStudents.familyId, memberships.familyId), eq(familyStudents.studentId, ctx.student.id)),
+    )
+    // and the student sees this child there too (design.md 7.6)
+    .innerJoin(
+      userStudentAccess,
+      and(
+        eq(userStudentAccess.userId, memberships.userId),
+        eq(userStudentAccess.familyId, memberships.familyId),
+        eq(userStudentAccess.studentId, ctx.student.id),
+      ),
     )
     .where(
       and(eq(memberships.userId, ctx.userId), eq(memberships.role, 'student'), eq(familyStudents.status, 'active')),

@@ -11,6 +11,7 @@ import {
   lessonTags,
   marks,
   memberships,
+  userStudentAccess,
   users,
 } from '../db/schema';
 import { recomputeStudentTags } from '../family/tags';
@@ -320,6 +321,10 @@ async function secondFamilyFollowsMilena() {
   const [milenaUser] = await db.select().from(users).where(eq(users.login, DEMO_LOGINS.student));
   await db.insert(familyStudents).values({ familyId: other!.familyId, studentId: milena.id, linkedAt: NOW });
   await db.insert(memberships).values({ userId: milenaUser!.id, familyId: other!.familyId, role: 'student' });
+  // as joining by invite gives it (family/invites.ts)
+  await db
+    .insert(userStudentAccess)
+    .values({ userId: milenaUser!.id, familyId: other!.familyId, studentId: milena.id });
   return other!.familyId;
 }
 

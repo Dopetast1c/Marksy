@@ -16,7 +16,7 @@ import { runJobs } from '../jobs/runner';
 import { seedTagsJob } from '../jobs/seed-tags';
 import { DEMO_LOGINS, demoFamilyId, demoStudents, seedDemo } from '../seed/seed';
 import { followAgain, stopFollowing } from './children';
-import { recomputeFamilyTags, recomputeStudentTags, recomputeTagHits, seedFamilyTags } from './tags';
+import { forgetChildTags, recomputeFamilyTags, recomputeStudentTags, recomputeTagHits, seedFamilyTags } from './tags';
 
 // The family's tags in the timetable (docs/design.md 6.3): presets copied once per family, hits recomputed from the
 // child's lessons whenever they or the tags or the child's link change, the same rows every time, and nothing sent.
@@ -174,8 +174,36 @@ describe('hits', () => {
     expect((await liveHits(milena.id)).length).toBeGreaterThan(0);
     expect(await stopFollowing(db, familyId, milena.id)).toBe('stopped');
     expect(await liveHits(milena.id)).toEqual([]);
+    // not even removed rows: the diary text in their snippets goes with them
+    const kept = await db
+      .select()
+      .from(lessonTagHits)
+      .where(and(eq(lessonTagHits.familyId, familyId), eq(lessonTagHits.studentId, milena.id)));
+    expect(kept).toEqual([]);
     await followAgain(db, familyId, milena.id, NOW);
     expect((await liveHits(milena.id)).length).toBeGreaterThan(0);
+  });
+
+  it('a link that goes takes the child off the family’s tags, and a tag for that child alone goes with them', async () => {
+    const mark = (await demoStudents(db)).find((k) => k.grade === 1)!;
+    const tag = (name: string, studentIds: string[] | null) => ({
+      familyId,
+      name,
+      keywords: [name.toLowerCase()],
+      fields: ['topic' as const],
+      studentIds,
+    });
+    const [alone, both, all] = await db
+      .insert(lessonTags)
+      .values([tag('Свой', [milena.id]), tag('Обоим', [milena.id, mark.id]), tag('Всем', null)])
+      .returning();
+    await forgetChildTags(db, familyId, milena.id);
+    const left = await db.select().from(lessonTags).where(eq(lessonTags.familyId, familyId));
+    expect(left.find((t) => t.id === alone!.id)).toBeUndefined();
+    expect(left.find((t) => t.id === both!.id)!.studentIds).toEqual([mark.id]);
+    expect(left.find((t) => t.id === all!.id)!.studentIds).toBeNull();
+    // the presets (for everyone) stay
+    expect(left.filter((t) => t.presetKey).length).toBe(5);
   });
 
   it('skip a removed lesson and come back with it', async () => {

@@ -182,6 +182,40 @@ describe('a student', () => {
     expect((await papa.delete(`/api/tags/${own.body.id}`)).status).toBe(404);
     expect((await milenaApp.delete(`/api/tags/${own.body.id}`)).status).toBe(204);
   });
+
+  it('keeps their own tag theirs alone: a parent changes the rest of it, never whom it is for', async () => {
+    const milenaApp = await signIn(DEMO_LOGINS.student);
+    const own = (await milenaApp.post('/api/tags').send(draft({ studentIds: [milena.id] }))).body as Tag;
+    const mama = await signIn(DEMO_LOGINS.parent);
+    for (const studentIds of [[milena.id, mark.id], null]) {
+      const res = await mama.put(`/api/tags/${own.id}`).send(draft({ name: 'Диктант!', studentIds }));
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ name: 'Диктант!', studentIds: [milena.id] });
+    }
+    // and it stays theirs to change
+    expect((await milenaApp.put(`/api/tags/${own.id}`).send(draft({ studentIds: [milena.id] }))).status).toBe(200);
+  });
+
+  it('has a limit on tags of their own, and the family one on all its tags', async () => {
+    const [student] = await db.select().from(users).where(eq(users.login, DEMO_LOGINS.student));
+    const row = (i: number) => ({
+      familyId,
+      createdBy: student!.id,
+      name: `Тег ${i}`,
+      keywords: [`слово${i}`],
+      fields: ['topic' as const],
+      studentIds: [milena.id],
+    });
+    await db.insert(lessonTags).values(Array.from({ length: 20 }, (_, i) => row(i)));
+    const milenaApp = await signIn(DEMO_LOGINS.student);
+    const more = await milenaApp.post('/api/tags').send(draft({ studentIds: [milena.id] }));
+    expect(more.status).toBe(409);
+    expect(more.body.error.code).toBe('too_many_tags');
+    const mama = await signIn(DEMO_LOGINS.parent);
+    expect((await mama.post('/api/tags').send(draft())).status).toBe(201);
+    await db.insert(lessonTags).values(Array.from({ length: 80 }, (_, i) => ({ ...row(100 + i), createdBy: null })));
+    expect((await mama.post('/api/tags').send(draft())).status).toBe(409);
+  });
 });
 
 describe('a parent kept from a child', () => {

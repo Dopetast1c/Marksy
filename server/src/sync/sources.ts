@@ -3,7 +3,7 @@ import { and, eq, ne, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { diaryAccounts, familyStudents, studentSources, students } from '../db/schema';
 import { welcomeChild } from '../family/rules';
-import { recomputeStudentTags, recomputeTagHits } from '../family/tags';
+import { forgetChildTags, recomputeStudentTags, recomputeTagHits } from '../family/tags';
 import { notifyAdmins } from '../notify/admin';
 import { forgetMemoOf } from './memo';
 
@@ -110,6 +110,7 @@ export async function dropUnlisted(db: Db, account: { id: string; familyId: stri
       const [row] = await db.select({ status: familyStudents.status }).from(familyStudents).where(link);
       if (row?.status === 'stopped') {
         await db.delete(familyStudents).where(link);
+        await forgetChildTags(db, account.familyId, studentId);
         continue;
       }
       await db.update(familyStudents).set({ status: 'suspended' }).where(link);

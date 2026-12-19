@@ -488,8 +488,15 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
     for (const student of students) {
       const year = years.get(student.id);
       if (year) await applySchoolDetails(db, student.id, year);
-      // the families' tags on what the run stored: new and changed lessons, a removed lesson back (design.md 6.3)
-      await recomputeStudentTags(db, student.id, now());
+      // the families' tags on what the run stored: new and changed lessons, a removed lesson back (design.md 6.3); a
+      // failure here is ours, not the diary's, so it never fails the run (or counts toward a pause): the next run or tag
+      // change matches again
+      try {
+        // its own transaction (a savepoint when the run is inside one), so a failure leaves the run's writes alone
+        await db.transaction((tx) => recomputeStudentTags(tx, student.id, now()));
+      } catch (err) {
+        opts.log?.warn('tag hits not recomputed', { reason: describeError(err) });
+      }
     }
     // what the weeks showed has changed is read by the next run (design.md 10.2); a calendar read today already, or a
     // school read in this run, is not read again for it

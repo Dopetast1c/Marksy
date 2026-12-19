@@ -16,7 +16,7 @@ import {
 import { HttpError } from '../http/errors';
 import { linkFamily, rebalance } from '../sync/sources';
 import { everyLinkedChild, seesEveryChild } from './access';
-import { recomputeStudentTags, recomputeTagHits } from './tags';
+import { forgetChildTags, recomputeStudentTags, recomputeTagHits } from './tags';
 import { rulesForMember } from './rules';
 
 // The children a family follows (docs/design.md 7.1, 7.2, D54): the choice at connect for a child another family
@@ -261,6 +261,7 @@ export async function stopFollowing(db: Db, familyId: string, studentId: string)
   }
   await db.delete(familyStudents).where(link);
   await recomputeTagHits(db, familyId, studentId);
+  await forgetChildTags(db, familyId, studentId);
   return 'removed';
 }
 
@@ -293,4 +294,5 @@ export async function deleteChildData(db: Db, familyId: string, studentId: strin
     .delete(familyStudents)
     .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
   await recomputeTagHits(db, familyId, studentId);
+  await forgetChildTags(db, familyId, studentId);
 }

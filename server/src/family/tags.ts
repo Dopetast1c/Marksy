@@ -176,9 +176,23 @@ export async function liveHits(
 }
 
 /**
+ * A family's link to the child went (design.md 7.1): the child leaves the family's tags, and a tag that was for that
+ * child alone (their own, or a parent's for them) goes with them.
+ */
+export async function forgetChildTags(db: Db, familyId: string, studentId: string): Promise<void> {
+  await db
+    .update(lessonTags)
+    .set({ studentIds: sql`array_remove(${lessonTags.studentIds}, ${studentId}::uuid)` })
+    .where(and(eq(lessonTags.familyId, familyId), sql`${studentId}::uuid = any(${lessonTags.studentIds})`));
+  await db
+    .delete(lessonTags)
+    .where(and(eq(lessonTags.familyId, familyId), sql`cardinality(${lessonTags.studentIds}) = 0`));
+}
+
+/**
  * Recomputes one family's hits for one child from hitWindowDays() ago on: the family's tags against the child's
- * lessons while the family follows the child (an active link), none otherwise. Hits that no longer match get
- * removed_at; a hit that matches again is the same row, back.
+ * lessons while the family follows the child (an active link); otherwise every hit of the family for the child is
+ * deleted. Hits that no longer match get removed_at; a hit that matches again is the same row, back.
  */
 export async function recomputeTagHits(
   db: Db,
@@ -191,12 +205,17 @@ export async function recomputeTagHits(
     .select({ status: familyStudents.status })
     .from(familyStudents)
     .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
-  const follows = link?.status === 'active';
-  const tags = follows
-    ? (await db.select().from(lessonTags).where(eq(lessonTags.familyId, familyId))).map(matchTagOf)
-    : [];
+  // a family that no longer follows the child keeps none of its hits, older ones included: the rows go with the diary
+  // text in their snippets
+  if (link?.status !== 'active') {
+    const gone = await db
+      .delete(lessonTagHits)
+      .where(and(eq(lessonTagHits.familyId, familyId), eq(lessonTagHits.studentId, studentId)))
+      .returning({ id: lessonTagHits.id });
+    return { hits: 0, removed: gone.length };
+  }
+  const tags = (await db.select().from(lessonTags).where(eq(lessonTags.familyId, familyId))).map(matchTagOf);
   const wanted = await liveHits(db, studentId, tags, { from });
-  // a family that no longer follows the child keeps none of its hits, older ones included
   const existing = await db
     .select({ id: lessonTagHits.id, tagId: lessonTagHits.tagId, dueLessonId: lessonTagHits.dueLessonId })
     .from(lessonTagHits)
@@ -204,7 +223,7 @@ export async function recomputeTagHits(
       and(
         eq(lessonTagHits.familyId, familyId),
         eq(lessonTagHits.studentId, studentId),
-        follows ? gte(lessonTagHits.dueDate, from) : undefined,
+        gte(lessonTagHits.dueDate, from),
         isNull(lessonTagHits.removedAt),
       ),
     );
