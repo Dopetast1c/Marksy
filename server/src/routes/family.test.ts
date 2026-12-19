@@ -14,6 +14,7 @@ import {
   familyStudents,
   invites,
   joinRequests,
+  memberships,
   notifications,
   students,
   studentSources,
@@ -132,6 +133,34 @@ describe('family', () => {
     const runs = await db.select().from(syncRuns).where(eq(syncRuns.diaryAccountId, body.connect.accountId));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.every((r) => r.familyId === first.family.id)).toBe(true);
+  });
+
+  it('a member of the family never widens themselves by asking to join it', async () => {
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const { agent: papa, body } = await secondFamily();
+    const shared = body.connect.matches[0]!.studentId;
+    const [papaUser] = await db.select().from(users).where(eq(users.login, 'papa@example.com'));
+    const ask = () =>
+      papa.post(`/api/family/accounts/${body.connect.accountId}/matches/${shared}`).send({ action: 'join' });
+    expect((await ask()).body).toEqual({ outcome: 'requested' });
+    // meanwhile they became a student of the first family, seeing one child
+    await db.insert(memberships).values({ userId: papaUser!.id, familyId: first.family.id, role: 'student' });
+    await db.insert(userStudentAccess).values({ userId: papaUser!.id, familyId: first.family.id, studentId: shared });
+    // asking again is refused; approving the old request moves the login but keeps their role and their one child
+    expect((await ask()).status).toBe(409);
+    const pending = (await mama.get('/api/family')).body.joinRequests;
+    expect((await mama.patch(`/api/family/join-requests/${pending[0].id}`).send({ approve: true })).status).toBe(204);
+    const [member] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, papaUser!.id), eq(memberships.familyId, first.family.id)));
+    expect(member!.role).toBe('student');
+    const seen = await db
+      .select()
+      .from(userStudentAccess)
+      .where(and(eq(userStudentAccess.userId, papaUser!.id), eq(userStudentAccess.familyId, first.family.id)));
+    expect(seen.map((s) => s.studentId)).toEqual([shared]);
   });
 
   it('only the admin hands a diary login to another family; an approval after the asker left moves nothing', async () => {

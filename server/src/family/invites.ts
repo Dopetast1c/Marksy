@@ -78,15 +78,15 @@ async function invitedChildren(db: Db, invite: typeof invites.$inferSelect): Pro
   const linked = await everyLinkedChild(db, invite.familyId);
   if (invite.role === 'admin') return linked;
   const followed = await childrenForAccess(db, invite.familyId);
-  let seen: Set<string> | null = null;
-  if (invite.createdBy) {
-    const [maker] = await db
-      .select({ role: memberships.role })
-      .from(memberships)
-      .where(and(eq(memberships.familyId, invite.familyId), eq(memberships.userId, invite.createdBy)));
-    if (!maker) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
-    seen = await seenBy(db, { familyId: invite.familyId, userId: invite.createdBy, role: maker.role });
-  }
+  // an invite whose maker is unknown gives nothing to a parent or a student: what it gives is bounded by its maker
+  const [maker] = invite.createdBy
+    ? await db
+        .select({ role: memberships.role })
+        .from(memberships)
+        .where(and(eq(memberships.familyId, invite.familyId), eq(memberships.userId, invite.createdBy)))
+    : [];
+  if (!maker || !invite.createdBy) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
+  const seen = await seenBy(db, { familyId: invite.familyId, userId: invite.createdBy, role: maker.role });
   const ids =
     invite.role !== 'student' && !invite.studentIds.length
       ? linked.filter((id) => sees(seen, id))

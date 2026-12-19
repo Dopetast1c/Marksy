@@ -110,6 +110,11 @@ export async function chooseMatch(
       ),
     );
   if (!other) throw new HttpError(409, 'nobody_to_join', 'No other family follows this child now');
+  const [member] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.familyId, other.familyId), eq(memberships.userId, who.userId)));
+  if (member) throw new HttpError(409, 'already_member', 'You are already in this family');
   const [pending] = await db
     .select({ id: joinRequests.id })
     .from(joinRequests)
@@ -200,10 +205,12 @@ export async function decideJoin(
       .where(eq(diaryAccounts.id, account.id));
     // the login's sync log goes with it (and the raw bodies with the runs)
     await tx.update(syncRuns).set({ familyId: admin.familyId }).where(eq(syncRuns.diaryAccountId, account.id));
-    await tx
+    // someone already in this family keeps their role and children: approving never widens a member (7.6)
+    const joined = await tx
       .insert(memberships)
       .values({ userId: request.fromUserId, familyId: admin.familyId, role: 'parent', createdAt: now })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ userId: memberships.userId });
     const listed = await tx
       .select({ studentId: studentSources.studentId })
       .from(studentSources)
@@ -224,6 +231,7 @@ export async function decideJoin(
           );
       await rebalance(tx, studentId, now);
     }
+    if (!joined.length) return;
     // the requester joins as a parent who sees every child (7.6), the stopped and suspended ones too (everyLinkedChild)
     for (const studentId of await everyLinkedChild(tx, admin.familyId))
       await tx
