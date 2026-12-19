@@ -1584,7 +1584,8 @@
               "average_up",
               "teacher_comment",
               "holidays_ahead",
-              "account_action"
+              "account_action",
+              "tag"
             ]
           },
           "severity": {
@@ -5978,7 +5979,75 @@
                         "type": "boolean"
                       },
                       "nearestTag": {
-                        "type": "null"
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "tag": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "icon": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "tone": {
+                                "type": "string",
+                                "enum": [
+                                  "normal",
+                                  "important"
+                                ]
+                              },
+                              "presetKey": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "icon",
+                              "tone",
+                              "presetKey"
+                            ]
+                          },
+                          "lessonId": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "daysLeft": {
+                            "type": "number"
+                          },
+                          "slot": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "subjectName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "tag",
+                          "lessonId",
+                          "date",
+                          "daysLeft",
+                          "slot",
+                          "subjectName"
+                        ]
                       }
                     },
                     "required": [

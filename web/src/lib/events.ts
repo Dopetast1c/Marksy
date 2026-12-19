@@ -6,6 +6,7 @@ import type { ChildEvent } from '../api/queries';
 import type { Kind } from './period';
 import { holidaysFrom } from './holidays';
 import { numbers } from './numbers';
+import { tagHitText } from './tag-hit';
 
 // The words of an Attention (screen.events) row (docs/design.md 5.2a, ux-principles D43, D56): the API sends facts only (a mark, a
 // subject, a date, two averages), this turns them into the row's two lines in the interface language. No advice:
@@ -70,6 +71,23 @@ export function eventText(
     case 'account_action':
       // the diary refused the login: nothing is read until someone acts (5.2a)
       return { title: t(`event.account.${String(f.action)}`), sub: t('event.account.sub') };
+    case 'tag': {
+      // "Tag · Subject", then when and what matched, as in the timetable's "Worth a look" (6.3)
+      const tag = f.tag as { name: string };
+      const { when, words } = tagHitText(
+        t,
+        {
+          daysLeft: Number(f.daysLeft ?? 0),
+          date: e.date,
+          slot: typeof f.slot === 'number' ? f.slot : null,
+          field: String(f.field ?? ''),
+          snippet: typeof f.snippet === 'string' ? f.snippet : null,
+          setOn: typeof f.sourceDate === 'string' ? f.sourceDate : null,
+        },
+        ctx.ds,
+      );
+      return { title: [tag.name, subject].filter(Boolean).join(' · '), sub: [when, words].filter(Boolean).join(' · ') };
+    }
     case 'holidays_ahead': {
       const start = String(f.start);
       const end = String(f.end);

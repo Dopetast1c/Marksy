@@ -57,7 +57,9 @@ describe('read API', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(2);
     const byId = Object.fromEntries(res.body.map((c: { id: string }) => [c.id, c]));
-    expect(byId[milena.id]).toMatchObject({ hasMarks: true, showSchool: true, nextDay: null, nearestTag: null });
+    expect(byId[milena.id]).toMatchObject({ hasMarks: true, showSchool: true, nextDay: null });
+    // the demo's test ahead is the nearest tagged lesson (6.3)
+    expect(byId[milena.id].nearestTag).toMatchObject({ tag: { presetKey: 'test' }, daysLeft: expect.any(Number) });
     expect(byId[milena.id].week).toHaveProperty('trend');
     // a year without marks: no comparison, the next school day's lessons instead (a weekend shows Monday)
     expect(byId[mark.id]).toMatchObject({ hasMarks: false, week: null });

@@ -115,6 +115,8 @@ export const childEvent = registry.register(
       'teacher_comment',
       'holidays_ahead',
       'account_action',
+      /** a lesson ahead with a family tag, inside the tag's prep days (6.3) */
+      'tag',
     ]),
     severity: z.enum(['critical', 'low', 'neutral', 'good']),
     date: z.string(),

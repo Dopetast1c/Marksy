@@ -1754,7 +1754,21 @@ export interface paths {
                             } | null;
                             now: components["schemas"]["NowLine"];
                             alert: boolean;
-                            nearestTag: null;
+                            nearestTag: {
+                                tag: {
+                                    id: string;
+                                    name: string;
+                                    icon: string | null;
+                                    /** @enum {string} */
+                                    tone: "normal" | "important";
+                                    presetKey: string | null;
+                                };
+                                lessonId: string;
+                                date: string;
+                                daysLeft: number;
+                                slot: number | null;
+                                subjectName: string;
+                            } | null;
                         }[];
                     };
                 };
@@ -5010,7 +5024,7 @@ export interface components {
         };
         ChildEvent: {
             /** @enum {string} */
-            kind: "low_mark" | "mark_changed" | "mark_removed" | "absence" | "average_down" | "average_up" | "teacher_comment" | "holidays_ahead" | "account_action";
+            kind: "low_mark" | "mark_changed" | "mark_removed" | "absence" | "average_down" | "average_up" | "teacher_comment" | "holidays_ahead" | "account_action" | "tag";
             /** @enum {string} */
             severity: "critical" | "low" | "neutral" | "good";
             date: string;

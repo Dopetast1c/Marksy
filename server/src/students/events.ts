@@ -1,11 +1,30 @@
-import { addDays, bandOf, compareSubjects, isLowMark, markBand, previousInstance } from '@marksy/core';
+import {
+  addDays,
+  bandOf,
+  compareSubjects,
+  daysBetween,
+  isLowMark,
+  lessonPassed,
+  markBand,
+  previousInstance,
+} from '@marksy/core';
 import type { ISODate } from '@marksy/core';
-import { and, desc, eq, gte, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { diaryAccounts, markEvents, marks, studentSources, subjects } from '../db/schema';
+import {
+  diaryAccounts,
+  lessons,
+  lessonTagHits,
+  lessonTags,
+  markEvents,
+  marks,
+  studentSources,
+  subjects,
+} from '../db/schema';
 import type { MarkDiff } from '../db/schema';
 import type { ChildContext, ResolvedPeriod } from './context';
 import { absencesIn, chipOf, factOf, marksIn, refOf, refOrNull, remarksIn, subjectsOf } from './data';
+import { tagFamilies } from './tags';
 
 // Attention (screen.events; docs/design.md 5.2a): computed on read from what sync recorded, never stored. Facts only: what a row says
 // is data (a mark, a subject, a date), the words come from the app's i18n. Rows about the past follow the selected
@@ -24,7 +43,8 @@ export interface ChildEvent {
     | 'average_up'
     | 'teacher_comment'
     | 'holidays_ahead'
-    | 'account_action';
+    | 'account_action'
+    | 'tag';
   severity: EventSeverity;
   date: ISODate;
   subject: { id: string; name: string; color: string | null } | null;
@@ -42,6 +62,59 @@ export interface ChildEvent {
 /** A teacher's comment is a fact for 7 days (design.md 5.2a, D56) */
 const COMMENT_DAYS = 7;
 const HOLIDAYS_AHEAD_DAYS = 7;
+/** The longest prep a tag may have (the editor's limit): how far ahead tag rows are looked for */
+const MAX_PREP_DAYS = 14;
+
+/**
+ * The family's tag hits on the child's lessons still ahead within MAX_PREP_DAYS, nearest first (6.3): Attention
+ * (screen.events) shows those inside their prep days, the picker card the nearest one. A lesson that ended today is
+ * not ahead any more.
+ */
+export async function tagsAhead(db: Db, ctx: ChildContext) {
+  const rows = await db
+    .select({ hit: lessonTagHits, tag: lessonTags, lesson: lessons })
+    .from(lessonTagHits)
+    .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
+    .innerJoin(lessons, eq(lessons.id, lessonTagHits.dueLessonId))
+    .where(
+      and(
+        inArray(lessonTagHits.familyId, await tagFamilies(db, ctx)),
+        eq(lessonTags.familyId, lessonTagHits.familyId),
+        eq(lessonTagHits.studentId, ctx.student.id),
+        eq(lessonTags.enabled, true),
+        isNull(lessonTagHits.removedAt),
+        isNull(lessons.removedAt),
+        gte(lessonTagHits.dueDate, ctx.today),
+        lte(lessonTagHits.dueDate, addDays(ctx.today, MAX_PREP_DAYS)),
+      ),
+    );
+  const ahead = rows.filter(
+    ({ lesson }) => !lessonPassed({ date: lesson.date, end: lesson.endTime }, ctx.now, ctx.timezone),
+  );
+  const sourceIds = ahead.map((r) => r.hit.sourceLessonId).filter((x): x is string => !!x);
+  const sources = new Map(
+    sourceIds.length
+      ? (
+          await db.select({ id: lessons.id, date: lessons.date }).from(lessons).where(inArray(lessons.id, sourceIds))
+        ).map((s) => [s.id, s.date] as const)
+      : [],
+  );
+  return ahead
+    .map(({ hit, tag, lesson }) => ({
+      tag: { id: tag.id, name: tag.name, icon: tag.icon, tone: tag.tone, presetKey: tag.presetKey },
+      prepDays: tag.prepDays,
+      lessonId: lesson.id,
+      date: hit.dueDate as ISODate,
+      daysLeft: daysBetween(ctx.today, hit.dueDate as ISODate),
+      slot: lesson.slot,
+      subjectId: lesson.subjectId,
+      subjectName: lesson.subjectName,
+      field: hit.field,
+      snippet: hit.snippet,
+      sourceDate: (hit.sourceLessonId && sources.get(hit.sourceLessonId)) || null,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.slot ?? 0) - (b.slot ?? 0));
+}
 
 export async function childEvents(db: Db, ctx: ChildContext, p: ResolvedPeriod): Promise<ChildEvent[]> {
   const range = { from: p.from, to: p.to };
@@ -184,6 +257,29 @@ export async function childEvents(db: Db, ctx: ChildContext, p: ResolvedPeriod):
         facts: { action: source.requiresAction },
         link: { screen: 'sync' },
       });
+  }
+
+  // a lesson ahead that carries a family tag, from its prep days before (the day before without them; 6.3): a fact
+  // about the future, only in the current instance; the urgency is the days left
+  if (!p.instance || p.instance.offset === 0) {
+    for (const t of await tagsAhead(db, ctx)) {
+      if (t.daysLeft > (t.prepDays ?? 1)) continue;
+      out.push({
+        kind: 'tag',
+        severity: t.daysLeft <= 1 ? 'critical' : t.daysLeft === 2 ? 'low' : 'neutral',
+        date: t.date,
+        subject: refOf(ctx, t.subjectId, t.subjectName),
+        facts: {
+          tag: t.tag,
+          daysLeft: t.daysLeft,
+          slot: t.slot,
+          field: t.field,
+          snippet: t.snippet,
+          sourceDate: t.sourceDate,
+        },
+        link: { screen: 'schedule', lessonId: t.lessonId, date: t.date },
+      });
+    }
   }
 
   // holidays within 7 days: a fact about the future, only in the current instance (5.2a)

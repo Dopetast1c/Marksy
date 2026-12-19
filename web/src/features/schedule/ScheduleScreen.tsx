@@ -1,5 +1,4 @@
-import { inSentence } from '@marksy/i18n';
-import { addDays, daysBetween, lessonPassed, shortDate, shortRange, weekdayOf, weekStartOf } from '@marksy/core';
+import { addDays, daysBetween, lessonPassed, shortRange, weekdayOf, weekStartOf } from '@marksy/core';
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Schedule, ScheduleLesson } from '../../api/queries';
@@ -18,6 +17,7 @@ import { dateStyle, intlLocale, useT } from '../../i18n';
 import type { TFunction } from 'i18next';
 import { dayCaption } from '../../lib/days';
 import { holidayName } from '../../lib/holidays';
+import { tagHitText } from '../../lib/tag-hit';
 import { todayIn } from '../../lib/time';
 import { useScheduleView } from '../../state/store';
 import type { ScheduleKind } from '../../state/store';
@@ -99,26 +99,18 @@ function Attention({ studentId, items, today }: { studentId: string; items: Sche
   return (
     <AttentionCard title={t('subject.attention')}>
       {items.map((a) => {
-        const n = daysBetween(today, a.date);
-        const day =
-          n === 0
-            ? inSentence(t('day.today'), ds.locale)
-            : n === 1
-              ? inSentence(t('home.tomorrow'), ds.locale)
-              : shortDate(a.date, ds, { weekday: true });
-        const when = [
-          a.slot != null ? t('schedule.attentionWhen', { day, slot: a.slot }) : day,
-          n > 1 ? t('schedule.attentionIn', { count: n }) : null,
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        const words = !a.snippet
-          ? null
-          : a.field === 'homework' && a.setOn
-            ? t('schedule.attentionHomework', { date: shortDate(a.setOn, ds, { weekday: true }), text: a.snippet })
-            : a.field === 'topic'
-              ? t('schedule.attentionTopic', { text: a.snippet })
-              : a.snippet;
+        const { when, words } = tagHitText(
+          t,
+          {
+            daysLeft: daysBetween(today, a.date),
+            date: a.date,
+            slot: a.slot,
+            field: a.field,
+            snippet: a.snippet,
+            setOn: a.setOn,
+          },
+          ds,
+        );
         return (
           <button
             key={`${a.tag.id}-${a.lessonId}`}

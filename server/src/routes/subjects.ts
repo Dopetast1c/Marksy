@@ -36,6 +36,7 @@ import {
 import { feedItem, feedItems } from '../students/feed';
 import { finalsOf, finalsState, lastYearFinals, termCell, termRef, yearCell } from '../students/finals';
 import { goalOf, goalsApply, runningTerm } from '../students/goals';
+import { markPassOf } from '../students/tags';
 import { trendOf, trendResponse } from '../students/trend';
 import { localTime } from '../sync/time';
 import {
@@ -68,10 +69,11 @@ const markFilter = {
   /** only: the teacher's comments without a mark (D56), so no marks */
   comments: z.enum(['all', 'only', 'none']).default('all'),
 };
-type MarkFilterQuery = { tags?: string | undefined; comments: 'all' | 'only' | 'none' };
+type MarkFilterQuery = { tags?: string | undefined; tagMode: 'any' | 'all'; comments: 'all' | 'only' | 'none' };
 const tagList = (q: MarkFilterQuery) => q.tags?.split(',').filter(Boolean) ?? [];
-// a mark carries its lesson's tags from M6 on; until then a tag filter finds no mark
-const marksPass = (q: MarkFilterQuery) => !tagList(q).length && q.comments !== 'only';
+/** The marks the filter keeps: a mark carries its lesson's tags (6.3) */
+const markPass = (deps: AppDeps, ctx: ChildContext, q: MarkFilterQuery) =>
+  markPassOf(deps.db, ctx, { tags: tagList(q), tagMode: q.tagMode, comments: q.comments });
 
 const subjectInfoSchema = registry.register(
   'SubjectInfo',
@@ -175,7 +177,8 @@ export function subjectRoutes(deps: AppDeps): Router {
       const p = resolvePeriod(ctx, query, ctx.scale ? 'marks' : 'lessons');
       const range = { from: p.from, to: p.to };
       const rows = await subjectsOf(deps.db, ctx);
-      const all = marksPass(query) ? await marksIn(deps.db, ctx.student.id) : [];
+      const pass = await markPass(deps, ctx, query);
+      const all = (await marksIn(deps.db, ctx.student.id)).filter(pass);
       const prev = p.instance ? previousInstance(ctx.period, p.instance) : null;
       const absences = ctx.caps.attendance === 'none' ? null : await absencesIn(deps.db, ctx, range);
       const remarks = ctx.caps.behaviour === 'none' ? null : await remarksIn(deps.db, ctx, range);
@@ -320,7 +323,8 @@ export function subjectRoutes(deps: AppDeps): Router {
       const range = { from: p.from, to: p.to };
       const own = (await marksIn(deps.db, ctx.student.id)).filter((m) => m.subjectId === s.id);
       const facts = own.map(factOf);
-      const shown = marksPass(query) ? facts : [];
+      const pass = await markPass(deps, ctx, query);
+      const shown = own.filter(pass).map(factOf);
       const prev = p.instance ? previousInstance(ctx.period, p.instance) : null;
       const scale = ctx.scale;
       const stats = scale ? periodStats(scale, shown, range) : null;
@@ -376,8 +380,8 @@ export function subjectRoutes(deps: AppDeps): Router {
             id: l.id,
             date: l.date,
             subjectId: l.subjectId,
-            // what a test is comes from the family's tags (M6), never from the diary's types alone
-            isTest: false,
+            // what a test is comes from the family's test tag (preset_key test), never from the diary's types alone
+            isTest: l.isTest,
             ...(l.lessonType && { lessonType: l.lessonType as GuidanceLesson['lessonType'] }),
             hasHomework: !!l.homework,
             ...(l.topic && { topic: l.topic }),
@@ -416,6 +420,7 @@ export function subjectRoutes(deps: AppDeps): Router {
           subjectId: s.id,
           comments: query.comments,
           tags: tagList(query),
+          tagMode: query.tagMode,
         }),
         upcoming,
         lessonTiles: scale ? null : await lessonCounts(deps.db, ctx, p, s.id),
@@ -462,7 +467,7 @@ export function subjectRoutes(deps: AppDeps): Router {
     async (req, { params, query }) => {
       const ctx = await child(req, params.id);
       const s = await subjectOf(deps, ctx, params.subjectId);
-      return trendOf(deps, ctx, query, { subjectId: s.id, marks: marksPass(query) });
+      return trendOf(deps, ctx, query, { subjectId: s.id, pass: await markPass(deps, ctx, query) });
     },
   );
 
