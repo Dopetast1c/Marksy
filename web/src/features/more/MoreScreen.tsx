@@ -3,24 +3,24 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, data } from '../../api/client';
 import type { Locale } from '../../api/client';
-import { meKey, useFamily, useMe, useSyncStatus } from '../../api/queries';
+import { meKey, useFamily, useMe, useSyncStatus, useTags } from '../../api/queries';
 import { Frame } from '../../app/Frame';
 import { useContinueChild } from '../../app/guards';
 import { Avatar, defaultTraits } from '../../components/Avatar';
 import { ChildAvatar } from '../../components/ChildAvatar';
 import { BottomSheet, SheetOption } from '../../components/BottomSheet';
-import { BulbIcon, OutIcon, PaletteIcon, SchoolIcon, SyncIcon, UsersIcon } from '../../components/icons';
+import { BulbIcon, OutIcon, PaletteIcon, SchoolIcon, SyncIcon, TagIcon, UsersIcon } from '../../components/icons';
 import { LanguagePicker } from '../../components/LanguagePicker';
 import { MenuCard, MenuRow } from '../../components/MenuRow';
 import { Switch } from '../../components/Switch';
 import { lookSummary } from '../look/LookScreen';
 import { familyLine, schoolLine, syncLine } from './summaries';
-import { setLanguage, useT } from '../../i18n';
+import { intlLocale, setLanguage, useT } from '../../i18n';
 import { useDevice } from '../../state/store';
 
 // More (tabs.more; docs/design.md 5.6) opens without a picked child. Order, from the most important down: who is
-// signed in; what the app does for the family (Family family.title, School more.school, Sync sync.title; the
-// notification settings with M9, tags with M6); how the app looks and behaves (Appearance look.title, Simple mode
+// signed in; what the app does for the family (Family family.title, School more.school, Tags tags.title, Sync
+// sync.title; the notification settings with M9); how the app looks and behaves (Appearance look.title, Simple mode
 // more.simple, Tips more.guidance, Always start with the last one pick.alwaysLast, Language lang.title, Switch family
 // more.switchFamily); last and apart, Sign out (more.signOut). While nobody is picked it starts with "No student
 // chosen" (more.unpicked), which leads back to the choice (design 4).
@@ -45,6 +45,7 @@ export function MoreScreen() {
   // the live lines of Family and Sync are the adults' (a student has neither row)
   const view = useFamily(parent).data;
   const sync = useSyncStatus();
+  const tags = useTags();
   const line = syncLine(
     t,
     parent ? sync.data : undefined,
@@ -54,6 +55,19 @@ export function MoreScreen() {
   // neutral
   const syncSub =
     line && (line.tone === 'neutral' ? line.text : <span className={SYNC_TONE[line.tone]}>{line.text}</span>);
+  // "3 on · poem, test, essay" (more.tags.sub): the tags that are on, the first three by name
+  const on = (tags.data?.tags ?? []).filter((x) => x.enabled);
+  const tagsSub = !tags.data
+    ? undefined
+    : on.length
+      ? t('more.tags.sub', {
+          count: on.length,
+          names: on
+            .slice(0, 3)
+            .map((x) => x.name.toLocaleLowerCase(intlLocale()))
+            .join(', '),
+        })
+      : t('more.tags.none');
   const signOut = async () => {
     await api.POST('/api/auth/logout');
     queries.clear();
@@ -138,6 +152,9 @@ export function MoreScreen() {
               )}
               onClick={() => navigate(child ? `/s/${child.id}/school` : '/pick')}
             />
+          )}
+          {user && (
+            <MenuRow icon={<TagIcon />} title={t('tags.title')} sub={tagsSub} onClick={() => navigate('/more/tags')} />
           )}
           {parent && (
             <MenuRow icon={<SyncIcon />} title={t('sync.title')} sub={syncSub} onClick={() => navigate('/more/sync')} />

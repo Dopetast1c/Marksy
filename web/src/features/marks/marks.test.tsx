@@ -64,7 +64,8 @@ describe('Marks', () => {
 
   it('the shared filter never strands a child without comments: no row, all marks asked for', async () => {
     useMarkFilter.setState({ comments: true });
-    const api = fakeApi({ signedIn: true });
+    // a family without tags: nothing but All would be left
+    const api = fakeApi({ signedIn: true, tags: [] });
     render(<App at={`/s/${mark.id}/marks`} />);
     expect(await screen.findByText('This class gets no marks.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Which marks' })).toBeNull();

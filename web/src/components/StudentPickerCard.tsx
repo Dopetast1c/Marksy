@@ -1,8 +1,11 @@
 import { addDays, bandOf } from '@marksy/core';
 import type { ReactNode } from 'react';
 import type { StudentSummary, useStudentCards } from '../api/queries';
-import { intlLocale, useT } from '../i18n';
+import { dateStyle, intlLocale, useT } from '../i18n';
 import { nowLineText } from '../lib/now';
+import { tagHitText } from '../lib/tag-hit';
+import { Stripe } from './Section';
+import type { Severity } from './Section';
 import { todayIn } from '../lib/time';
 import { StudentAvatar } from './ChildAvatar';
 import { ChangeArrow } from './ChangeArrow';
@@ -10,9 +13,8 @@ import { ClockIcon } from './icons';
 import { numbers } from '../lib/numbers';
 
 // One card of "Who first?" (pick.title; docs/design.md 4, ux-principles D10): avatar, name and class (and the school when
-// the children's schools differ), two or three small stat cells, and during school hours the child's own line. The
-// whole card is the button; nothing else on it. The nearest lesson with a tag comes with tags (M6); until then the
-// card has no such line at all (owner, M5a).
+// the children's schools differ), two or three small stat cells, the nearest lesson with a tag still ahead (pick.tag;
+// 6.3) and during school hours the child's own line. The whole card is the button; nothing else on it.
 
 export type StudentCard = NonNullable<ReturnType<typeof useStudentCards>['data']>[number];
 
@@ -111,6 +113,25 @@ export function StudentPickerCard({
       </>
     );
   }
+  // the nearest lesson with a tag, said the way the data allows: tag, subject, which lesson and when (6.3); without
+  // one, a quiet "nothing in two weeks" while the child has lessons ahead
+  const hit = card.nearestTag;
+  const tagLine: { severity: Severity; text: string } | null = hit
+    ? {
+        severity: hit.tag.tone === 'important' ? 'low' : 'neutral',
+        text: t('pick.tag', {
+          tag: hit.tag.name,
+          subject: hit.subjectName,
+          when: tagHitText(
+            t,
+            { daysLeft: hit.daysLeft, date: hit.date, slot: hit.slot, field: 'type', snippet: null, setOn: null },
+            dateStyle(),
+          ).when,
+        }),
+      }
+    : card.nextDay
+      ? { severity: 'good', text: t('pick.noTags') }
+      : null;
   return (
     <button
       type="button"
@@ -127,6 +148,14 @@ export function StudentPickerCard({
         </div>
       </div>
       <div className="flex gap-2">{cells}</div>
+      {tagLine && (
+        <div className="flex items-start gap-2.5 text-[13px] leading-[1.35] text-ink2">
+          <span className="mt-[3px] flex h-3.5 flex-none">
+            <Stripe severity={tagLine.severity} />
+          </span>
+          <span>{tagLine.text}</span>
+        </div>
+      )}
       {card.now && (
         <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-bold text-accent">
           <ClockIcon size={14} />

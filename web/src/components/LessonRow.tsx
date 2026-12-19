@@ -18,6 +18,7 @@ import {
   AlertNoteIcon,
   AvgNoteIcon,
   BagNoteIcon,
+  BellNoteIcon,
   BookNoteIcon,
   CheckIcon,
   ClockIcon,
@@ -85,6 +86,8 @@ export function TagNoteIcon({ name, size = 16 }: { name: string | null; size?: n
       bag: BagNoteIcon,
       folder: FolderNoteIcon,
       lab: LabNoteIcon,
+      bell: BellNoteIcon,
+      comment: CommentIcon,
     }[name ?? ''] ?? TagIcon;
   return <Icon size={size} />;
 }

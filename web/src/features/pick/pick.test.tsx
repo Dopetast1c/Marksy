@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 describe('"Who first?" (pick.title)', () => {
-  it('a card per child: marks with "was", or tomorrow for a class without marks; the school-day line; no tag line yet', async () => {
+  it('a card per child: marks with "was", or tomorrow for a class without marks; the nearest tag; the school-day line', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/pick" />);
     const milena = await screen.findByRole('button', { name: /Милена/ });
@@ -28,8 +28,9 @@ describe('"Who first?" (pick.title)', () => {
     expect(within(mark).getByText(/^Lessons( tomorrow|, Mon)$/)).toBeTruthy();
     expect(within(mark).getByText('3')).toBeTruthy();
     expect(within(mark).queryByText('New')).toBeNull();
-    // until tags exist (M6) the card says nothing about them
-    expect(screen.queryByText(/with tags/)).toBeNull();
+    // the nearest lesson with a tag (6.3): tag, subject, which lesson and when; none in two weeks says so
+    expect(within(milena).getByText(/^Контрольная · Физика, tomorrow/)).toBeTruthy();
+    expect(within(mark).getByText('No lessons with tags in the next two weeks')).toBeTruthy();
   });
 
   it('"Always start with the last one" is kept on the device; "Settings" opens More without a child', async () => {
