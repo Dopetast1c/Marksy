@@ -198,6 +198,7 @@ async function viewFamily(db: Db, me: Manager) {
   const linked = new Set(allLinks.map((l) => l.student.id));
   // a child kept from this parent: not listed, not named in a member's or a login's children
   const links = allLinks.filter((l) => sees(seen, l.student.id));
+  const everyChild = allLinks.every((l) => l.link.status === 'suspended' || sees(seen, l.student.id));
   const others = links.length
     ? await db
         .select({ studentId: familyStudents.studentId })
@@ -248,7 +249,7 @@ async function viewFamily(db: Db, me: Manager) {
       .map(({ all, ...p }) => ({ ...p, studentIds: all.filter((id) => sees(seen, id)) })),
     // a login that reads only children kept from this parent is not shown either (its label is often the child's)
     accounts: accountRows
-      .filter((a) => keptLogin(seen, sources, linked, a.id) === false)
+      .filter((a) => keptLogin(seen, sources, linked, a.id, everyChild) === false)
       .map((a) => ({
         id: a.id,
         providerId: a.providerId,
@@ -274,8 +275,9 @@ async function viewFamily(db: Db, me: Manager) {
         callAfter: link.settings.call_after ?? null,
       },
     })),
+    // the choice about a child who is not the family's yet: only for whom sees every child (seesEveryChild)
     matches: sources
-      .filter((s) => !linked.has(s.studentId))
+      .filter((s) => !linked.has(s.studentId) && everyChild)
       .map((s) => {
         const student = pending.find((p) => p.id === s.studentId)!;
         return { accountId: s.accountId, studentId: s.studentId, name: childName(student) };
@@ -463,7 +465,11 @@ export function familyRoutes(deps: AppDeps, limiters: Limiters): Router {
       const m = memberOf(req);
       await mayManage(m, params.id);
       const link = and(eq(familyStudents.familyId, m.familyId), eq(familyStudents.studentId, params.id));
-      const [row] = await deps.db.select().from(familyStudents).where(link);
+      // a stopped child is not read for this family: numbers stored now would act only after "Follow again", as the sync mode
+      const [row] = await deps.db
+        .select()
+        .from(familyStudents)
+        .where(and(link, eq(familyStudents.status, 'active')));
       if (!row) throw new HttpError(404, 'not_found', 'No such child in this family');
       const scale = await studentScale(deps.db, params.id);
       const s = body.settings;

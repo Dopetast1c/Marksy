@@ -14,6 +14,7 @@ import {
   familyStudents,
   invites,
   joinRequests,
+  memberships,
   notifications,
   students,
   studentSources,
@@ -21,6 +22,7 @@ import {
   users,
   userStudentAccess,
 } from '../db/schema';
+import { seesEveryChild } from '../family/access';
 import { storeStudents } from '../sync/store-school';
 import { jpegWithGps } from '../../test/images';
 
@@ -131,6 +133,34 @@ describe('family', () => {
     const runs = await db.select().from(syncRuns).where(eq(syncRuns.diaryAccountId, body.connect.accountId));
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.every((r) => r.familyId === first.family.id)).toBe(true);
+  });
+
+  it('a member of the family never widens themselves by asking to join it', async () => {
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const { agent: papa, body } = await secondFamily();
+    const shared = body.connect.matches[0]!.studentId;
+    const [papaUser] = await db.select().from(users).where(eq(users.login, 'papa@example.com'));
+    const ask = () =>
+      papa.post(`/api/family/accounts/${body.connect.accountId}/matches/${shared}`).send({ action: 'join' });
+    expect((await ask()).body).toEqual({ outcome: 'requested' });
+    // meanwhile they became a student of the first family, seeing one child
+    await db.insert(memberships).values({ userId: papaUser!.id, familyId: first.family.id, role: 'student' });
+    await db.insert(userStudentAccess).values({ userId: papaUser!.id, familyId: first.family.id, studentId: shared });
+    // asking again is refused; approving the old request moves the login but keeps their role and their one child
+    expect((await ask()).status).toBe(409);
+    const pending = (await mama.get('/api/family')).body.joinRequests;
+    expect((await mama.patch(`/api/family/join-requests/${pending[0].id}`).send({ approve: true })).status).toBe(204);
+    const [member] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, papaUser!.id), eq(memberships.familyId, first.family.id)));
+    expect(member!.role).toBe('student');
+    const seen = await db
+      .select()
+      .from(userStudentAccess)
+      .where(and(eq(userStudentAccess.userId, papaUser!.id), eq(userStudentAccess.familyId, first.family.id)));
+    expect(seen.map((s) => s.studentId)).toEqual([shared]);
   });
 
   it('only the admin hands a diary login to another family; an approval after the asker left moves nothing', async () => {
@@ -457,12 +487,10 @@ describe('family', () => {
     // an invite never reaches a child kept from them: not by name, not by "every child"
     expect((await step.post('/api/family/invites').send({ role: 'parent', studentIds: [kept.id] })).status).toBe(404);
     expect((await step.post('/api/family/invites').send({ role: 'student', studentIds: [kept.id] })).status).toBe(404);
-    expect((await step.post('/api/family/invites').send({ role: 'parent' })).status).toBe(201);
-    const made = await db
-      .select()
-      .from(invites)
-      .where(and(eq(invites.createdBy, stepUser!.id), isNull(invites.usedAt)));
-    expect(made.map((i) => i.studentIds)).toEqual([[shown.id]]);
+    const every = await step.post('/api/family/invites').send({ role: 'parent' });
+    expect(every.status).toBe(201);
+    const described = await agentWith().get(`/api/invites/${every.body.code as string}`);
+    expect(described.body.students.map((s: { id: string }) => s.id)).toEqual([shown.id]);
 
     // the kept child's simple mode is not theirs to switch
     expect((await step.put(`/api/family/members/${keptKid!.id}/ui-mode`).send({ uiMode: 'simple' })).status).toBe(404);
@@ -474,6 +502,76 @@ describe('family', () => {
     ).toBe(204);
     expect((await step.get('/api/family')).body.children).toHaveLength(2);
     expect((await step.get(`/api/students/${kept.id}/periods`)).status).toBe(200);
+  });
+
+  it('a child to choose about is for whom sees every child; a new child is not given to a narrowed parent', async () => {
+    // the other family follows p-1 first, so the demo family's login shows it as a choice
+    await secondFamily();
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const shared = first.connect.matches[0]!.studentId;
+    const join = async (login: string) => {
+      const agent = agentWith();
+      await agent
+        .post(`/api/invites/${await invite(mama, 'parent')}/accept`)
+        .send({ login, password: 'correct horse battery', displayName: 'Родитель' });
+      const [user] = await db.select().from(users).where(eq(users.login, login));
+      return { agent, id: user!.id };
+    };
+    const whole = await join('whole@example.com');
+    const step = await join('step@example.com');
+    expect((await mama.patch(`/api/family/members/${step.id}`).send({ studentIds: [] })).status).toBe(204);
+
+    // the narrowed parent neither sees the choice nor can make it
+    expect((await step.agent.get('/api/family')).body.matches).toEqual([]);
+    const url = `/api/family/accounts/${first.connect.accountId}/matches/${shared}`;
+    expect((await step.agent.post(url).send({ action: 'follow' })).status).toBe(404);
+    expect((await whole.agent.get('/api/family')).body.matches).toHaveLength(1);
+
+    // the admin follows: the admin and the parent who sees every child get the child, the narrowed parent does not
+    expect((await mama.post(url).send({ action: 'follow' })).body).toEqual({ outcome: 'followed' });
+    const seen = async (userId: string) =>
+      (await db.select().from(userStudentAccess).where(eq(userStudentAccess.userId, userId))).map((a) => a.studentId);
+    expect(await seen(whole.id)).toContain(shared);
+    expect(await seen(step.id)).toEqual([]);
+    expect((await step.agent.get('/api/family')).body.children).toEqual([]);
+
+    // a stopped child's numbers are not stored, as its sync mode is not (they would act only after "Follow again")
+    expect((await mama.delete(`/api/family/students/${shared}`)).body).toEqual({ outcome: 'stopped' });
+    expect((await mama.patch(`/api/family/students/${shared}`).send({ settings: { callAfter: 5 } })).status).toBe(404);
+  });
+
+  it('a parent invited to every child is not narrowed by a stopped or a suspended child', async () => {
+    const mama = agentWith();
+    const first = await connectFamily(mama);
+    const [a, b] = [first.students[0]!.id, first.students[1]!.id];
+    // b is stopped (the login still shows them); the invite sheet offers only a, and the admin ticks it
+    expect((await mama.delete(`/api/family/students/${b}`)).body).toEqual({ outcome: 'stopped' });
+    const code = await invite(mama, 'parent', [a]);
+    const [made] = await db.select().from(invites).where(isNull(invites.usedAt));
+    expect(made!.studentIds).toEqual([]);
+    // a child who is away when the invite is accepted is given too, so they come back to the new member
+    await db
+      .update(familyStudents)
+      .set({ status: 'suspended' })
+      .where(and(eq(familyStudents.familyId, first.family.id), eq(familyStudents.studentId, a)));
+    const papa = agentWith();
+    await papa
+      .post(`/api/invites/${code}/accept`)
+      .send({ login: 'papa2@example.com', password: 'correct horse battery', displayName: 'Родитель' });
+    const [user] = await db.select().from(users).where(eq(users.login, 'papa2@example.com'));
+    const seen = (await db.select().from(userStudentAccess).where(eq(userStudentAccess.userId, user!.id))).map(
+      (x) => x.studentId,
+    );
+    expect(seen.sort()).toEqual([a, b].sort());
+
+    // when a comes back, the new parent still sees every child: a choice and a new child are theirs too
+    await db
+      .update(familyStudents)
+      .set({ status: 'active' })
+      .where(and(eq(familyStudents.familyId, first.family.id), eq(familyStudents.studentId, a)));
+    expect(await seesEveryChild(db, { familyId: first.family.id, userId: user!.id, role: 'parent' })).toBe(true);
+    expect((await papa.get('/api/family')).body.accounts).toHaveLength(1);
   });
 
   it('an invite of a member who has left the family is gone', async () => {

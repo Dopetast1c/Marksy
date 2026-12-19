@@ -15,6 +15,7 @@ import {
 } from '../db/schema';
 import { HttpError } from '../http/errors';
 import { linkFamily, rebalance } from '../sync/sources';
+import { everyLinkedChild, seesEveryChild } from './access';
 import { rulesForMember } from './rules';
 
 // The children a family follows (docs/design.md 7.1, 7.2, D54): the choice at connect for a child another family
@@ -87,13 +88,14 @@ export async function chooseMatch(
         eq(diaryAccounts.familyId, who.familyId),
       ),
     );
-  if (!source || (await linkOf(db, who.familyId, studentId)))
+  // a parent kept from some of the family's children does not see this choice (seesEveryChild, design.md 7.6)
+  if (!source || (await linkOf(db, who.familyId, studentId)) || !(await seesEveryChild(db, who)))
     throw new HttpError(404, 'not_found', 'No such choice to make');
   // handing the family's diary login to another family is the admin's (design.md 7.6: diary accounts are the admin's)
   if (action === 'join' && who.role !== 'admin')
     throw new HttpError(403, 'forbidden', 'Only the admin moves a diary login to another family');
   if (action === 'follow') {
-    await linkFamily(db, who.familyId, studentId, now);
+    await linkFamily(db, who.familyId, studentId, now, who.userId);
     await rebalance(db, studentId, now);
     return { outcome: 'followed' };
   }
@@ -108,6 +110,11 @@ export async function chooseMatch(
       ),
     );
   if (!other) throw new HttpError(409, 'nobody_to_join', 'No other family follows this child now');
+  const [member] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.familyId, other.familyId), eq(memberships.userId, who.userId)));
+  if (member) throw new HttpError(409, 'already_member', 'You are already in this family');
   const [pending] = await db
     .select({ id: joinRequests.id })
     .from(joinRequests)
@@ -198,10 +205,12 @@ export async function decideJoin(
       .where(eq(diaryAccounts.id, account.id));
     // the login's sync log goes with it (and the raw bodies with the runs)
     await tx.update(syncRuns).set({ familyId: admin.familyId }).where(eq(syncRuns.diaryAccountId, account.id));
-    await tx
+    // someone already in this family keeps their role and children: approving never widens a member (7.6)
+    const joined = await tx
       .insert(memberships)
       .values({ userId: request.fromUserId, familyId: admin.familyId, role: 'parent', createdAt: now })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ userId: memberships.userId });
     const listed = await tx
       .select({ studentId: studentSources.studentId })
       .from(studentSources)
@@ -222,14 +231,12 @@ export async function decideJoin(
           );
       await rebalance(tx, studentId, now);
     }
-    const children = await tx
-      .select({ studentId: familyStudents.studentId })
-      .from(familyStudents)
-      .where(and(eq(familyStudents.familyId, admin.familyId), eq(familyStudents.status, 'active')));
-    for (const c of children)
+    if (!joined.length) return;
+    // the requester joins as a parent who sees every child (7.6), the stopped and suspended ones too (everyLinkedChild)
+    for (const studentId of await everyLinkedChild(tx, admin.familyId))
       await tx
         .insert(userStudentAccess)
-        .values({ userId: request.fromUserId, familyId: admin.familyId, studentId: c.studentId })
+        .values({ userId: request.fromUserId, familyId: admin.familyId, studentId })
         .onConflictDoNothing();
     await rulesForMember(tx, request.fromUserId, admin.familyId, 'parent');
   });

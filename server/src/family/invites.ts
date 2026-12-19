@@ -4,7 +4,7 @@ import { hashPassword } from '../auth/password';
 import type { Db } from '../db/client';
 import { families, familyStudents, invites, memberships, students, userStudentAccess, users } from '../db/schema';
 import { HttpError } from '../http/errors';
-import { seenBy, sees } from './access';
+import { childrenForAccess, everyLinkedChild, seenBy, sees } from './access';
 import type { Manager } from './access';
 import { childName } from './children';
 import { rulesForMember } from './rules';
@@ -33,14 +33,18 @@ export async function createInvite(
   // a student invite is for exactly one child, the student themselves (design.md 7.1)
   if (role === 'student' && studentIds.length !== 1)
     throw new HttpError(400, 'invalid_request', 'A student invite names one child');
-  const followed = await db
+  // a parent invites only to the children they see (7.6): never a way to a child kept from them
+  const seen = await seenBy(db, by);
+  const ids = new Set((await childrenForAccess(db, by.familyId)).filter((id) => sees(seen, id)));
+  if (studentIds.some((id) => !ids.has(id))) throw new HttpError(404, 'not_found', 'No such child in this family');
+  // naming every followed child the maker sees (what the invite sheet offers), or none, is "every child": stored as an
+  // empty list and worked out at accept, so the new member is not narrowed by a stopped child, or by one who came in or
+  // came back meanwhile (invitedChildren)
+  const active = await db
     .select({ studentId: familyStudents.studentId })
     .from(familyStudents)
     .where(and(eq(familyStudents.familyId, by.familyId), eq(familyStudents.status, 'active')));
-  // a parent invites only to the children they see (7.6): never a way to a child kept from them
-  const seen = await seenBy(db, by);
-  const ids = new Set(followed.map((f) => f.studentId).filter((id) => sees(seen, id)));
-  if (studentIds.some((id) => !ids.has(id))) throw new HttpError(404, 'not_found', 'No such child in this family');
+  const every = active.every((a) => !sees(seen, a.studentId) || studentIds.includes(a.studentId));
   const code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
   const expiresAt = new Date(now.getTime() + TTL_MS);
   await db.insert(invites).values({
@@ -48,7 +52,7 @@ export async function createInvite(
     familyId: by.familyId,
     createdBy: by.userId,
     role,
-    studentIds: role === 'student' ? studentIds : studentIds.length ? studentIds : [...ids],
+    studentIds: role === 'student' || !every ? studentIds : [],
     expiresAt,
   });
   return { code, url: `/join/${code}`, expiresAt };
@@ -65,27 +69,28 @@ async function openInvite(db: Db, code: string, now: Date, secret: string) {
 
 /**
  * The children an open invite gives today (7.6): what its maker may still manage, not what they could when they made
- * it. An invite whose maker left the family is gone; an admin invite gives every child the family follows (the admin
- * manages them all); a parent's gives only the named children the parent still sees; a student invite whose one child
- * is out of reach is gone.
+ * it. An invite whose maker left the family is gone; an admin invite gives every child linked to the family (the admin
+ * manages them all); a parent's invite for every child (an empty list) gives every linked child the maker still sees,
+ * suspended ones too (everyLinkedChild), and one naming children gives only those the maker still sees; a student
+ * invite whose one child is out of reach is gone.
  */
 async function invitedChildren(db: Db, invite: typeof invites.$inferSelect): Promise<string[]> {
-  const active = await db
-    .select({ studentId: familyStudents.studentId })
-    .from(familyStudents)
-    .where(and(eq(familyStudents.familyId, invite.familyId), eq(familyStudents.status, 'active')));
-  const followed = active.map((a) => a.studentId);
-  if (invite.role === 'admin') return followed;
-  let seen: Set<string> | null = null;
-  if (invite.createdBy) {
-    const [maker] = await db
-      .select({ role: memberships.role })
-      .from(memberships)
-      .where(and(eq(memberships.familyId, invite.familyId), eq(memberships.userId, invite.createdBy)));
-    if (!maker) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
-    seen = await seenBy(db, { familyId: invite.familyId, userId: invite.createdBy, role: maker.role });
-  }
-  const ids = invite.studentIds.filter((id) => followed.includes(id) && sees(seen, id));
+  const linked = await everyLinkedChild(db, invite.familyId);
+  if (invite.role === 'admin') return linked;
+  const followed = await childrenForAccess(db, invite.familyId);
+  // an invite whose maker is unknown gives nothing to a parent or a student: what it gives is bounded by its maker
+  const [maker] = invite.createdBy
+    ? await db
+        .select({ role: memberships.role })
+        .from(memberships)
+        .where(and(eq(memberships.familyId, invite.familyId), eq(memberships.userId, invite.createdBy)))
+    : [];
+  if (!maker || !invite.createdBy) throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
+  const seen = await seenBy(db, { familyId: invite.familyId, userId: invite.createdBy, role: maker.role });
+  const ids =
+    invite.role !== 'student' && !invite.studentIds.length
+      ? linked.filter((id) => sees(seen, id))
+      : invite.studentIds.filter((id) => followed.includes(id) && sees(seen, id));
   if (invite.role === 'student' && ids.length !== 1)
     throw new HttpError(410, 'invite_gone', 'This invite is used, expired or unknown');
   return ids;
