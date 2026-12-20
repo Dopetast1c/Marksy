@@ -4060,6 +4060,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{id}/tags/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many marks of the period carry each tag, for the tag sheet (filter.tags): the marks of the period (of one subject, on the subject screen), and for each set of tags their lessons show how many marks have it; any tags ticked, any or all, sum the sets that pass */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "week" | "month" | "quarter" | "term" | "year";
+                    offset?: number | null;
+                    from?: string;
+                    to?: string;
+                    subject?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            sets: {
+                                tags: string[];
+                                count: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child or period */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{id}/tags/check": {
         parameters: {
             query?: never;

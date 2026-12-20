@@ -13,7 +13,7 @@ import { CommentRow } from '../../components/CommentRow';
 import { CommentIcon } from '../../components/icons';
 import { LessonRow } from '../../components/LessonRow';
 import { MarkChip } from '../../components/MarkChip';
-import { MarkFilter, useMarkFilterFor } from '../../components/MarkFilter';
+import { MarkFilter, useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
 import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, SectionHeader } from '../../components/Section';
@@ -100,6 +100,7 @@ export function SubjectScreen() {
   const tz = useSchoolTz(studentId);
   const { kind, offset } = usePeriod();
   const filter = useMarkFilterFor(studentId);
+  const tagWords = useTagWords(studentId);
   const q = { period: kind, offset };
   const subject = useSubject(studentId, subjectId, q, filter.query);
   const trend = useSubjectTrend(studentId, subjectId, q, filter.query);
@@ -213,7 +214,13 @@ export function SubjectScreen() {
             ) : (
               <EmptyState
                 title={t('subject.noMarks')}
-                text={filter.on ? t('subject.noMarks.filtered') : t('subject.noMarks.period')}
+                text={
+                  tagWords && !filter.comments
+                    ? t('subject.noMarks.tags', { tags: tagWords })
+                    : filter.on
+                      ? t('subject.noMarks.filtered')
+                      : t('subject.noMarks.period')
+                }
               />
             )}
           </ListCard>
@@ -284,7 +291,7 @@ export function SubjectScreen() {
     <Frame studentId={studentId}>
       <ScreenHeader title={d?.subject.name ?? ''} titleIsData studentId={studentId} back accent={accent}>
         <PeriodBar studentId={studentId} />
-        {scale && <MarkFilter studentId={studentId} />}
+        {scale && <MarkFilter studentId={studentId} subjectId={subjectId} />}
       </ScreenHeader>
       <Body>
         <PeriodNav studentId={studentId} accent={accent} compare />

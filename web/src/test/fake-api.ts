@@ -1042,6 +1042,9 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       const [, id, what] = more;
       if (what === 'marks') {
         // with feedPages, a second page of one older mark follows the first
+        // no mark's lesson carries every tag
+        if (url.searchParams.get('tags') && url.searchParams.get('tagMode') === 'all')
+          return json({ period: PERIOD, items: [], next: null });
         if (state.feedPages && url.searchParams.get('cursor') !== '0')
           return json({ period: PERIOD, items: [{ ...FEED[6], id: 'f-old', date: '2026-10-05' }], next: null });
         return json({ period: PERIOD, items: id === 'kid-milena' ? FEED : [], next: state.feedPages ? 100 : null });
@@ -1141,6 +1144,20 @@ export function fakeApi(start: Partial<FakeState> = {}) {
           .filter((x) => x.enabled && (!x.studentIds || x.studentIds.includes(childTags[1]!)))
           .map(({ id, name, icon, tone, presetKey, prepDays }) => ({ id, name, icon, tone, presetKey, prepDays })),
       });
+    // the tag sheet's counts: the period's marks by their lessons' tags; one subject has a poem only
+    if (/^GET \/api\/students\/[^/]+\/tags\/marks$/.test(route))
+      return json(
+        url.searchParams.get('subject')
+          ? { total: 3, sets: [{ tags: ['tag-poem'], count: 1 }] }
+          : {
+              total: 12,
+              sets: [
+                { tags: ['tag-test'], count: 3 },
+                { tags: ['tag-poem'], count: 1 },
+                { tags: ['tag-poem', 'tag-test'], count: 1 },
+              ],
+            },
+      );
     if (/^GET \/api\/students\/[^/]+\/tag-hits$/.test(route)) return json({ hits: TAG_HITS });
     if (/^POST \/api\/students\/[^/]+\/tags\/check$/.test(route)) {
       const words = (state.bodies[route] as { keywords: string[] }).keywords;

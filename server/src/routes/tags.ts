@@ -10,9 +10,10 @@ import { memberOf } from '../http/context';
 import type { AppDeps } from '../http/context';
 import { HttpError } from '../http/errors';
 import { route } from '../http/route';
-import { loadChild } from '../students/context';
+import { loadChild, periodQuery, resolvePeriod } from '../students/context';
+import { marksIn } from '../students/data';
 import { tagsAhead } from '../students/events';
-import { shownTags } from '../students/tags';
+import { lessonTagsIn, shownTags } from '../students/tags';
 
 // The family's tags (docs/design.md 6.3): Tags (tags.title) in More and the tag editor with its live check. Parents
 // and the admin edit the family's tags; a parent kept from a child neither sees nor names that child (a tag for that
@@ -397,6 +398,45 @@ export function tagRoutes(deps: AppDeps): Router {
     async (req, { params }) => {
       const ctx = await loadChild(deps, req, params.id);
       return { tags: presetsFirst((await shownTags(db, ctx)).list) };
+    },
+  );
+
+  route(
+    r,
+    {
+      method: 'get',
+      path: '/api/students/:id/tags/marks',
+      summary:
+        'How many marks of the period carry each tag, for the tag sheet (filter.tags): the marks of the period (of one subject, on the subject screen), and for each set of tags their lessons show how many marks have it; any tags ticked, any or all, sum the sets that pass',
+      tags: ['tags'],
+      access: 'member',
+      params: z.object({ id }),
+      query: periodQuery.extend({ subject: id.optional() }),
+      response: z.object({
+        /** every mark of the period, tagged or not (the count with no tag ticked) */
+        total: z.number(),
+        sets: z.array(z.object({ tags: z.array(z.string()), count: z.number() })),
+      }),
+      errors: { 404: 'No such child or period' },
+    },
+    async (req, { params, query }) => {
+      const ctx = await loadChild(deps, req, params.id);
+      const p = resolvePeriod(ctx, query);
+      // the same marks and the same lesson tags as the feed (students/feed.ts), so N is what the list then shows
+      const { byLesson } = await lessonTagsIn(db, ctx, p);
+      const sets = new Map<string, { tags: string[]; count: number }>();
+      let total = 0;
+      for (const m of await marksIn(db, ctx.student.id, p)) {
+        if (query.subject && m.subjectId !== query.subject) continue;
+        total += 1;
+        const tags = [...((m.lessonId && byLesson.get(m.lessonId)) || [])].sort();
+        if (!tags.length) continue;
+        const key = tags.join(',');
+        const set = sets.get(key);
+        if (set) set.count += 1;
+        else sets.set(key, { tags, count: 1 });
+      }
+      return { total, sets: [...sets.values()] };
     },
   );
 

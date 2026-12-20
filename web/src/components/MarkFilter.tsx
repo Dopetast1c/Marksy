@@ -1,10 +1,11 @@
+import { inSentence } from '@marksy/i18n';
 import { useState } from 'react';
-import type { ChildTag } from '../api/queries';
-import { useChildTags } from '../api/queries';
+import type { ChildTag, TagMarkCounts } from '../api/queries';
+import { tagMarkCount, useChildTags, useTagMarkCounts } from '../api/queries';
 import { useSimpleMode } from '../hooks/useSimpleMode';
 import { useCapabilities } from '../hooks/useStudent';
-import { useT } from '../i18n';
-import { markFilterQuery, useMarkFilter } from '../state/store';
+import { intlLocale, useT } from '../i18n';
+import { markFilterQuery, useMarkFilter, usePeriod } from '../state/store';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Field';
 import { CheckIcon, DownIcon, TagIcon } from './icons';
@@ -21,7 +22,8 @@ import { SegmentedControl } from './SegmentedControl';
 const CHIP =
   'relative flex min-h-9 flex-none items-center gap-1.5 rounded-pill bg-surface px-3 after:absolute after:inset-x-0 after:-inset-y-1 text-[13px] font-bold text-ink2 shadow-card aria-pressed:bg-accent aria-pressed:text-accent-ink';
 
-export function MarkFilter({ studentId }: { studentId: string }) {
+/** On the subject screen the sheet counts that subject's marks (subjectId) */
+export function MarkFilter({ studentId, subjectId }: { studentId: string; subjectId?: string }) {
   const t = useT();
   const caps = useCapabilities(studentId);
   const store = useMarkFilter();
@@ -29,6 +31,8 @@ export function MarkFilter({ studentId }: { studentId: string }) {
   const simple = useSimpleMode();
   const childTags = useChildTags(studentId, !simple).data?.tags ?? [];
   const [sheet, setSheet] = useState(false);
+  const { kind, offset } = usePeriod();
+  const counts = useTagMarkCounts(studentId, { period: kind, offset }, subjectId, sheet).data;
   const comments = !!caps?.behaviour && caps.behaviour !== 'none';
   if (simple || (!comments && !childTags.length)) return null;
   const chosen = childTags.filter((x) => f.tags.includes(x.id));
@@ -66,15 +70,32 @@ export function MarkFilter({ studentId }: { studentId: string }) {
         )}
         {comments && chip(t('filter.comments'), f.comments, () => store.setComments(!f.comments))}
       </div>
-      <TagSheet open={sheet} onClose={() => setSheet(false)} tags={childTags} />
+      <TagSheet open={sheet} onClose={() => setSheet(false)} tags={childTags} counts={counts} />
     </>
   );
 }
 
-/** Tags (filter.tags): tick one or several, how several combine, done or clear */
-function TagSheet({ open, onClose, tags }: { open: boolean; onClose: () => void; tags: ChildTag[] }) {
+/**
+ * Tags (filter.tags): tick one or several, each with how many marks of the period it has, how several combine; "Show
+ * N marks" (filter.tags.show) counts what the list will show as you tick, and with none it is off and says why. Done
+ * (filter.tags.done) until the counts come.
+ */
+function TagSheet({
+  open,
+  onClose,
+  tags,
+  counts,
+}: {
+  open: boolean;
+  onClose: () => void;
+  tags: ChildTag[];
+  counts: TagMarkCounts | undefined;
+}) {
   const t = useT();
   const f = useMarkFilter();
+  // only the ticked tags this child's lessons show, as the list counts them (useMarkFilterFor)
+  const ticked = f.tags.filter((id) => tags.some((x) => x.id === id));
+  const n = counts ? tagMarkCount(counts, ticked, f.tagMode) : null;
   return (
     <BottomSheet open={open} onClose={onClose} label={t('filter.tags')}>
       <span className="text-label text-ink3 uppercase">{t('filter.tags.title')}</span>
@@ -93,7 +114,14 @@ function TagSheet({ open, onClose, tags }: { open: boolean; onClose: () => void;
             >
               <TagNoteIcon name={x.icon} size={18} />
             </span>
-            <b className="flex-1">{x.name}</b>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <b>{x.name}</b>
+              {counts && (
+                <span className="text-small text-ink3">
+                  {t('marks.count', { count: tagMarkCount(counts, [x.id], 'any') })}
+                </span>
+              )}
+            </span>
             <span
               className={`grid size-6 place-items-center rounded-[7px] ${on ? 'bg-accent text-accent-ink' : 'border-[1.5px] border-line'}`}
             >
@@ -118,7 +146,14 @@ function TagSheet({ open, onClose, tags }: { open: boolean; onClose: () => void;
         </span>
       </div>
       <div className="flex flex-col gap-2 pt-3">
-        <Button onClick={onClose}>{t('filter.tags.done')}</Button>
+        <Button onClick={onClose} disabled={n === 0}>
+          {n === null ? t('filter.tags.done') : t('filter.tags.show', { count: n })}
+        </Button>
+        {n === 0 && (
+          <span role="status" className="text-center text-small text-ink3">
+            {ticked.length ? t('filter.tags.zero') : t('filter.tags.zeroPeriod')}
+          </span>
+        )}
         {f.tags.length > 0 && (
           <Button
             ghost
@@ -132,6 +167,24 @@ function TagSheet({ open, onClose, tags }: { open: boolean; onClose: () => void;
         )}
       </div>
     </BottomSheet>
+  );
+}
+
+/**
+ * The ticked tags in words, for an empty state (design.md 5.3): "test or poem" with Any of them (filter.tags.any),
+ * "test and poem" with All at once, in the tags' order and the interface language's list, each name as a word inside
+ * a sentence (inSentence, as the tag note says it); null with no tag ticked.
+ */
+export function useTagWords(studentId: string): string | null {
+  const f = useMarkFilterFor(studentId);
+  const { tagMode } = useMarkFilter();
+  const tags = useChildTags(studentId, f.tags.length > 0).data?.tags;
+  if (!f.tags.length || !tags) return null;
+  const names = tags.filter((x) => f.tags.includes(x.id)).map((x) => x.name);
+  if (!names.length) return null;
+  const locale = intlLocale();
+  return new Intl.ListFormat(locale, { type: tagMode === 'all' ? 'conjunction' : 'disjunction' }).format(
+    names.map((name) => inSentence(name, locale)),
   );
 }
 

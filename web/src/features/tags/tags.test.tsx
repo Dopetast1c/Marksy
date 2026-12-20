@@ -102,11 +102,17 @@ describe('the Tags chip of the mark filter', () => {
     render(<App at={`/s/${milena.id}/marks`} />);
     await user.click(await screen.findByRole('button', { name: 'Tags' }));
     const sheet = await screen.findByRole('dialog', { name: 'Tags' });
+    // each tag with its marks of the period; the button counts what the list will show, live
+    expect(await within(sheet).findByRole('button', { name: 'Show 12 marks' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: /Контрольная.*4 marks/ })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: /Стихотворение.*2 marks/ })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: /Контрольная/ }));
+    expect(within(sheet).getByRole('button', { name: 'Show 4 marks' })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: /Стихотворение/ }));
+    expect(within(sheet).getByRole('button', { name: 'Show 5 marks' })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'All at once' }));
     expect(within(sheet).getByText('Only lessons with every ticked tag.')).toBeTruthy();
-    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Show 1 mark' }));
     await waitFor(() =>
       expect(
         api.urls.some(
@@ -116,6 +122,23 @@ describe('the Tags chip of the mark filter', () => {
     );
     // the chip names the first ticked tag in the list's order and counts the rest
     expect(screen.getByRole('button', { name: 'Стихотворение +1', pressed: true })).toBeTruthy();
+    // an empty list says the filter in words: all at once is "… and …"
+    expect(
+      await screen.findByText('No marks for lessons tagged стихотворение and контрольная in this period.'),
+    ).toBeTruthy();
+  });
+
+  it('with no mark to show the button is off and says why; the subject screen counts that subject', async () => {
+    const api = fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/subjects/sub-al`} />);
+    await user.click(await screen.findByRole('button', { name: 'Tags' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Tags' });
+    expect(await within(sheet).findByRole('button', { name: 'Show 3 marks' })).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: /Контрольная/ }));
+    expect(within(sheet).getByRole('button', { name: 'Show 0 marks' })).toHaveProperty('disabled', true);
+    expect(within(sheet).getByText('No mark of this period has these tags.')).toBeTruthy();
+    expect(api.urls.some((u) => u.includes('/tags/marks?') && u.includes('subject=sub-al'))).toBe(true);
   });
 });
 

@@ -132,6 +132,62 @@ describe('marks carry their lesson’s tags', () => {
     expect(subject.status).toBe(200);
     expect(subject.body.timeline).toEqual([]);
   });
+
+  it('counts the period’s marks of each tag for the tag sheet, as many as the list then shows', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const tagged = await db
+      .select({ lessonId: marks.lessonId, subjectId: marks.subjectId })
+      .from(marks)
+      .innerJoin(lessons, eq(lessons.id, marks.lessonId))
+      .where(and(eq(marks.studentId, milena.id), isNotNull(marks.lessonId), lte(marks.date, TODAY)))
+      .orderBy(desc(marks.date))
+      .limit(3);
+    await db.update(lessons).set({ topic: 'Словарный диктант' }).where(eq(lessons.id, tagged[0]!.lessonId!));
+    await db.update(lessons).set({ topic: 'Диктант' }).where(eq(lessons.id, tagged[1]!.lessonId!));
+    await db.update(lessons).set({ topic: 'Словарные слова' }).where(eq(lessons.id, tagged[2]!.lessonId!));
+    const dictation = (await mama.post('/api/tags').send({ name: 'Диктант', keywords: ['диктант'], fields: ['topic'] }))
+      .body as Tag;
+    const words = (await mama.post('/api/tags').send({ name: 'Слова', keywords: ['словарн'], fields: ['topic'] }))
+      .body as Tag;
+
+    /** the marks the feed shows under a query, every page */
+    const listed = async (q: string) => {
+      let n = 0;
+      for (let cursor: number | null = 0; cursor !== null;) {
+        const res = await mama.get(`/api/students/${milena.id}/marks?period=year&comments=none&${q}&cursor=${cursor}`);
+        expect(res.status).toBe(200);
+        n += (res.body.items as { type: string }[]).filter((i) => i.type === 'mark').length;
+        cursor = res.body.next as number | null;
+      }
+      return n;
+    };
+    type Counts = { total: number; sets: { tags: string[]; count: number }[] };
+    const sum = (c: Counts, pass: (tags: string[]) => boolean) =>
+      c.sets.filter((s) => pass(s.tags)).reduce((n, s) => n + s.count, 0);
+
+    const res = await mama.get(`/api/students/${milena.id}/tags/marks?period=year`);
+    expect(res.status).toBe(200);
+    const counts = res.body as Counts;
+    expect(counts.total).toBe(await listed('limit=200'));
+    expect(sum(counts, (t) => t.includes(dictation.id))).toBe(await listed(`tags=${dictation.id}`));
+    expect(sum(counts, (t) => t.includes(dictation.id))).toBeGreaterThanOrEqual(2);
+    expect(sum(counts, (t) => t.includes(dictation.id) || t.includes(words.id))).toBe(
+      await listed(`tags=${dictation.id},${words.id}&tagMode=any`),
+    );
+    expect(sum(counts, (t) => t.includes(dictation.id) && t.includes(words.id))).toBe(
+      await listed(`tags=${dictation.id},${words.id}&tagMode=all`),
+    );
+
+    // on the subject screen, that subject's marks only
+    const sid = tagged[0]!.subjectId;
+    const one = (await mama.get(`/api/students/${milena.id}/tags/marks?period=year&subject=${sid}`)).body as Counts;
+    expect(one.total).toBe(await listed(`subject=${sid}&limit=200`));
+    expect(sum(one, (t) => t.includes(dictation.id))).toBe(await listed(`subject=${sid}&tags=${dictation.id}`));
+
+    // never without a session
+    const stranger = request.agent(testApp({ now: () => NOW }));
+    expect((await stranger.get(`/api/students/${milena.id}/tags/marks?period=year`)).status).toBe(401);
+  });
 });
 
 describe('Attention and the picker', () => {
