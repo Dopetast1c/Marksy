@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
 import { agentWith, connectFamily, CONSENT, otherParentTransport } from '../../test/connect';
 import { resetDb, testDb } from '../../test/db';
-import { diaryAccounts, families, sessions, syncRuns } from '../db/schema';
+import { diaryAccounts, families, lessonTags, sessions, syncRuns } from '../db/schema';
 import type { TransportRequest } from '@marksy/core';
 import { demoFullTransport } from '@marksy/registry';
 import { SESSION_COOKIE } from '../http/session';
@@ -51,6 +51,42 @@ describe('auth: connect, login, logout, me', () => {
     expect(JSON.stringify(res.body)).not.toContain('diary-pw-123');
     expect(account!.credentialsEnc!.toString('latin1')).not.toContain('diary-pw-123');
     expect((await agent.get('/api/auth/me')).body.user.login).toBe('parent@example.com');
+    // the tag presets: once, named in the interface language (English when the request names none, never the
+    // column's default), with the diary's stems (design.md 6.3)
+    expect(res.body.user.locale).toBe('en');
+    const tags = await db.select().from(lessonTags);
+    expect(tags.map((t) => t.presetKey).sort()).toEqual(['bring', 'essay', 'poem', 'project', 'test']);
+    const test = tags.find((t) => t.presetKey === 'test')!;
+    expect(test.name).toBe('Test');
+    expect(test.keywords).toContain('контрольн');
+  });
+
+  it('a family that connects in English gets English tag names, with the diary’s own stems', async () => {
+    const res = await agentWith()
+      .post('/api/auth/connect')
+      .send({
+        providerId: 'demo-full',
+        credentials: { login: 'diary-user', password: 'diary-pw-123' },
+        role: 'parent',
+        user: { login: 'parent@example.com', password: 'correct horse battery', displayName: 'Mum', locale: 'en' },
+        consentVersion: CONSENT,
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.user.locale).toBe('en');
+    const test = (await db.select().from(lessonTags)).find((t) => t.presetKey === 'test')!;
+    expect(test.name).toBe('Test');
+    expect(test.keywords).toEqual(expect.arrayContaining(['test', 'контрольн']));
+    // a language Marksy has no interface for is refused, never stored
+    const bad = await agentWith()
+      .post('/api/auth/connect')
+      .send({
+        providerId: 'demo-full',
+        credentials: { login: 'diary-user', password: 'diary-pw-123' },
+        role: 'parent',
+        user: { login: 'other@example.com', password: 'correct horse battery', displayName: 'X', locale: 'xx' },
+        consentVersion: CONSENT,
+      });
+    expect(bad.status).toBe(400);
   });
 
   it('Secure cookies behind https, as the trusted proxy says', async () => {

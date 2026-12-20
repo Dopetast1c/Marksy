@@ -1,11 +1,12 @@
 import { shortDate } from '@marksy/core';
 import { useNavigate } from 'react-router';
-import { useOverview } from '../../api/queries';
+import { useOverview, useTagHits } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
 import { EmptyState } from '../../components/EmptyState';
 import { MarkChip } from '../../components/MarkChip';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { SectionHeader } from '../../components/Section';
+import { ListCard, SectionHeader } from '../../components/Section';
+import { HitRow } from '../tags/TagsScreen';
 import { SyncFooter } from '../../components/SyncFooter';
 import { useCapabilities, useScale, useSchoolTz } from '../../hooks/useStudent';
 import { dateStyle, useT } from '../../i18n';
@@ -13,10 +14,12 @@ import { todayIn } from '../../lib/time';
 import { NextDay } from './NextDay';
 
 // Home (tabs.home) in simple mode (docs/design.md 5.7, for the youngest): big, few, no analytics. Today (day.today)
-// with today's marks as large chips; a "don't forget" block (the tags due in the next 7 days) comes with tags (M6);
-// the next school day's lessons, each with the large "Ready" (lesson.simple.ready) of simple mode (D41's exception);
+// with today's marks as large chips; "Don't forget" (home.dontForget): the lessons with a tag in the next 7 days; the
+// next school day's lessons, each with the large "Ready" (lesson.simple.ready) of simple mode (D41's exception);
 // the sync line. No period control, no statistics, no trends, no advice. The same components as the full Home, fewer
 // of them.
+
+const DONT_FORGET_DAYS = 7;
 
 export function HomeSimple({ studentId }: { studentId: string }) {
   const t = useT();
@@ -28,6 +31,8 @@ export function HomeSimple({ studentId }: { studentId: string }) {
   // the period does not matter here: the last day and the next day are the same in every one
   const overview = useOverview(studentId, { period: 'week', offset: 0 });
   const o = overview.data;
+  // "Don't forget" (home.dontForget): the tag hits of the next 7 days, the same as Attention's
+  const todo = useTagHits(studentId, DONT_FORGET_DAYS);
   const marks = o?.lastDay?.date === today ? o.lastDay.marks : [];
   return (
     <Frame studentId={studentId}>
@@ -58,6 +63,21 @@ export function HomeSimple({ studentId }: { studentId: string }) {
                   <span className="text-ink3">{t('home.simple.noMarks')}</span>
                 )}
               </section>
+            )}
+            {!!todo.data?.hits.length && (
+              <>
+                <SectionHeader title={t('home.dontForget')} />
+                <ListCard>
+                  {todo.data.hits.map((h) => (
+                    <HitRow
+                      key={`${h.tag.id}-${h.lessonId}`}
+                      hit={h}
+                      today={today}
+                      title={t('home.dontForgetRow', { tag: h.tag.name, subject: h.subjectName })}
+                    />
+                  ))}
+                </ListCard>
+              </>
             )}
             {o.nextDay && caps?.lessons && caps.futureTimetable && (
               <NextDay studentId={studentId} day={o.nextDay} tz={tz} />

@@ -15,6 +15,7 @@ import type { RunSyncResult } from '../sync/run';
 import { linkFamily, rebalance } from '../sync/sources';
 import { upsertListedStudent } from '../sync/store-school';
 import { rulesForMember } from './rules';
+import { seedFamilyTags } from './tags';
 
 // Connecting a diary (docs/design.md 7.2): "Connect a diary" (login.mode.connect) signed out creates the family and
 // its admin; "Add a diary" (family.addDiary) in Family (family.title) adds the account to the current family;
@@ -29,7 +30,14 @@ export interface ConnectInput {
   credentials: Record<string, string>;
   role: 'parent' | 'student';
   /** Signed out: the Marksy account to create, and the consent text version the person agreed to */
-  newUser?: { login: string; password: string; displayName: string; consentVersion: string };
+  newUser?: {
+    login: string;
+    password: string;
+    displayName: string;
+    consentVersion: string;
+    /** the interface language they connect in: their language, and the one the family's tag presets are named in */
+    locale?: string | undefined;
+  };
   /** Signed in: the family to add the diary to, and who does it */
   into?: { familyId: string; userId: string };
 }
@@ -143,7 +151,13 @@ export async function connectDiary(deps: ConnectDeps, input: ConnectInput): Prom
         familyId = family!.id;
         const [user] = await tx
           .insert(users)
-          .values({ login: nu.login.trim(), displayName: nu.displayName.trim(), passwordHash: passwordHash! })
+          .values({
+            login: nu.login.trim(),
+            displayName: nu.displayName.trim(),
+            passwordHash: passwordHash!,
+            // the form sends the language in use (else the browser's); without one, English, never the column's default
+            locale: nu.locale ?? 'en',
+          })
           .returning();
         userId = user!.id;
         await tx.update(families).set({ consentBy: userId }).where(eq(families.id, familyId));
@@ -169,6 +183,9 @@ export async function connectDiary(deps: ConnectDeps, input: ConnectInput): Prom
         })
         .returning();
       const ref = { id: account!.id, familyId, providerId: provider.manifest.id };
+      // the tag presets, once per family, in the language of whoever connects (design.md 6.3)
+      const [connecting] = await tx.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
+      await seedFamilyTags(tx, familyId, { lang: connecting?.locale ?? 'en', createdBy: userId });
 
       const children: ConnectResult['children'] = [];
       for (const s of info.students) {

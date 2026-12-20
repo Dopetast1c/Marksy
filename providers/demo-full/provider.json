@@ -11,6 +11,7 @@
     "default": "ru",
     "preferred": ["ru", "be", "en"]
   },
+  "contentLanguages": ["ru"],
   "calendar": {
     "weekStart": 1,
     "weekend": [6, 0],

@@ -5,6 +5,7 @@ import { dateStyle, useT } from '../i18n';
 import { eventText } from '../lib/events';
 import type { Kind } from '../lib/period';
 import { usePeriod } from '../state/store';
+import { TagNoteIcon } from './LessonRow';
 import { Row, Stripe } from './Section';
 
 // One row of Attention (screen.events; docs/design.md 5.2a), on Home (tabs.home) and on the Attention screen alike: the
@@ -17,6 +18,8 @@ export function EventRow({ studentId, event, termWord }: { studentId: string; ev
   const scale = useScale(studentId);
   const kind = usePeriod((s) => s.kind) as Kind;
   const { title, sub } = eventText(t, event, { scale, ds: dateStyle(), kind, termWord });
+  // a lesson with a tag (6.3) carries the tag's icon, as under the lesson
+  const tag = event.kind === 'tag' ? (event.facts.tag as { icon: string | null } | undefined) : undefined;
   const go = () => {
     const l = event.link;
     if (l.screen === 'subject' && l.subjectId) navigate(`/s/${studentId}/subjects/${l.subjectId}`);
@@ -32,6 +35,13 @@ export function EventRow({ studentId, event, termWord }: { studentId: string; ev
       sub={sub}
       onClick={go}
       wrap={event.kind === 'teacher_comment'}
+      {...(tag && {
+        lead: (
+          <span className="flex-none text-ink3">
+            <TagNoteIcon name={tag.icon} size={16} />
+          </span>
+        ),
+      })}
     />
   );
 }

@@ -134,6 +134,14 @@ export function takePendingLanguage(): string | null {
   }
 }
 
+/**
+ * The language a new family is connected in (its tag presets are named in it, docs/design.md 6.3): the interface
+ * language in use; a code Marksy has no interface for (the pseudo-locale) falls back to the browser's, then English,
+ * never Russian
+ */
+export const connectLanguage = () =>
+  resolveLanguage({ saved: i18n.language, browser: typeof navigator === 'undefined' ? [] : navigator.languages });
+
 /** The BCP 47 tag for Intl in the current language */
 export const intlLocale = () => languageOf(i18n.language)?.intl ?? 'en-GB';
 

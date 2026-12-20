@@ -79,16 +79,18 @@ describe('Subject', () => {
   });
 
   it('switching the child opens their subject of the same name, else their subjects', async () => {
-    fakeApi({ signedIn: true });
+    const api = fakeApi({ signedIn: true });
     render(<App at={`/s/${mark.id}/subjects/sub-ma`} />);
     await screen.findByRole('heading', { name: 'Алгебра' });
-    // the older child has a subject of the same name: her own subject opens
-    await userEvent.click(screen.getByRole('tab', { name: milena.name }));
-    await waitFor(() => expect(screen.getByText('goal: final 8 · colour: blue')).toBeTruthy());
-    // the settings line was on screen before the switch too: wait for the tab itself
+    // the older child has a subject of the same name: her own subject opens. Both screens show the same subject in the
+    // fake API, so what tells them apart is the request only her screen makes, then her tab selected
+    await userEvent.click(await screen.findByRole('tab', { name: milena.name }));
+    await waitFor(() =>
+      expect(api.urls.some((u) => u.startsWith(`GET /api/students/${milena.id}/subjects/sub-al`))).toBe(true),
+    );
     expect(await screen.findByRole('tab', { name: milena.name, selected: true })).toBeTruthy();
     // the younger child has none: his list opens
-    await userEvent.click(screen.getByRole('tab', { name: mark.name }));
+    await userEvent.click(await screen.findByRole('tab', { name: mark.name }));
     expect(await screen.findByText('5 lessons · 3 homework')).toBeTruthy();
   });
 

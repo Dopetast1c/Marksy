@@ -10,6 +10,7 @@ import { markChip, subjectRef, termRefOut } from '../routes/read-schemas';
 import type { ChildContext } from './context';
 import { absencesIn, chipOf, factOf, marksIn, refOf, refOrNull, remarksIn, subjectsOf } from './data';
 import { finalsOf, postedOn, termRef } from './finals';
+import { lessonTagsIn, tagFilter } from './tags';
 
 // The feed of Marks (screen.marks) and the timeline of a subject (docs/design.md 5.3, 5.4): marks by day, newest first; in a day the
 // finals card, the marks, the absences (quiet rows, never marks), the teacher's comments without a mark (D56), then
@@ -31,7 +32,7 @@ export const feedItem = registry.register(
       topic: z.string().nullable(),
       comment: z.string().nullable(),
       lessonId: z.string().nullable(),
-      /** The tags of the mark's lesson (M6) */
+      /** The family's tags on the mark's lesson (6.3), for the mark filter (MarkFilter) */
       tagIds: z.array(z.string()),
       isNew: z.boolean(),
     }),
@@ -98,6 +99,7 @@ export async function feedItems(
     subjectId?: string | undefined;
     comments: 'all' | 'only' | 'none';
     tags?: string[] | undefined;
+    tagMode?: 'any' | 'all';
     /** Marks (screen.marks): absences as quiet rows and the finals card on the day they were posted */
     feed?: boolean;
   },
@@ -106,10 +108,13 @@ export async function feedItems(
   const items: FeedItem[] = [];
   const subjectOk = (sid: string | null) => !opts.subjectId || sid === opts.subjectId;
   if (opts.comments !== 'only') {
+    // a mark carries its lesson's tags (6.3); with tags asked for, only the marks whose lesson carries them
+    const { byLesson, shown } = await lessonTagsIn(deps.db, ctx, range);
+    const pass = opts.tags?.length ? tagFilter(shown, opts.tags, opts.tagMode ?? 'any') : null;
     for (const m of await marksIn(deps.db, ctx.student.id, range)) {
       if (!subjectOk(m.subjectId)) continue;
-      // tags come with M6: a filter by tags finds no mark until lessons carry them
-      if (opts.tags?.length) continue;
+      const tagIds = (m.lessonId && byLesson.get(m.lessonId)) || [];
+      if (pass && !pass(tagIds)) continue;
       items.push({
         type: 'mark',
         id: m.id,
@@ -121,7 +126,7 @@ export async function feedItems(
         topic: m.topic,
         comment: m.comment,
         lessonId: m.lessonId,
-        tagIds: [],
+        tagIds,
         isNew: !seen || m.firstSeenAt > seen,
       });
     }

@@ -65,6 +65,10 @@ export const PROTOTYPE_STATES = [
   ['avatar', 'avatarEdit', 'k', { avatarFor: 'm' }],
   ['school-bells', 'school', 'k', { schoolTab: 'bells' }],
   ['school-year', 'school', 'k', { schoolTab: 'year' }],
+  // Tags (tags.title), the editor of the first tag, and the mark filter's tag sheet (filter.tags)
+  ['tags', 'tags', 'k'],
+  ['tag-edit', 'tagEdit', 'k', { editFirstTag: true }],
+  ['tag-filter', 'marks', 'k', { openTagFilter: true }],
   // last: they leave the prototype in student mode
   // the seed's student has picked a wallpaper
   ['student-home', 'home', 'k', { role: 'student', uiMode: 'full', look: STUDENT_LOOK }],
@@ -319,6 +323,34 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
         await shot('school-bells');
         await page.goto(`${base}/s/${kid.id}/school?tab=year`);
         await shot('school-year');
+        // Tags (tags.title) with this child's hits and the editor of the first tag
+        await page.goto(`${base}/more/tags`);
+        await shot('tags');
+        const tags = await page.request.get(`${base}/api/tags`);
+        const firstTag = tags.ok() ? (await tags.json()).tags?.[0]?.id : null;
+        if (firstTag) {
+          await page.goto(`${base}/more/tags/${firstTag}`);
+          await shot('tag-edit');
+        }
+      }
+      // the marks' tag sheet (filter.tags) of the first child with marks
+      if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
+        await page.goto(`${base}/s/${kid.id}/marks`);
+        // the chip comes once the child's tags have loaded
+        const chip = page.getByRole('button', { name: await say(page, 'filter.tags') });
+        if (
+          await chip
+            .first()
+            .waitFor({ timeout: 5_000 })
+            .then(
+              () => true,
+              () => false,
+            )
+        ) {
+          await chip.first().click();
+          await shot('tag-filter');
+          await page.keyboard.press('Escape');
+        }
       }
       // Finals (finals.screen) of the first child with marks (a year without marks has none)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
@@ -381,15 +413,19 @@ async function shootPrototype(browser, device, dir, log) {
     for (const [name, screen, student, extra] of PROTOTYPE_STATES) {
       await page.evaluate(
         ([s, k, more]) => {
-          /* global state, go */
+          /* global state, go, TAGS, openTagFilter */
           // as the prototype's own rail does: a chosen screen counts as a picked child
+          document.getElementById('sheetBg').classList.remove('open');
           state.stack = [];
           state.unpicked = false;
           state.loginMode = 'login';
           state.demoSchools = 'same';
           if (k) state.student = k;
-          Object.assign(state, more ?? {});
+          const { editFirstTag, openTagFilter: sheet, ...rest } = more ?? {};
+          if (editFirstTag) state.editTag = JSON.parse(JSON.stringify(TAGS[0]));
+          Object.assign(state, rest);
           go(s, false);
+          if (sheet) openTagFilter();
         },
         [screen, student, extra ?? null],
       );

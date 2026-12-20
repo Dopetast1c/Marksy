@@ -13,8 +13,8 @@
 //   prose and fail.
 // Generated from the locale files and therefore allowed whole: the proxy's page while the app restarts. The providers'
 // manifests carry their own localised names and field labels; their code may match the diary's own text in string
-// literals (never in comments). Language names in their own language and the month names of the short date format are
-// data too.
+// literals (never in comments). Language names in their own language, the month names of the short date format and the
+// tag presets of each language (names and keyword stems, packages/core/src/tags/presets) are data too.
 // Everything else, code comments, identifiers and the other docs included, is English. Prints file:line and the
 // reason, never the text.
 import { readFileSync } from 'node:fs';
@@ -50,6 +50,8 @@ const DATA_CODE = [
   /^providers\/[^/]+\/src\//,
   /^packages\/i18n\/src\/languages\.ts$/,
   /^packages\/core\/src\/marks\/short-dates\.ts$/,
+  // the tag presets of every interface language: names and the stems teachers write (docs/design.md 6.3)
+  /^packages\/core\/src\/tags\/presets\/[a-z]{2}\.ts$/,
 ];
 
 /** The development specs that may quote UI copy and diary text */

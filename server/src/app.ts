@@ -18,6 +18,7 @@ import { scheduleRoutes } from './routes/schedule';
 import { studentRoutes } from './routes/students';
 import { subjectRoutes } from './routes/subjects';
 import { syncRoutes } from './routes/sync';
+import { tagRoutes } from './routes/tags';
 
 // The Express app without listening, so Supertest can drive it in tests. Every route is described with Zod and appears
 // in Swagger at /api/docs (docs/design.md 9); every route but login, invites, health and docs needs a session
@@ -67,6 +68,7 @@ export function createApp(deps: AppDeps) {
   app.use(subjectRoutes(deps));
   app.use(scheduleRoutes(deps));
   app.use(lessonRoutes(deps));
+  app.use(tagRoutes(deps));
   app.use(avatarRoutes(deps));
   app.use(wallpaperRoutes(deps));
   app.use(syncRoutes(deps));

@@ -60,6 +60,7 @@ docs/                   product docs (this file, design.md, api-spec.md, tokens.
   "status": "stable",                   // experimental | beta | stable | broken
   "maintainers": ["@github-handle"],
   "languages": { "default": "ru", "preferred": ["ru", "be"] },   // suggests a default and the order of the picker; never restricts (docs/i18n.md)
+  "contentLanguages": ["ru", "be"],     // the languages of the diary's own text (topics, homework): a new family's tag presets look for the stems of these as well as of the interface language (design.md 6.3); each needs presets in packages/core/src/tags/presets, which the conformance suite checks
   "calendar": { "weekStart": 1, "weekend": [6, 0], "schoolDays": [1, 2, 3, 4, 5, 6] },   // ISO weekday numbers, 0 = Sunday. Israel: weekStart 0, weekend [5, 6]. Used by period presets, "next school day" and watch advice
   "nameOrder": "given-first",           // given-first | family-first (JP, CN, KR, HU); how to build displayName when the system gives separate fields
   "timezone": "Europe/Minsk",

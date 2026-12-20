@@ -17,6 +17,8 @@ import { HomeScreen } from '../features/overview/HomeScreen';
 import { PickScreen } from '../features/pick/PickScreen';
 import { ScheduleScreen } from '../features/schedule/ScheduleScreen';
 import { SchoolScreen } from '../features/school/SchoolScreen';
+import { TagEditScreen } from '../features/tags/TagEditScreen';
+import { TagsScreen } from '../features/tags/TagsScreen';
 import { BASE } from '../lib/base';
 import { Appearance } from './Appearance';
 import { RequireAuth, RequireChild, Start } from './guards';
@@ -38,6 +40,9 @@ export const routes: RouteObject[] = [
       { path: '/more/family', element: <FamilyScreen /> },
       { path: '/more/sync', element: <SyncScreen /> },
       { path: '/more/look', element: <LookScreen /> },
+      { path: '/more/tags', element: <TagsScreen /> },
+      { path: '/more/tags/new', element: <TagEditScreen /> },
+      { path: '/more/tags/:tagId', element: <TagEditScreen /> },
       { path: '/more/family/child/:studentId', element: <ChildScreen /> },
       {
         path: '/s/:studentId',

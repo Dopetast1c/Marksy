@@ -7,7 +7,7 @@ import { CommentRow } from '../../components/CommentRow';
 import { FinalsEntry } from '../../components/FinalsEntry';
 import { CommentIcon } from '../../components/icons';
 import { AbsenceChip, MarkChip } from '../../components/MarkChip';
-import { MarkFilter, useMarkFilterFor } from '../../components/MarkFilter';
+import { MarkFilter, useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
 import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, MoreButton, Row, Stripe } from '../../components/Section';
@@ -47,6 +47,7 @@ export function MarksScreen() {
   const tz = useSchoolTz(studentId);
   const { kind, offset } = usePeriod();
   const filter = useMarkFilterFor(studentId);
+  const tagWords = useTagWords(studentId);
   const feed = useMarksFeed(studentId, { period: kind, offset }, filter.query);
   const ds = dateStyle();
   const today = todayIn(tz);
@@ -168,7 +169,10 @@ export function MarksScreen() {
     body = filter.comments ? (
       <EmptyState title={t('marks.empty.title')} text={t('marks.empty.comments')} />
     ) : filter.tags.length ? (
-      <EmptyState title={t('marks.empty.title')} text={t('marks.empty.tags')} />
+      <EmptyState
+        title={t('marks.empty.title')}
+        text={tagWords ? t('marks.empty.tagsNamed', { tags: tagWords }) : t('marks.empty.tags')}
+      />
     ) : pastYear ? (
       <>
         <EmptyState title={t('marks.empty.title')} text={t('marks.empty.pastYear')} />

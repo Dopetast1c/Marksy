@@ -10,7 +10,7 @@ one changes it everywhere in the file and here. The ten machine translations (M5
 | mark | mark | оценка | адзнака | оцінка | баға | ocena | Note | nota | nota | note | cijfer | notă |
 | final mark | final mark | итоговая отметка | выніковая адзнака | підсумкова оцінка | қорытынды баға | ocena końcowa | Endnote | nota final | nota final | note finale | eindcijfer | notă finală |
 | average | average | средний балл | сярэдні бал | середній бал | орташа баға | średnia | Durchschnitt | media | média | moyenne | gemiddelde | medie |
-| Attention (screen) | Attention | Внимание | Увага | Увага | Назар | Ważne | Wichtig | Atención | Atenção | Points d’attention | Aandacht | Atenție |
+| Attention (screen) | Attention | Внимание | Увага | Увага | Назар | Ważne | Wichtig | Atención | Atenção | Attention | Aandacht | Atenție |
 | tag | tag | тег | тэг | тег | тег | tag | Label | etiqueta | etiqueta | étiquette | label | etichetă |
 | ready (prepared for a lesson) | ready | готово | гатова | готово | дайын | gotowe | fertig | listo | feito | fait | klaar | gata |
 | lesson won’t take place | Lesson won’t take place | Урока не будет | Урока не будзе | Уроку не буде | Сабақ болмайды | Lekcji nie będzie | Stunde fällt aus | No habrá clase | Não haverá aula | Le cours n’aura pas lieu | Les gaat niet door | Lecția nu va avea loc |
@@ -35,6 +35,9 @@ one changes it everywhere in the file and here. The ten machine translations (M5
 - **No word for a school quarter.** Spanish and Portuguese use «bimestre», French «Période» (the blocks between
   holidays), Romanian «Modul», because the word for a third of the year is taken by the trimester kind. «Période»
   is also French for the generic period, and «Período» Portuguese for the other term kind.
+- **Attention is the screen** (`screen.events`): French says «Attention», as the screen's title. "Worth a look"
+  (`subject.attention`, «Обратить внимание») is another block with another word; a text that says where something
+  shows names the screen by its title («Atención», «Atenção», «Увага»).
 - **Gender.** Where a language has no neutral singular for a role, the translation uses a plural or a pair: Belarusian
   «бацькі», Ukrainian «батьки», Spanish «madre o padre».
 - **Open for a native speaker (be):** the role «родитель» is «бацькі», a plural, which reads oddly next to one

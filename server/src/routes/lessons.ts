@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { attendance, homeworkItems, lessonOverrides, lessonPrep, lessonPrepEvents, lessons, marks } from '../db/schema';
+import { recomputeStudentTags } from '../family/tags';
 import type { AppDeps } from '../http/context';
 import { HttpError } from '../http/errors';
 import { route } from '../http/route';
@@ -134,6 +135,8 @@ export function lessonRoutes(deps: AppDeps): Router {
         .insert(lessonOverrides)
         .values({ studentId: ctx.student.id, lessonId: l.id, ...set })
         .onConflictDoUpdate({ target: [lessonOverrides.studentId, lessonOverrides.lessonId], set });
+      // a tag due at this lesson moves to the next one that takes place (design.md 6.3)
+      await recomputeStudentTags(deps.db, ctx.student.id, ctx.now);
       return { cancelled: true, setAt: ctx.now };
     },
   );
@@ -156,6 +159,7 @@ export function lessonRoutes(deps: AppDeps): Router {
       await deps.db
         .delete(lessonOverrides)
         .where(and(eq(lessonOverrides.studentId, ctx.student.id), eq(lessonOverrides.lessonId, l.id)));
+      await recomputeStudentTags(deps.db, ctx.student.id, ctx.now);
       return { cancelled: false, setAt: null };
     },
   );

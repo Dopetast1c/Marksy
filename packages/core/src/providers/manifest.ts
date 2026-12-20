@@ -78,6 +78,11 @@ export const providerManifest = z
     status: z.enum(['experimental', 'beta', 'stable', 'broken']),
     maintainers: z.array(z.string()),
     languages: z.object({ default: z.string(), preferred: z.array(z.string()) }),
+    /**
+     * The languages the diary's own text is written in (topics, homework): the keyword stems of the family's tag
+     * presets come from the interface language and from these (docs/design.md 6.3). Each needs presets in core.
+     */
+    contentLanguages: z.array(z.string().regex(/^[a-z]{2}$/)).min(1),
     calendar: z.object({
       weekStart: weekday,
       weekend: z.array(weekday),

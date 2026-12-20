@@ -3,6 +3,7 @@ import { and, eq, ne, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { diaryAccounts, familyStudents, studentSources, students } from '../db/schema';
 import { welcomeChild } from '../family/rules';
+import { forgetChildTags, recomputeStudentTags, recomputeTagHits } from '../family/tags';
 import { notifyAdmins } from '../notify/admin';
 import { forgetMemoOf } from './memo';
 
@@ -42,10 +43,13 @@ export async function linkFamily(
       .update(familyStudents)
       .set({ status: 'active' })
       .where(and(eq(familyStudents.familyId, familyId), eq(familyStudents.studentId, studentId)));
+    await recomputeTagHits(db, familyId, studentId, now);
     return 'restored';
   }
   await db.insert(familyStudents).values({ familyId, studentId, status: 'active', linkedAt: now });
   await welcomeChild(db, familyId, studentId, by);
+  // the family's tags on the child's lessons already stored (design.md 6.3)
+  await recomputeTagHits(db, familyId, studentId, now);
   const others = await db
     .select({ familyId: familyStudents.familyId })
     .from(familyStudents)
@@ -106,11 +110,14 @@ export async function dropUnlisted(db: Db, account: { id: string; familyId: stri
       const [row] = await db.select({ status: familyStudents.status }).from(familyStudents).where(link);
       if (row?.status === 'stopped') {
         await db.delete(familyStudents).where(link);
+        await forgetChildTags(db, account.familyId, studentId);
         continue;
       }
       await db.update(familyStudents).set({ status: 'suspended' }).where(link);
     }
     await rebalance(db, studentId, new Date());
+    // a family that stops seeing the child keeps none of its tag hits on them
+    await recomputeStudentTags(db, studentId);
   }
   return gone.map((g) => g.studentId);
 }

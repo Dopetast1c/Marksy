@@ -20,6 +20,7 @@ import type { AppDeps } from '../http/context';
 import { memberOf } from '../http/context';
 import { route } from '../http/route';
 import { loadChild, periodQuery, resolvePeriod } from '../students/context';
+import type { ChildContext } from '../students/context';
 import {
   absencesIn,
   chipOf,
@@ -31,7 +32,7 @@ import {
   refOrNull,
   subjectsOf,
 } from '../students/data';
-import { childEvents } from '../students/events';
+import { childEvents, tagsAhead } from '../students/events';
 import { finalsOf, finalsState } from '../students/finals';
 import { nearGoalOut, nearGoals } from '../students/goals';
 import { feedItem, feedItems, lastSeen } from '../students/feed';
@@ -67,6 +68,19 @@ const childParams = z.object({ id });
 export function studentRoutes(deps: AppDeps): Router {
   const r = Router();
   const child = loadChild.bind(null, deps);
+  const nearestTagOf = async (ctx: ChildContext) => {
+    const [t] = await tagsAhead(deps.db, ctx);
+    return t
+      ? {
+          tag: t.tag,
+          lessonId: t.lessonId,
+          date: t.date,
+          daysLeft: t.daysLeft,
+          slot: t.slot,
+          subjectName: t.subjectName,
+        }
+      : null;
+  };
 
   route(
     r,
@@ -97,8 +111,23 @@ export function studentRoutes(deps: AppDeps): Router {
           now: nowLineSchema.nullable(),
           /** A critical row in this week's Attention (screen.events): the red badge on the child's avatar in the StudentBar (design 4) */
           alert: z.boolean(),
-          /** The nearest lesson with a tag (M6) */
-          nearestTag: z.null(),
+          /** The nearest lesson still ahead that carries a family tag, within two weeks (6.3); null without one */
+          nearestTag: z
+            .object({
+              tag: z.object({
+                id: z.string(),
+                name: z.string(),
+                icon: z.string().nullable(),
+                tone: z.enum(['normal', 'important']),
+                presetKey: z.string().nullable(),
+              }),
+              lessonId: z.string(),
+              date: z.string(),
+              daysLeft: z.number(),
+              slot: z.number().nullable(),
+              subjectName: z.string(),
+            })
+            .nullable(),
         }),
       ),
     },
@@ -150,10 +179,11 @@ export function studentRoutes(deps: AppDeps): Router {
               }
             : null,
           now: nowLine(today, localTime(ctx.now, ctx.timezone).minutes),
+          // a tag never raises the badge: tags never notify (6.3), and a test tomorrow is not an alarm
           alert: (await childEvents(deps.db, ctx, resolvePeriod(ctx, { period: 'week', offset: 0 }))).some(
-            (e) => e.severity === 'critical',
+            (e) => e.severity === 'critical' && e.kind !== 'tag',
           ),
-          nearestTag: null,
+          nearestTag: await nearestTagOf(ctx),
         });
       }
       return cards;
@@ -405,6 +435,7 @@ export function studentRoutes(deps: AppDeps): Router {
         subjectId: query.subject,
         comments: query.comments,
         tags: query.tags?.split(',').filter(Boolean),
+        tagMode: query.tagMode,
         feed: true,
       });
       const page = all.slice(query.cursor, query.cursor + query.limit);

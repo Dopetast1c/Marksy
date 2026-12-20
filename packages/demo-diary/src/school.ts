@@ -614,65 +614,6 @@ export function generateGrade1(today: ISODate, cal: SeedCalendar): SeedStudent {
   };
 }
 
-/** The five presets of design 6.3 for Russian; M6 moves them to packages/core/src/tags/presets */
-export const SEED_TAGS = [
-  {
-    presetKey: 'poem',
-    icon: 'book',
-    name: 'Стихотворение',
-    tone: 'normal',
-    keywords: ['стих', 'наизусть', 'верш', 'на памяць', 'poem', 'by heart'],
-    fields: ['homework', 'topic'],
-    lessonTypes: null,
-    prepDays: 4,
-    enabled: true,
-  },
-  {
-    presetKey: 'test',
-    icon: 'test',
-    name: 'Контрольная',
-    tone: 'important',
-    keywords: ['контрольн', 'кантрольн', 'к/р', 'тест'],
-    fields: ['topic', 'homework'],
-    lessonTypes: ['test'],
-    prepDays: 3,
-    enabled: true,
-  },
-  {
-    presetKey: 'essay',
-    icon: 'pen',
-    name: 'Сочинение',
-    tone: 'normal',
-    keywords: ['сочинени', 'изложени', 'пераказ', 'сачыненн'],
-    fields: ['homework', 'topic'],
-    lessonTypes: null,
-    prepDays: 3,
-    enabled: true,
-  },
-  {
-    presetKey: 'bring',
-    icon: 'bag',
-    name: 'Принести',
-    tone: 'normal',
-    keywords: ['принести', 'прынес', 'взять с собой'],
-    fields: ['homework'],
-    lessonTypes: null,
-    prepDays: null,
-    enabled: true,
-  },
-  {
-    presetKey: 'project',
-    icon: 'folder',
-    name: 'Проект',
-    tone: 'normal',
-    keywords: ['проект', 'доклад', 'презентац', 'рэферат', 'реферат'],
-    fields: ['homework', 'topic'],
-    lessonTypes: null,
-    prepDays: 7,
-    enabled: false,
-  },
-] as const;
-
 export interface SeedSession {
   studentKey: 'k' | 'm';
   date: ISODate;

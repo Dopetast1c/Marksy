@@ -397,6 +397,8 @@ export interface paths {
                             login: string;
                             password: string;
                             displayName: string;
+                            /** @enum {string} */
+                            locale?: "ru" | "be" | "uk" | "kk" | "en" | "pl" | "de" | "es" | "pt" | "fr" | "nl" | "ro";
                         };
                         /** @enum {string} */
                         consentVersion: "2026-10-24.3";
@@ -1752,7 +1754,21 @@ export interface paths {
                             } | null;
                             now: components["schemas"]["NowLine"];
                             alert: boolean;
-                            nearestTag: null;
+                            nearestTag: {
+                                tag: {
+                                    id: string;
+                                    name: string;
+                                    icon: string | null;
+                                    /** @enum {string} */
+                                    tone: "normal" | "important";
+                                    presetKey: string | null;
+                                };
+                                lessonId: string;
+                                date: string;
+                                daysLeft: number;
+                                slot: number | null;
+                                subjectName: string;
+                            } | null;
                         }[];
                     };
                 };
@@ -3581,6 +3597,626 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tags (tags.title): the family’s tags you see, presets first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tags: {
+                                id: string;
+                                name: string;
+                                icon: string | null;
+                                /** @enum {string} */
+                                tone: "normal" | "important";
+                                keywords: string[];
+                                fields: string[];
+                                lessonTypes: string[] | null;
+                                subjectNames: string[];
+                                studentIds: string[] | null;
+                                prepDays: number | null;
+                                enabled: boolean;
+                                presetKey: string | null;
+                                editable: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a tag: parents for the family, a student for themselves; the family’s hits are recomputed */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /**
+                         * @default null
+                         * @enum {string|null}
+                         */
+                        icon?: "book" | "test" | "pen" | "bag" | "folder" | "lab" | "bell" | "comment" | null;
+                        /**
+                         * @default normal
+                         * @enum {string}
+                         */
+                        tone?: "normal" | "important";
+                        /** @default [] */
+                        keywords?: string[];
+                        fields: ("topic" | "homework")[];
+                        /** @default null */
+                        lessonTypes?: ("test" | "lab")[] | null;
+                        /** @default [] */
+                        subjectNames?: string[];
+                        /** @default null */
+                        studentIds?: string[] | null;
+                        /** @default null */
+                        prepDays?: number | null;
+                        /** @default true */
+                        enabled?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            icon: string | null;
+                            /** @enum {string} */
+                            tone: "normal" | "important";
+                            keywords: string[];
+                            fields: string[];
+                            lessonTypes: string[] | null;
+                            subjectNames: string[];
+                            studentIds: string[] | null;
+                            prepDays: number | null;
+                            enabled: boolean;
+                            presetKey: string | null;
+                            editable: boolean;
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A student names someone else */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A child you do not see */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The family (or the student) has as many tags as allowed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{tagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a tag (all of it); a renamed preset keeps its preset key; the family’s hits are recomputed */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tagId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /**
+                         * @default null
+                         * @enum {string|null}
+                         */
+                        icon?: "book" | "test" | "pen" | "bag" | "folder" | "lab" | "bell" | "comment" | null;
+                        /**
+                         * @default normal
+                         * @enum {string}
+                         */
+                        tone?: "normal" | "important";
+                        /** @default [] */
+                        keywords?: string[];
+                        fields: ("topic" | "homework")[];
+                        /** @default null */
+                        lessonTypes?: ("test" | "lab")[] | null;
+                        /** @default [] */
+                        subjectNames?: string[];
+                        /** @default null */
+                        studentIds?: string[] | null;
+                        /** @default null */
+                        prepDays?: number | null;
+                        /** @default true */
+                        enabled?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            icon: string | null;
+                            /** @enum {string} */
+                            tone: "normal" | "important";
+                            keywords: string[];
+                            fields: string[];
+                            lessonTypes: string[] | null;
+                            subjectNames: string[];
+                            studentIds: string[] | null;
+                            prepDays: number | null;
+                            enabled: boolean;
+                            presetKey: string | null;
+                            editable: boolean;
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not yours to change */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such tag, or a child you do not see */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a tag and its hits; a deleted preset never comes back (deleting "test" leaves nothing a test) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tagId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not yours to delete */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such tag */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/tag-hits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** "In the timetable now" (tags.now): the family’s tag hits on the child’s lessons from today on, two weeks by default */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            hits: {
+                                tag: {
+                                    id: string;
+                                    name: string;
+                                    icon: string | null;
+                                    /** @enum {string} */
+                                    tone: "normal" | "important";
+                                    presetKey: string | null;
+                                };
+                                lessonId: string;
+                                date: string;
+                                number: number | null;
+                                startTime: string | null;
+                                subjectId: string;
+                                subjectName: string;
+                                /** @enum {string} */
+                                field: "topic" | "homework" | "type";
+                                snippet: string | null;
+                                sourceDate: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tags the child’s lessons show, for the mark filter (filter.tags): enabled, for this child; a student’s families’ same tags as one */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tags: {
+                                id: string;
+                                name: string;
+                                icon: string | null;
+                                /** @enum {string} */
+                                tone: "normal" | "important";
+                                presetKey: string | null;
+                                prepDays: number | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/tags/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many marks of the period carry each tag, for the tag sheet (filter.tags): the marks of the period (of one subject, on the subject screen), and for each set of tags their lessons show how many marks have it; any tags ticked, any or all, sum the sets that pass */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "week" | "month" | "quarter" | "term" | "year";
+                    offset?: number | null;
+                    from?: string;
+                    to?: string;
+                    subject?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            sets: {
+                                tags: string[];
+                                count: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child or period */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/tags/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Check on the timetable" (tagEdit.check): where a draft tag would land on the child’s lessons in the next two weeks; nothing is stored */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @default [] */
+                        keywords?: string[];
+                        fields: ("topic" | "homework")[];
+                        /** @default null */
+                        lessonTypes?: ("test" | "lab")[] | null;
+                        /** @default [] */
+                        subjectNames?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            hits: {
+                                tag: {
+                                    id: string;
+                                    name: string;
+                                    icon: string | null;
+                                    /** @enum {string} */
+                                    tone: "normal" | "important";
+                                    presetKey: string | null;
+                                };
+                                lessonId: string;
+                                date: string;
+                                number: number | null;
+                                startTime: string | null;
+                                subjectId: string;
+                                subjectName: string;
+                                /** @enum {string} */
+                                field: "topic" | "homework" | "type";
+                                snippet: string | null;
+                                sourceDate: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{id}": {
         parameters: {
             query?: never;
@@ -4531,7 +5167,7 @@ export interface components {
         };
         ChildEvent: {
             /** @enum {string} */
-            kind: "low_mark" | "mark_changed" | "mark_removed" | "absence" | "average_down" | "average_up" | "teacher_comment" | "holidays_ahead" | "account_action";
+            kind: "low_mark" | "mark_changed" | "mark_removed" | "absence" | "average_down" | "average_up" | "teacher_comment" | "holidays_ahead" | "account_action" | "tag";
             /** @enum {string} */
             severity: "critical" | "low" | "neutral" | "good";
             date: string;

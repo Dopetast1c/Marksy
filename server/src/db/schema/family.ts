@@ -27,6 +27,8 @@ export interface FamilySettings {
   retention_years?: number | null;
   /** Extra days without school (ISO dates), on top of the provider's holidays */
   no_school_dates?: string[];
+  /** The tag presets were copied into the family once (design.md 6.3): tags the family deleted never come back */
+  tags_seeded?: boolean;
 }
 
 /** The family's rules for one child (family_students.settings): numbers on the child's scale (design.md 6.4), and how

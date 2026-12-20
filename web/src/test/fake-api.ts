@@ -51,7 +51,87 @@ export interface FakeState {
   syncHold?: Promise<unknown>;
   /** a child's sync mode: PUT fails and nothing is stored */
   syncFails?: boolean;
+  /** the family's tags (GET /api/tags); two presets by default */
+  tags?: FakeTag[];
 }
+
+export interface FakeTag {
+  id: string;
+  name: string;
+  icon: string | null;
+  tone: 'normal' | 'important';
+  keywords: string[];
+  fields: string[];
+  lessonTypes: string[] | null;
+  subjectNames: string[];
+  studentIds: string[] | null;
+  prepDays: number | null;
+  enabled: boolean;
+  presetKey: string | null;
+  editable: boolean;
+}
+
+/** The demo family's tags: two presets, as a Russian-speaking family copies them */
+export const TAGS: FakeTag[] = [
+  {
+    id: 'tag-poem',
+    name: 'Стихотворение',
+    icon: 'book',
+    tone: 'normal',
+    keywords: ['стих', 'наизусть'],
+    fields: ['homework', 'topic'],
+    lessonTypes: null,
+    subjectNames: [],
+    studentIds: null,
+    prepDays: 4,
+    enabled: true,
+    presetKey: 'poem',
+    editable: true,
+  },
+  {
+    id: 'tag-test',
+    name: 'Контрольная',
+    icon: 'test',
+    tone: 'important',
+    keywords: ['контрольн', 'к/р'],
+    fields: ['homework', 'topic'],
+    lessonTypes: ['test'],
+    subjectNames: [],
+    studentIds: null,
+    prepDays: 3,
+    enabled: true,
+    presetKey: 'test',
+    editable: true,
+  },
+];
+
+/** "In the timetable now" (tags.now) and "Don't forget" (home.dontForget) */
+const TAG_HITS = [
+  {
+    tag: { id: 'tag-test', name: 'Контрольная', icon: 'test', tone: 'important', presetKey: 'test' },
+    lessonId: 'l4',
+    date: '2026-10-22',
+    number: 4,
+    startTime: '11:25',
+    subjectId: 'sub-l4',
+    subjectName: 'Физика',
+    field: 'topic',
+    snippet: 'К/р №2 по теме «Сила тока»',
+    sourceDate: null,
+  },
+  {
+    tag: { id: 'tag-poem', name: 'Стихотворение', icon: 'book', tone: 'normal', presetKey: 'poem' },
+    lessonId: 'f1',
+    date: '2026-10-23',
+    number: 1,
+    startTime: '08:30',
+    subjectId: 'sub-lit',
+    subjectName: 'Литература',
+    field: 'homework',
+    snippet: 'выучить стихотворение',
+    sourceDate: '2026-10-20',
+  },
+];
 
 const CARDS = [
   {
@@ -67,7 +147,14 @@ const CARDS = [
     absencesWeek: 3,
     nextDay: null,
     now: { state: 'lesson', slot: 3, subjectName: 'Алгебра', until: '10:40' },
-    nearestTag: null,
+    nearestTag: {
+      tag: { id: 'tag-test', name: 'Контрольная', icon: 'test', tone: 'important', presetKey: 'test' },
+      lessonId: 'l4',
+      date: '2026-10-22',
+      daysLeft: 1,
+      slot: 4,
+      subjectName: 'Физика',
+    },
   },
   {
     id: 'kid-mark',
@@ -762,6 +849,7 @@ export function fakeApi(start: Partial<FakeState> = {}) {
   const avatars: Record<string, unknown> = {};
   const childSync: Record<string, { mode: SyncMode | null; custom?: ChildSyncSettings['custom'] } | undefined> = {};
   const lessonState = { ready: new Set<string>(), cancelled: new Set<string>(), homework: new Map<string, string>() };
+  const tags = (state.tags ?? TAGS).map((x) => ({ ...x }));
   const json = (body: unknown, status = 200) =>
     new Response(status === 204 ? null : JSON.stringify(body, state.noTypes ? untyped : undefined), {
       status,
@@ -954,6 +1042,9 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       const [, id, what] = more;
       if (what === 'marks') {
         // with feedPages, a second page of one older mark follows the first
+        // no mark's lesson carries every tag
+        if (url.searchParams.get('tags') && url.searchParams.get('tagMode') === 'all')
+          return json({ period: PERIOD, items: [], next: null });
         if (state.feedPages && url.searchParams.get('cursor') !== '0')
           return json({ period: PERIOD, items: [{ ...FEED[6], id: 'f-old', date: '2026-10-05' }], next: null });
         return json({ period: PERIOD, items: id === 'kid-milena' ? FEED : [], next: state.feedPages ? 100 : null });
@@ -1021,6 +1112,58 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(
         method === 'PATCH' ? { id: `hw-${lessonId}`, text: lessonState.homework.get(lessonId!) } : { removed: true },
       );
+    }
+    // Tags (6.3): the family's list, changed in place; the hits and the live check are fixed
+    if (route === 'GET /api/tags') return json({ tags });
+    if (route === 'POST /api/tags') {
+      const made = {
+        ...(state.bodies[route] as object),
+        id: `tag-${tags.length + 1}`,
+        presetKey: null,
+        editable: true,
+      };
+      tags.push(made as (typeof tags)[number]);
+      return json(made, 201);
+    }
+    const oneTag = route.match(/^(PUT|DELETE) \/api\/tags\/([^/]+)$/);
+    if (oneTag) {
+      const [, method, id] = oneTag;
+      const at = tags.findIndex((x) => x.id === id);
+      if (at < 0) return error(404, 'not_found');
+      if (method === 'DELETE') {
+        tags.splice(at, 1);
+        return json(null, 204);
+      }
+      tags[at] = { ...tags[at]!, ...(state.bodies[route] as object) };
+      return json(tags[at]);
+    }
+    const childTags = route.match(/^GET \/api\/students\/([^/]+)\/tags$/);
+    if (childTags)
+      return json({
+        tags: tags
+          .filter((x) => x.enabled && (!x.studentIds || x.studentIds.includes(childTags[1]!)))
+          .map(({ id, name, icon, tone, presetKey, prepDays }) => ({ id, name, icon, tone, presetKey, prepDays })),
+      });
+    // the tag sheet's counts: the period's marks by their lessons' tags; one subject has a poem only
+    if (/^GET \/api\/students\/[^/]+\/tags\/marks$/.test(route))
+      return json(
+        url.searchParams.get('subject')
+          ? { total: 3, sets: [{ tags: ['tag-poem'], count: 1 }] }
+          : {
+              total: 12,
+              sets: [
+                { tags: ['tag-test'], count: 3 },
+                { tags: ['tag-poem'], count: 1 },
+                { tags: ['tag-poem', 'tag-test'], count: 1 },
+              ],
+            },
+      );
+    if (/^GET \/api\/students\/[^/]+\/tag-hits$/.test(route)) return json({ hits: TAG_HITS });
+    if (/^POST \/api\/students\/[^/]+\/tags\/check$/.test(route)) {
+      const words = (state.bodies[route] as { keywords: string[] }).keywords;
+      return json({
+        hits: words.includes('стих') ? [{ ...TAG_HITS[1]!, tag: { ...TAG_HITS[1]!.tag, id: 'draft', name: '' } }] : [],
+      });
     }
     const kid = route.match(/^GET \/api\/students\/([^/]+)\/(overview|trend|events|school)$/);
     if (kid) {

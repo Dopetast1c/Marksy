@@ -12,6 +12,7 @@ export const sampleManifest: ProviderManifest = {
   status: 'beta',
   maintainers: [],
   languages: { default: 'en', preferred: ['en'] },
+  contentLanguages: ['en'],
   calendar: { weekStart: 1, weekend: [6, 0], schoolDays: [1, 2, 3, 4, 5] },
   nameOrder: 'given-first',
   timezone: 'UTC',

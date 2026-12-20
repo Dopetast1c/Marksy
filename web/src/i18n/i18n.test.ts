@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { i18n, initialLanguage, initI18n, languageOverride, setLanguage, setLanguageOverride } from './index';
+import {
+  connectLanguage,
+  i18n,
+  initialLanguage,
+  initI18n,
+  languageOverride,
+  setLanguage,
+  setLanguageOverride,
+} from './index';
 
 // The development override (docs/i18n.md 5): smoke:ui --lang and the pseudo-locale show a language on this device
 // without touching the user's saved one; picking a language ends it.
@@ -26,5 +34,28 @@ describe('language override in development', () => {
     await setLanguage('fr');
     expect(languageOverride()).toBeNull();
     expect(i18n.language).toBe('fr');
+  });
+});
+
+describe('the language a family connects in', () => {
+  afterEach(async () => {
+    await setLanguage('en');
+  });
+
+  it('is the interface language in use; else the browser’s; else English, never Russian', async () => {
+    initI18n('en');
+    await setLanguage('de');
+    expect(connectLanguage()).toBe('de');
+    const browser = Object.getOwnPropertyDescriptor(Navigator.prototype, 'languages')!;
+    try {
+      await setLanguageOverride('qps');
+      Object.defineProperty(navigator, 'languages', { value: ['pl-PL', 'en'], configurable: true });
+      expect(connectLanguage()).toBe('pl');
+      Object.defineProperty(navigator, 'languages', { value: ['ja-JP'], configurable: true });
+      expect(connectLanguage()).toBe('en');
+    } finally {
+      delete (navigator as { languages?: unknown }).languages;
+      Object.defineProperty(Navigator.prototype, 'languages', browser);
+    }
   });
 });

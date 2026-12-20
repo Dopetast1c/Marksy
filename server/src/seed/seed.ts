@@ -28,18 +28,12 @@ import {
 } from '../db/schema';
 import { hashPassword } from '../auth/password';
 import { rulesForMember } from '../family/rules';
+import { recomputeFamilyTags, seedFamilyTags } from '../family/tags';
 import { fromLocal, localTime } from '../sync/time';
 import { followKey } from '../sync/sources';
 import { normName } from '../sync/upsert';
 import type { Tx } from '../sync/upsert';
-import {
-  generateGrade1,
-  generateGrade7,
-  generateSessions,
-  SEED_TAGS,
-  seedCalendar,
-  weekTemplateOf,
-} from '@marksy/demo-diary';
+import { generateGrade1, generateGrade7, generateSessions, seedCalendar, weekTemplateOf } from '@marksy/demo-diary';
 import type { ProviderManifest } from '@marksy/core';
 import { notifyAdmins } from '../notify/admin';
 import { insertDemoDiaries } from './demo-sync';
@@ -95,7 +89,7 @@ export interface SeedResult {
   counts: Record<string, number>;
 }
 
-async function demoFamilyId(db: Db): Promise<string | null> {
+export async function demoFamilyId(db: Db): Promise<string | null> {
   const [row] = await db
     .select({ familyId: memberships.familyId })
     .from(memberships)
@@ -182,17 +176,10 @@ export async function seedDemo(db: Db, opts: { reset?: boolean; now?: Date } = {
       { userId: parent!.id, familyId: fid, studentId: studentIds.m! },
       { userId: child!.id, familyId: fid, studentId: studentIds.k! },
     ]);
-    await tx.insert(lessonTags).values(
-      SEED_TAGS.map((t) => ({
-        ...t,
-        familyId: fid,
-        createdBy: parent!.id,
-        lessonTypes: t.lessonTypes ? [...t.lessonTypes] : null,
-        keywords: [...t.keywords],
-        fields: [...t.fields],
-      })),
-    );
-    count('lesson_tags', SEED_TAGS.length);
+    // the tag presets as a family gets them when it connects in Russian (design.md 6.3), and their hits
+    await seedFamilyTags(tx, fid, { lang: 'ru', createdBy: parent!.id });
+    await recomputeFamilyTags(tx, fid, now);
+    count('lesson_tags', (await tx.select().from(lessonTags).where(eq(lessonTags.familyId, fid))).length);
 
     // a second household that follows Mark too: its own parent and nothing else of the first family
     const [other] = await tx.insert(families).values({ name: 'Вторая демо-семья', settings: {} }).returning();
@@ -207,6 +194,9 @@ export async function seedDemo(db: Db, opts: { reset?: boolean; now?: Date } = {
     await tx
       .insert(userStudentAccess)
       .values({ userId: otherParent!.id, familyId: other!.id, studentId: studentIds.m! });
+    // its own presets, never the first family's tags
+    await seedFamilyTags(tx, other!.id, { lang: 'ru', contentLanguages: ['ru'], createdBy: otherParent!.id });
+    await recomputeFamilyTags(tx, other!.id, now);
     count('families', 2);
     return { fid, otherId: other!.id, markId: studentIds.m! };
   });

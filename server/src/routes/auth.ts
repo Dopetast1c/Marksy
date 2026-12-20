@@ -23,6 +23,8 @@ import { buildMe, meResponse } from './me';
 const login = z.string().trim().min(3).max(100);
 const password = z.string().min(8).max(200);
 const displayName = z.string().trim().min(1).max(60);
+/** the interface languages (packages/i18n) */
+const locale = z.enum(['ru', 'be', 'uk', 'kk', 'en', 'pl', 'de', 'es', 'pt', 'fr', 'nl', 'ro']);
 
 const connectResponse = meResponse.extend({
   connect: z.object({
@@ -170,7 +172,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
       access: 'session',
       body: z.object({
         displayName: displayName.optional(),
-        locale: z.enum(['ru', 'be', 'uk', 'kk', 'en', 'pl', 'de', 'es', 'pt', 'fr', 'nl', 'ro']).optional(),
+        locale: locale.optional(),
         timezone: z
           .string()
           .refine((tz) => {
@@ -206,7 +208,13 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
         providerId: z.string().min(1),
         credentials: z.record(z.string(), z.string().max(500)),
         role: z.enum(['parent', 'student']),
-        user: z.object({ login, password, displayName }),
+        user: z.object({
+          login,
+          password,
+          displayName,
+          /** the interface language: the person's, and the one the family's tag presets are named in (design.md 6.3) */
+          locale: locale.optional(),
+        }),
         /**
          * The version of the consent text the person agreed to (design.md 14.1): only the text this build shows, so a
          * stale or crafted client cannot record a version that was never on screen

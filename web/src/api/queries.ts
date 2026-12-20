@@ -334,6 +334,67 @@ export function useLessonActions(id: string) {
   return { prep, cancel, homework };
 }
 
+export type Tag = paths['/api/tags']['get']['responses'][200]['content']['application/json']['tags'][number];
+export type TagBody = NonNullable<paths['/api/tags']['post']['requestBody']>['content']['application/json'];
+export type TagHit =
+  paths['/api/students/{id}/tag-hits']['get']['responses'][200]['content']['application/json']['hits'][number];
+export type ChildTag =
+  paths['/api/students/{id}/tags']['get']['responses'][200]['content']['application/json']['tags'][number];
+
+/** Tags (tags.title; design.md 6.3): the family's tags the user sees, presets first */
+export const useTags = () => useQuery({ queryKey: ['tags'], queryFn: () => data(api.GET('/api/tags')) });
+
+/** The tags one child's lessons show (the filter sheet): a student's two families' same tags as one */
+export const useChildTags = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: ['child-tags', id],
+    queryFn: () => data(api.GET('/api/students/{id}/tags', { params: { path: { id } } })),
+    staleTime: 60_000,
+    enabled: enabled && !!id,
+  });
+
+export type TagMarkCounts =
+  paths['/api/students/{id}/tags/marks']['get']['responses'][200]['content']['application/json'];
+
+/**
+ * The tag sheet's counts (filter.tags.count, filter.tags.show): the period's marks, of one subject on the subject
+ * screen, by the set of tags their lessons show; any ticking, any or all, is a sum over the sets, without a request
+ */
+export const useTagMarkCounts = (id: string, q: PeriodQuery, subjectId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['tag-marks', id, q.period, q.offset, subjectId ?? ''],
+    queryFn: () =>
+      data(
+        api.GET('/api/students/{id}/tags/marks', {
+          params: { path: { id }, query: { ...q, ...(subjectId ? { subject: subjectId } : {}) } },
+        }),
+      ),
+    placeholderData: sameChild(id),
+    enabled: enabled && !!id,
+  });
+
+/** How many of these marks pass the ticked tags: any of them or all at once; nothing ticked, every mark */
+export function tagMarkCount(c: TagMarkCounts, ticked: readonly string[], mode: 'any' | 'all') {
+  if (!ticked.length) return c.total;
+  const pass = (tags: readonly string[]) =>
+    mode === 'all' ? ticked.every((t) => tags.includes(t)) : ticked.some((t) => tags.includes(t));
+  return c.sets.reduce((n, s) => (pass(s.tags) ? n + s.count : n), 0);
+}
+
+/** The tag hits on a child's lessons still ahead: "In the timetable now" (tags.now), "Don't forget" (home.dontForget) */
+export const useTagHits = (id: string, days: number, enabled = true) =>
+  useQuery({
+    queryKey: ['tag-hits', id, days],
+    queryFn: () => data(api.GET('/api/students/{id}/tag-hits', { params: { path: { id }, query: { days } } })),
+    enabled: enabled && !!id,
+  });
+
+/** After a tag changed: every child's notes, hits, filters and cards are read again */
+export function useTagsChanged() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries();
+}
+
 export type FamilyView = Schemas['Family'];
 
 /** Family (family.title; design.md 5.6): members, diaries, children, join requests; admin and parents */

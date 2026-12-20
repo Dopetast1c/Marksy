@@ -4,12 +4,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, data } from '../../api/client';
-import type { Schemas } from '../../api/client';
+import type { Locale, Schemas } from '../../api/client';
 import { BottomSheet, SheetOption } from '../../components/BottomSheet';
 import { Button, Field } from '../../components/Field';
 import { DownIcon } from '../../components/icons';
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { i18n, intlLocale, rememberForUser, useT } from '../../i18n';
+import { connectLanguage, i18n, intlLocale, rememberForUser, useT } from '../../i18n';
 import { PROVIDERS_DOC } from '../../lib/links';
 import { errorText } from './errors';
 
@@ -95,13 +95,21 @@ export function ConnectForm({ intoFamily }: { intoFamily?: { onDone: () => void 
         intoFamily.onDone();
         return;
       }
+      // the language in use names the family's tag presets and becomes the new user's (6.3)
+      const lang = connectLanguage();
       const res = await data(
         api.POST('/api/auth/connect', {
-          body: { providerId: provider.id, credentials: creds, role, user, consentVersion: CONSENT_VERSION },
+          body: {
+            providerId: provider.id,
+            credentials: creds,
+            role,
+            user: { ...user, locale: lang as Locale },
+            consentVersion: CONSENT_VERSION,
+          },
         }),
       );
       // the family was made in this language: it becomes the new user's
-      rememberForUser(i18n.language);
+      rememberForUser(lang);
       // a new person on this device: nothing of the previous one may show, not even from the cache
       queries.clear();
       navigate(res.connect.matches.length ? '/connect/matches' : '/', { replace: true });

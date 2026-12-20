@@ -1,6 +1,7 @@
 import { getProvider, listProviders } from '@marksy/registry';
 import { claimLogin, refusalText, runnerOf } from '../src/cli/login-guard';
 import { manualLoginPolicy } from '../src/cli/mode';
+import { providerRefusal } from '../src/cli/providers';
 import { createDb, migrateDb } from '../src/db/client';
 import { masterKey } from '../src/crypto/credentials';
 import { errorSummary, log } from '../src/log';
@@ -21,10 +22,13 @@ const provider = providerId ? getProvider(providerId) : undefined;
 const login = process.env.DIARY_LOGIN?.trim();
 const password = process.env.DIARY_PASSWORD ?? '';
 
-if (!provider || !offered.includes(provider)) {
-  console.error(
-    `provider ${providerId ?? ''} is not one offered to families: ${offered.map((p) => p.manifest.id).join(', ')}`,
-  );
+const refusal = providerRefusal('sync:once', {
+  id: providerId,
+  offered: offered.map((p) => p.manifest.id),
+  registered: !!provider,
+});
+if (refusal || !provider) {
+  console.error(refusal);
   process.exit(2);
 }
 if (!login || !password) {
