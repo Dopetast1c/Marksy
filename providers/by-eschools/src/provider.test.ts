@@ -24,6 +24,13 @@ const ctxWithDrift = () => {
   return { drift, ctx: { drift } as unknown as ProviderContext };
 };
 
+describe('manifest', () => {
+  it('homework on a lesson is what is due at it, not what was set at it (api-spec 6.8)', () => {
+    // the diary's homework is the work to hand in at that lesson; a tag found in it belongs on that lesson
+    expect(byEschools.manifest.homeworkSemantics).toBe('due-at-lesson');
+  });
+});
+
 describe('errors', () => {
   it('a rejected login is an auth failure; a 401 later is an expired token, not a bad password', () => {
     const { ctx } = ctxWithDrift();

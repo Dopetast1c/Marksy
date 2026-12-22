@@ -278,7 +278,7 @@ Array of 6 days (Mon to Sat).
     "type": null,                  // lesson type, see 7.3
     "number": 1,                   // lesson number in the day
     "topic": "string",
-    "homework": null,              // string | null
+    "homework": null,              // string | null; what is due at this lesson, not what was set at it [VERIFIED, owner, 2026-12-22] (manifest homeworkSemantics due-at-lesson)
     "message": "string",
     "start_time": "08:30:00",        // HH:MM:SS, sometimes null [VERIFIED, third probe: 300 of 306 as 99:99:99, 6 null]; mapped to "08:30"
     "has_attachments_or_links": false,

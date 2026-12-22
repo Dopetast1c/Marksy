@@ -1,8 +1,9 @@
+import { addDays } from '@marksy/core';
 import type { DateRange, ISODate } from '@marksy/core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { familyStudents, lessons, lessonTagHits, lessonTags, memberships, userStudentAccess } from '../db/schema';
-import { liveHits, matchTagOf } from '../family/tags';
+import { hitWindowDays, liveHits, matchTagOf } from '../family/tags';
 import type { ChildContext } from './context';
 
 // The family's tags on lessons (docs/design.md 6.3): the tag note on the lesson a hit is due at, "Set: …"
@@ -206,7 +207,7 @@ export function tagFilter(shown: ShownTags, asked: readonly string[], mode: 'any
 
 /**
  * The tag hits touching a range: due at a lesson of the range, or set at one (for "Set: …", lesson.taggedHomework).
- * Materialised and recomputed (family/tags.ts). Only the current family's tags (D54: tags are a household's), and for
+ * Materialised and recomputed (family/tags.ts) as far back as retention keeps them, matched on read before that. Only the current family's tags (D54: tags are a household's), and for
  * a student those of each family of theirs, merged (shownTags).
  */
 export async function tagHitsIn(db: Db, ctx: ChildContext, range: DateRange, lessonIds: readonly string[]) {
@@ -226,16 +227,31 @@ export async function tagHitsIn(db: Db, ctx: ChildContext, range: DateRange, les
         isNull(lessonTagHits.removedAt),
       ),
     );
-  const touching = mergeHits(
-    shown,
-    rows
-      .map((r) => r.hit)
-      .filter(
-        (h) =>
-          (h.dueDate >= range.from && h.dueDate <= range.to) ||
-          (h.sourceLessonId && lessonIds.includes(h.sourceLessonId)),
-      ),
-  );
+  const stored = rows
+    .map(({ hit: h }) => ({
+      tagId: h.tagId,
+      dueLessonId: h.dueLessonId,
+      dueDate: h.dueDate,
+      sourceLessonId: h.sourceLessonId,
+      field: h.field,
+      snippet: h.snippet,
+    }))
+    .filter(
+      (h) =>
+        (h.dueDate >= range.from && h.dueDate <= range.to) ||
+        (h.sourceLessonId && lessonIds.includes(h.sourceLessonId)),
+    );
+  // stored hits reach back only as far as retention keeps them; a passed lesson keeps its tags (5.5), so older days
+  // are matched on read, as the tags of marks are (lessonTagsIn)
+  const kept = addDays(ctx.today as ISODate, -hitWindowDays());
+  const older =
+    range.from < kept
+      ? await liveHits(db, ctx.student.id, shown.rows.map(matchTagOf), {
+          from: range.from as ISODate,
+          to: (range.to < kept ? range.to : addDays(kept, -1)) as ISODate,
+        })
+      : [];
+  const touching = mergeHits(shown, [...stored, ...older]);
   const sourceIds = [...new Set(touching.map((h) => h.sourceLessonId).filter((x): x is string => !!x))];
   const sources = sourceIds.length
     ? await db.select({ id: lessons.id, date: lessons.date }).from(lessons).where(inArray(lessons.id, sourceIds))

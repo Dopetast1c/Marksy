@@ -47,13 +47,17 @@ describe('Timetable', () => {
     expect(menuButtons()).toHaveLength(2);
   });
 
-  it('a day that has passed keeps only the mark, the absence and the teacher’s comment; no ⋯ menu', async () => {
+  it('a day that has passed keeps only the mark, the absence, the teacher’s comment and the tags; no ⋯ menu', async () => {
     fakeApi({ signedIn: true });
     render(<App at={`/s/${milena.id}/schedule?day=2026-10-21`} />);
     expect(await screen.findByText('Mark for the lesson:')).toBeTruthy();
     expect(screen.getByText('“Аккуратная работа”')).toBeTruthy();
     expect(screen.getByText('Missed the lesson')).toBeTruthy();
     expect(screen.getByText('Teacher: “Нет домашнего задания”')).toBeTruthy();
+    // the tag says what the lesson was; "Set: …" (lesson.taggedHomework) was preparation and goes
+    expect(screen.getByText('Сочинение')).toBeTruthy();
+    expect(screen.getByText('Написать сочинение', { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/^Set: /)).toBeNull();
     expect(screen.queryByText('Average mark:')).toBeNull();
     expect(menuButtons()).toHaveLength(0);
     // no "ready N of M" (schedule.ready): nothing is ahead

@@ -41,7 +41,7 @@ import { BAND_TEXT } from './StatBlock';
 // start, end with bells), a 3 px square bar in the subject colour, subject bold, the room and subgroup, topic muted,
 // homework plain (the diary's and the family's own, both when both exist); under it the notes (LessonNote), each with
 // its icon on the left axis and a short bar in its own colour, one fact per note, in the order of 5.5. A lesson that
-// has passed (core's lessonPassed) keeps only its mark, absence and the teacher's comment, and has no ⋯ menu.
+// has passed (core's lessonPassed) keeps only its mark, absence, the teacher's comment and its tags, and has no ⋯ menu.
 // `compact` (Home tabs.home, "Next lessons" subject.upcoming) keeps ready, lesson type, tag and homework set: no facts,
 // signal or advice. Everything you
 // can do with a lesson is its ⋯ menu (LessonMenu): the button, or a tap anywhere on the row but the subject name.
@@ -232,31 +232,33 @@ export function LessonRow({
         {t('lesson.teacherComment', { text: lesson.teacherComment })}
       </LessonNote>,
     );
-  if (!passed) {
-    if (lesson.lessonType && SPECIAL_TYPES.has(lesson.lessonType))
-      notes.push(
-        <LessonNote key="type" tone="call" icon={<LabNoteIcon size={16} />}>
-          <b className="text-ink">{t(`lesson.typeNote.${lesson.lessonType}`)}</b>
-        </LessonNote>,
-      );
-    // tag: due here, in the tag's tone; a homework hit says what was set and when
-    for (const h of lesson.tags)
-      notes.push(
-        <LessonNote
-          key={`t-${h.tag.id}`}
-          tone={h.tag.tone === 'important' ? 'low' : 'call'}
-          icon={<TagNoteIcon name={h.tag.icon} />}
-        >
-          <b className="text-ink">{h.tag.name}</b>
-          {h.field === 'homework' && h.snippet && (
-            <>
-              {' · '}
-              {h.snippet}
-              {h.setOn && <span className="text-ink3"> {t('lesson.tagSetOn', { date: shortDate(h.setOn, ds) })}</span>}
-            </>
-          )}
-        </LessonNote>,
-      );
+  if (!passed && lesson.lessonType && SPECIAL_TYPES.has(lesson.lessonType))
+    notes.push(
+      <LessonNote key="type" tone="call" icon={<LabNoteIcon size={16} />}>
+        <b className="text-ink">{t(`lesson.typeNote.${lesson.lessonType}`)}</b>
+      </LessonNote>,
+    );
+  // tag: due here, in the tag's tone; a homework hit says what was set and when. It says what the lesson was, so a
+  // passed lesson keeps it too (a test reads the same before and after, 5.5)
+  for (const h of lesson.tags)
+    notes.push(
+      <LessonNote
+        key={`t-${h.tag.id}`}
+        tone={h.tag.tone === 'important' ? 'low' : 'call'}
+        icon={<TagNoteIcon name={h.tag.icon} />}
+      >
+        <b className="text-ink">{h.tag.name}</b>
+        {h.field === 'homework' && h.snippet && (
+          <>
+            {' · '}
+            {h.snippet}
+            {h.setOn && <span className="text-ink3"> {t('lesson.tagSetOn', { date: shortDate(h.setOn, ds) })}</span>}
+          </>
+        )}
+      </LessonNote>,
+    );
+  // "Set: …" (lesson.taggedHomework) is about preparing for a later lesson: only while this one is ahead
+  if (!passed)
     for (const h of lesson.setHere)
       notes.push(
         <LessonNote key={`s-${h.tag.id}`} tone="info" icon={<TagNoteIcon name={h.tag.icon} />}>
@@ -266,7 +268,6 @@ export function LessonRow({
           })}
         </LessonNote>,
       );
-  }
   // simple mode (5.7) has no statistics or advice: its rows carry what a compact row carries
   const n = !passed && !compact && !simple ? lesson.notes : null;
   if (n && scale) {

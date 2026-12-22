@@ -316,6 +316,35 @@ describe('Timetable (screen.schedule): lesson notes, tags and the navigator’s 
     expect((await dayOf(papa, mark.id, marksNext!.date)).attention.map((a) => a.tag.name)).toContain('Их тег');
   });
 
+  it('a passed lesson keeps its tags, also before the stored hits begin (matched on read, design.md 5.5)', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    // `past` is over at NOW, inside the stored window; `old` is before it (retention keeps 30 days of hits)
+    const [past] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.studentId, milena.id), eq(lessons.date, TODAY)))
+      .limit(1);
+    const [old] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.studentId, milena.id), lt(lessons.date, '2026-09-10')))
+      .orderBy(asc(lessons.date), asc(lessons.slot))
+      .limit(1);
+    for (const l of [past!, old!])
+      await db.update(lessons).set({ topic: 'Контрольная работа №1', lessonType: null }).where(eq(lessons.id, l.id));
+    await recomputeStudentTags(db, milena.id, NOW);
+    for (const l of [past!, old!]) {
+      const shown = await lessonIn(mama, milena.id, l.date, l.id);
+      expect(
+        shown.tags.map((t) => t.tag.name),
+        l.date,
+      ).toContain('Контрольная');
+      expect(shown.isTest, l.date).toBe(true);
+      // the lesson is over: nothing left to prepare
+      expect(shown.notes, l.date).toBeNull();
+    }
+  });
+
   it('the navigator’s days: every day with lessons this school year, today included', async () => {
     const mama = await signIn(DEMO_LOGINS.parent);
     // a day that is not a date is a bad request, never a database error
