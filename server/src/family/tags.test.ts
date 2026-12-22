@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { settle } from '../../test/app';
 import { resetDb, testDb } from '../../test/db';
 import {
@@ -12,6 +12,7 @@ import {
   notifications,
   users,
 } from '../db/schema';
+import { recomputeTagsJob } from '../jobs/recompute-tags';
 import { runJobs } from '../jobs/runner';
 import { seedTagsJob } from '../jobs/seed-tags';
 import { DEMO_LOGINS, demoFamilyId, demoStudents, seedDemo } from '../seed/seed';
@@ -129,6 +130,49 @@ describe('presets', () => {
     expect((await db.select().from(lessonTags).where(eq(lessonTags.familyId, admin!.familyId))).length).toBe(5);
     expect((await db.select().from(notifications)).length).toBe(before.notifications);
     expect((await db.select().from(markEvents)).length).toBe(before.events);
+  });
+});
+
+describe('the recompute job of an update', () => {
+  it('matches every family’s hits again once: a stale hit goes, a missing one comes back, nothing is sent', async () => {
+    // the job uses the clock: the seed's
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    try {
+      const next = await testOnNextLesson();
+      const [test] = await db
+        .select()
+        .from(lessonTags)
+        .where(and(eq(lessonTags.familyId, familyId), eq(lessonTags.presetKey, 'test')));
+      const [other] = await db
+        .select()
+        .from(lessons)
+        .where(and(eq(lessons.studentId, milena.id), gt(lessons.date, next.date)))
+        .orderBy(asc(lessons.date), asc(lessons.slot))
+        .limit(1);
+      // what an older release left: a hit on a lesson that names no test, and the real one gone
+      await db.delete(lessonTagHits).where(eq(lessonTagHits.dueLessonId, next.id));
+      await db.insert(lessonTagHits).values({
+        familyId,
+        studentId: milena.id,
+        tagId: test!.id,
+        dueLessonId: other!.id,
+        dueDate: other!.date,
+        field: 'homework',
+        snippet: 'старое',
+      });
+      const sent = (await db.select().from(notifications)).length;
+
+      expect(await runJobs(db, [recomputeTagsJob])).toEqual(['recompute-tag-hits-1.2.2']);
+      const hits = (await liveHits(milena.id)).filter((h) => h.tagId === test!.id);
+      expect(hits.map((h) => h.dueLessonId)).toContain(next.id);
+      expect(hits.map((h) => h.dueLessonId)).not.toContain(other!.id);
+      expect((await db.select().from(notifications)).length).toBe(sent);
+      // once only
+      expect(await runJobs(db, [recomputeTagsJob])).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
