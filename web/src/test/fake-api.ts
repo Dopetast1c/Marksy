@@ -728,11 +728,15 @@ const facts = (since: number) => ({
   since,
 });
 const TEST_TAG = { id: 'tag-test', name: 'Контрольная', icon: 'test', tone: 'important', presetKey: 'test' };
+const ESSAY_TAG = { id: 'tag-essay', name: 'Сочинение', icon: 'pen', tone: 'normal', presetKey: 'essay' };
 export const SCHEDULE_DAYS: Record<string, ReturnType<typeof lesson>[]> = {
   '2026-10-21': [
     lesson('t1', 1, '08:30', '09:15', 'Математика', {
       date: '2026-10-21',
       marks: [{ ...chip('tm1', '9', 'top'), workType: null, comment: 'Аккуратная работа' }],
+      // the essay handed in at this lesson (a passed lesson keeps its tags), and one set here for a later lesson
+      tags: [{ tag: ESSAY_TAG, field: 'homework', snippet: 'Написать сочинение', setOn: null }],
+      setHere: [{ tag: ESSAY_TAG, dueDate: '2026-10-23' }],
     }),
     lesson('t2', 2, '09:25', '10:10', 'Английский язык', {
       date: '2026-10-21',
