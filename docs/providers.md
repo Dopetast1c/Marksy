@@ -601,7 +601,7 @@ The first provider shaped the first model, so every e-schools concept was re-exa
 | Behaviour marks, diary signatures, class-teacher messages | e-schools extras | Out of scope; signatures are write endpoints and forbidden | n/a. Class messages may become an "announcements" capability when a second provider has them |
 | Timestamps in ms, Europe/Minsk | Provider | Mapped to ISO dates; timezone from the manifest | n/a |
 | Russian and Belarusian subject names, "learn the poem by heart" written in Belarusian in homework | Data, not model | Shown as the diary sends them; tag presets per interface language | Presets for the family's language; keywords are editable |
-| Homework shown on the lesson it was set at, due at the next lesson | e-schools convention | `homeworkSemantics` in the manifest, `homeworkDueDate` when known | Due dates follow the manifest |
+| Homework shown on the lesson it is due at (e-schools, `due-at-lesson`), or on the lesson it was set at and due at the next one (`assigned-at-lesson`) | Differs per diary | `homeworkSemantics` in the manifest, `homeworkDueDate` when known | Due dates follow the manifest |
 
 ### Beyond the post-Soviet model: the United Kingdom
 

@@ -88,7 +88,7 @@
     "fetchUnit": "week",
     "authFailureIsFinal": true
   },
-  "homeworkSemantics": "assigned-at-lesson",
+  "homeworkSemantics": "due-at-lesson",
   "readOnlyAllowList": [
     "POST /api/v1/auth/login/parent",
     "GET /api/v1/admin/auth/me",
