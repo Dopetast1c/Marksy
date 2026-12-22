@@ -4,6 +4,7 @@ import { backgroundJobs } from '../db/schema';
 import type { Logger } from '@marksy/core';
 import { errorSummary } from '../log';
 import { remapStoredFinals, restoreFalseRemovals } from './restore-removals';
+import { recomputeTagsJob } from './recompute-tags';
 import { seedTagsJob } from './seed-tags';
 
 // Background jobs (CLAUDE.md, "Migrations"): a change to existing data that would make a migration long, and so a
@@ -35,6 +36,7 @@ export const JOBS: BackgroundJob[] = [
   restoreFalseRemovals as BackgroundJob,
   remapStoredFinals as BackgroundJob,
   seedTagsJob as BackgroundJob,
+  recomputeTagsJob as BackgroundJob,
 ];
 
 /** A failed job is tried again at the next start, this many times in all */
