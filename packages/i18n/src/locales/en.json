@@ -412,6 +412,8 @@
   "period.for.year": "over the year",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "came by push, {{when}}",
+  "event.sent.inbox": "came to Notifications, {{when}}",
   "event.avgDown": "{{subject}}: the average is falling",
   "event.avgUp": "{{subject}}: the average is rising",
   "event.avgChange": "was {{prev}}, now {{cur}} {{forPeriod}}",

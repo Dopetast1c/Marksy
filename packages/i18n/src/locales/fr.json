@@ -408,6 +408,8 @@
 
   "event.lowMark": "{{subject}} : {{mark}}",
   "event.avgDown": "{{subject}} : la moyenne baisse",
+  "event.sent.push": "reçu par push, {{when}}",
+  "event.sent.inbox": "reçu dans Notifications, {{when}}",
   "event.avgUp": "{{subject}} : la moyenne monte",
   "event.avgChange": "avant {{prev}}, maintenant {{cur}} {{forPeriod}}",
   "event.absence": "Absence : {{subject}}",

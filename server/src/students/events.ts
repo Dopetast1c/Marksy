@@ -9,7 +9,7 @@ import {
   previousInstance,
 } from '@marksy/core';
 import type { ISODate } from '@marksy/core';
-import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import {
   diaryAccounts,
@@ -18,6 +18,7 @@ import {
   lessonTags,
   markEvents,
   marks,
+  notifications,
   studentSources,
   subjects,
 } from '../db/schema';
@@ -57,7 +58,12 @@ export interface ChildEvent {
     lessonId?: string | null;
     date?: ISODate;
   };
+  /** A notification about this fact came to the reader (design.md 11, "came in"): when, and by which channels */
+  sent?: { at: string; channels: string[] } | null;
 }
+
+/** The fact a row is about, as the notification engine names it (notify/engine.ts) */
+type Fact = string;
 
 /** A teacher's comment is a fact for 7 days (design.md 5.2a, D56) */
 const COMMENT_DAYS = 7;
@@ -139,6 +145,8 @@ export interface EventOptions {
    * shows ("What changed this month", home.month.*), not from the instance before
    */
   averages?: readonly AverageMove[];
+  /** "Came in" is not looked up (the children's cards only need the severity) */
+  noSent?: boolean;
 }
 
 export async function childEvents(
@@ -149,6 +157,7 @@ export async function childEvents(
 ): Promise<ChildEvent[]> {
   const range = { from: p.from, to: p.to };
   const out: ChildEvent[] = [];
+  const facts = new Map<ChildEvent, Fact>();
   const subj = (id: string | null, name: string | null) => refOrNull(ctx, id, name);
 
   if (ctx.scale && ctx.rules) {
@@ -158,14 +167,16 @@ export async function childEvents(
     for (const m of inRange) {
       const low = m.values.some((v) => isLowMark(scale, v, rules));
       if (!low) continue;
-      out.push({
+      const row: ChildEvent = {
         kind: 'low_mark',
         severity: markBand(scale, m.values) === 'critical' ? 'critical' : 'low',
         date: m.date,
         subject: subj(m.subjectId, m.subjectName),
         facts: { mark: chipOf(scale, m), workType: m.workType, topic: m.topic, comment: m.comment },
         link: { screen: 'subject', subjectId: m.subjectId },
-      });
+      };
+      out.push(row);
+      facts.set(row, `mark:${m.id}`);
     }
     // an average that moved against the previous instance by the family's step, on enough marks (6.1, 6.4); on Home,
     // the subjects its month comparison found, which the family's step and count still have to let through
@@ -240,7 +251,7 @@ export async function childEvents(
   for (const c of changes) {
     if (c.kind !== 'changed' && c.kind !== 'removed') continue;
     const diff = (c.diff ?? {}) as MarkDiff;
-    out.push({
+    const row: ChildEvent = {
       kind: c.kind === 'changed' ? 'mark_changed' : 'mark_removed',
       severity: 'neutral',
       date: c.date,
@@ -251,32 +262,38 @@ export async function childEvents(
         seenAt: c.createdAt,
       },
       link: { screen: 'subject', subjectId: c.subjectId },
-    });
+    };
+    out.push(row);
+    facts.set(row, `mark:${c.markId}`);
   }
 
   for (const a of await absencesIn(db, ctx, range)) {
-    out.push({
+    const row: ChildEvent = {
       kind: 'absence',
       severity: 'low',
       date: a.date,
       subject: subj(a.subjectId, a.subjectName),
       facts: { status: a.status, excused: a.excused, code: a.code },
       link: { screen: 'schedule', lessonId: a.lessonId, date: a.date },
-    });
+    };
+    out.push(row);
+    facts.set(row, `absence:${a.id}`);
   }
 
   // the teacher's comment without a mark (D56): a neutral fact for 7 days, no advice, no severity of its own
   const recent = { from: addDays(ctx.today, -(COMMENT_DAYS - 1)), to: ctx.today };
   for (const r of await remarksIn(db, ctx, range)) {
     if (r.date < recent.from || r.date > recent.to) continue;
-    out.push({
+    const row: ChildEvent = {
       kind: 'teacher_comment',
       severity: 'neutral',
       date: r.date,
       subject: subj(r.subjectId, r.subjectName),
       facts: { text: r.text, slot: r.slot },
       link: { screen: 'schedule', lessonId: r.lessonId, date: r.date },
-    });
+    };
+    out.push(row);
+    facts.set(row, `comment:${r.id}`);
   }
 
   // the diary account that reads the child needs a new password or a code: for the admin and parents of the family
@@ -341,5 +358,31 @@ export async function childEvents(
       });
   }
 
+  if (!opts.noSent) await markSent(db, ctx, facts);
   return out.sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || b.date.localeCompare(a.date));
+}
+
+/**
+ * "Came in" (design.md 11): a row whose fact a notification of this reader, in this family and about this child, was
+ * about says when it came and by which channels (the latest one). Only the reader's own inbox is looked at.
+ */
+async function markSent(db: Db, ctx: ChildContext, facts: Map<ChildEvent, Fact>) {
+  if (!facts.size) return;
+  const keys = [...new Set(facts.values())];
+  const rows = await db
+    .select({ facts: notifications.facts, createdAt: notifications.createdAt, channels: notifications.channels })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.userId, ctx.userId),
+        eq(notifications.familyId, ctx.familyId),
+        eq(notifications.studentId, ctx.student.id),
+        arrayOverlaps(notifications.facts, keys),
+      ),
+    )
+    .orderBy(asc(notifications.createdAt));
+  const latest = new Map<Fact, { at: string; channels: string[] }>();
+  for (const r of rows)
+    for (const f of r.facts ?? []) latest.set(f, { at: r.createdAt.toISOString(), channels: r.channels });
+  for (const [row, fact] of facts) row.sent = latest.get(fact) ?? null;
 }

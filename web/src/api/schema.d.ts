@@ -7043,6 +7043,10 @@ export interface components {
                 lessonId?: string | null;
                 date?: string;
             };
+            sent?: {
+                at: string;
+                channels: string[];
+            } | null;
         };
         NowLine: {
             slot: number | null;

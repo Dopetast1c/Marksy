@@ -407,6 +407,8 @@
   "period.for.year": "no ano",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "chegou por push, {{when}}",
+  "event.sent.inbox": "chegou às Notificações, {{when}}",
   "event.avgDown": "{{subject}}: a média está a descer",
   "event.avgUp": "{{subject}}: a média está a subir",
   "event.avgChange": "era {{prev}}, agora {{cur}} {{forPeriod}}",

@@ -418,6 +418,8 @@
   "period.for.year": "за год",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "прыйшло push, {{when}}",
+  "event.sent.inbox": "прыйшло ў Апавяшчэнні, {{when}}",
   "event.avgDown": "{{subject}}: сярэдні падае",
   "event.avgUp": "{{subject}}: сярэдні расце",
   "event.avgChange": "было {{prev}}, стала {{cur}} {{forPeriod}}",

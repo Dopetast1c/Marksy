@@ -7,12 +7,40 @@ import type { Kind } from './period';
 import { holidaysFrom } from './holidays';
 import { numbers } from './numbers';
 import { tagHitText } from './tag-hit';
+import { formatTime, todayIn } from './time';
 
 // The words of an Attention (screen.events) row (docs/design.md 5.2a, ux-principles D43, D56): the API sends facts only (a mark, a
 // subject, a date, two averages), this turns them into the row's two lines in the interface language. No advice:
 // what a row says is what the diary says.
 
 type Mark = { raw: string };
+
+/**
+ * "Came in" under a row (docs/design.md 11): the person was told about this fact, how and when, in their own time zone;
+ * the time alone today, the day and the time before. Null when nothing came to them.
+ */
+export function sentText(
+  t: TFunction,
+  sent: ChildEvent['sent'],
+  tz: string,
+  locale: string,
+  now = new Date(),
+): string | null {
+  if (!sent) return null;
+  const at = new Date(sent.at);
+  const when =
+    todayIn(tz, at) === todayIn(tz, now)
+      ? formatTime(at, tz, locale)
+      : new Intl.DateTimeFormat(locale, {
+          timeZone: tz,
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(at);
+  return t(sent.channels.includes('push') ? 'event.sent.push' : 'event.sent.inbox', { when });
+}
 
 export function eventText(
   t: TFunction,

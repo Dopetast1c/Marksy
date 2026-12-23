@@ -30,6 +30,11 @@ export const notifications = pgTable(
     ruleId: uuid('rule_id'),
     /** What fact it was about, for "came in" on Attention (screen.events) and for deduplication */
     eventKey: text('event_key').notNull(),
+    /**
+     * Every fact a grouped message is about (`mark:<id>`, `absence:<id>`, `comment:<id>`): Attention (screen.events)
+     * says "came in" on each row whose fact is here; null on rows written before
+     */
+    facts: text('facts').array(),
     severity: text('severity').notNull(),
     /** i18n keys and their parameters; the text is rendered in the reader's language */
     title: text('title').notNull(),

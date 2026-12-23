@@ -418,6 +418,8 @@
   "period.for.year": "za rok",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "przyszło jako push, {{when}}",
+  "event.sent.inbox": "przyszło do Powiadomień, {{when}}",
   "event.avgDown": "{{subject}}: średnia spada",
   "event.avgUp": "{{subject}}: średnia rośnie",
   "event.avgChange": "było {{prev}}, jest {{cur}} {{forPeriod}}",

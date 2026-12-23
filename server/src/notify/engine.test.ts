@@ -120,7 +120,7 @@ describe('the rules at work after a run (design.md 11)', () => {
   it('a low mark reaches the parent at once and the child by its own rule; each fact once', async () => {
     const [kid] = await by10Kid();
     const parent = await userOf(DEMO_LOGINS.parent);
-    const { subject } = await newMark(kid!.id, '3', [3], later(5));
+    const { subject, mark: three } = await newMark(kid!.id, '3', [3], later(5));
     await newMark(kid!.id, '8', [8], later(5));
 
     expect(await queueFound(db, [kid!.id], later(10))).toBeGreaterThan(0);
@@ -138,6 +138,8 @@ describe('the rules at work after a run (design.md 11)', () => {
       body: 'notify.list',
       params: { count: 1, list: `${subject.name} 3` },
       link: `/s/${kid!.id}/marks`,
+      // the facts it is about, for "came in" on Attention
+      facts: [`mark:${three.id}`],
     });
     expect(await db.select().from(markEvents).where(isNull(markEvents.notifiedAt))).toEqual([]);
   });

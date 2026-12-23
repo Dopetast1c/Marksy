@@ -156,6 +156,11 @@ export const childEvent = registry.register(
       lessonId: z.string().nullable().optional(),
       date: z.string().optional(),
     }),
+    /** A notification about this fact came to the reader: when (ISO) and by which channels ([] = the inbox only) */
+    sent: z
+      .object({ at: z.string(), channels: z.array(z.string()) })
+      .nullable()
+      .optional(),
   }),
 );
 

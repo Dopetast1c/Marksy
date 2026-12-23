@@ -407,6 +407,8 @@
   "period.for.year": "în an",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "a venit prin push, {{when}}",
+  "event.sent.inbox": "a venit în Notificări, {{when}}",
   "event.avgDown": "{{subject}}: media scade",
   "event.avgUp": "{{subject}}: media crește",
   "event.avgChange": "era {{prev}}, acum {{cur}} {{forPeriod}}",

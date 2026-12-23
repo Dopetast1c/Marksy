@@ -187,9 +187,9 @@ export function studentRoutes(deps: AppDeps): Router {
             : null,
           now: nowLine(today, localTime(ctx.now, ctx.timezone).minutes),
           // a tag never raises the badge: tags never notify (6.3), and a test tomorrow is not an alarm
-          alert: (await childEvents(deps.db, ctx, resolvePeriod(ctx, { period: 'week', offset: 0 }))).some(
-            (e) => e.severity === 'critical' && e.kind !== 'tag',
-          ),
+          alert: (
+            await childEvents(deps.db, ctx, resolvePeriod(ctx, { period: 'week', offset: 0 }), { noSent: true })
+          ).some((e) => e.severity === 'critical' && e.kind !== 'tag'),
           nearestTag: await nearestTagOf(ctx),
         });
       }

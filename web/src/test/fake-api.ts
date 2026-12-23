@@ -371,6 +371,8 @@ const EVENTS = [
     subject: { id: 'sub-ph', name: 'Физика' },
     facts: { mark: chip('m9', '3', 'critical'), workType: 'quiz', topic: null, comment: 'Не решены задачи 2 и 3' },
     link: { screen: 'subject', subjectId: 'sub-ph' },
+    // the parent was told by push ("came in", docs/design.md 11)
+    sent: { at: '2026-10-20T11:02:00Z', channels: ['push'] },
   },
   {
     kind: 'average_down',
@@ -387,6 +389,8 @@ const EVENTS = [
     subject: { id: 'sub-en', name: 'Английский язык' },
     facts: { text: 'Нет домашнего задания', slot: 3 },
     link: { screen: 'schedule', lessonId: 'l3', date: '2026-10-21' },
+    // only in the inbox: no push device
+    sent: { at: '2026-10-21T09:40:00Z', channels: [] },
   },
   ...['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-21'].map((date, i) => ({
     kind: 'absence',
