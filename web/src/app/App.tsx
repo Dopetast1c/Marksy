@@ -12,6 +12,7 @@ import { FamilyScreen } from '../features/family/FamilyScreen';
 import { LookScreen } from '../features/look/LookScreen';
 import { MoreScreen } from '../features/more/MoreScreen';
 import { InboxScreen } from '../features/notifications/InboxScreen';
+import { NotifySettingsScreen } from '../features/notifications/NotifySettingsScreen';
 import { SyncScreen } from '../features/sync/SyncScreen';
 import { EventsScreen } from '../features/overview/EventsScreen';
 import { HomeScreen } from '../features/overview/HomeScreen';
@@ -43,6 +44,7 @@ export const routes: RouteObject[] = [
       { path: '/more/family', element: <FamilyScreen /> },
       { path: '/more/sync', element: <SyncScreen /> },
       { path: '/more/look', element: <LookScreen /> },
+      { path: '/more/notifications', element: <NotifySettingsScreen /> },
       { path: '/more/tags', element: <TagsScreen /> },
       { path: '/more/tags/new', element: <TagEditScreen /> },
       { path: '/more/tags/:tagId', element: <TagEditScreen /> },

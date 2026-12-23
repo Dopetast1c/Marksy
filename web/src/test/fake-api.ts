@@ -90,6 +90,18 @@ export interface FakeState {
     at: string;
     readAt: string | null;
   }[];
+  /** the person's notification rules (GET /api/notifications/settings); switching changes them */
+  alertRules?: {
+    id: string;
+    studentId: string;
+    presetKey: string | null;
+    event: 'mark' | 'average' | 'tag' | 'homework' | 'comment' | 'changed' | 'absence' | 'summary';
+    condition: Record<string, unknown>;
+    subjects: string[];
+    when: 'now' | 'evening' | 'weekly';
+    enabled: boolean;
+  }[];
+  quietHours?: { on: boolean; from: string; to: string };
 }
 
 /** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
@@ -1258,6 +1270,27 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(null, 204);
     }
     if (route === 'GET /api/sync/status') return json(state.syncStatus ?? { accounts: [], students: [] });
+    if (route === 'GET /api/notifications/settings') {
+      if (!state.signedIn) return error(401, 'unauthorized');
+      return json({
+        rules: state.alertRules ?? [],
+        quietHours: (state.quietHours ??= { on: true, from: '22:00', to: '07:00' }),
+      });
+    }
+    if (route === 'PATCH /api/notifications/quiet-hours') {
+      state.quietHours = {
+        ...(state.quietHours ?? { on: true, from: '22:00', to: '07:00' }),
+        ...(state.bodies[route] as object),
+      };
+      return json(state.quietHours);
+    }
+    const ruleRoute = /^PATCH \/api\/notifications\/rules\/([^/]+)$/.exec(route);
+    if (ruleRoute) {
+      const rule = state.alertRules?.find((r) => r.id === ruleRoute[1]);
+      if (!rule) return error(404, 'not_found');
+      Object.assign(rule, state.bodies[route]);
+      return json(rule);
+    }
     if (route.startsWith('GET /api/notifications') || route.startsWith('POST /api/notifications')) {
       if (!state.signedIn) return error(401, 'unauthorized');
       const inbox = (state.notifications ??= []);

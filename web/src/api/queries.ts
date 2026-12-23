@@ -563,3 +563,31 @@ export function useInboxRead() {
   });
   return { one, all };
 }
+
+export type AlertRule = Schemas['AlertRule'];
+const notifySettingsKey = ['notify-settings'] as const;
+
+/** Notification settings (notify.settings.title; design.md 11): the person's rules and quiet hours */
+export const useNotifySettings = () =>
+  useQuery({
+    queryKey: notifySettingsKey,
+    queryFn: () => data(api.GET('/api/notifications/settings')),
+    staleTime: 30_000,
+  });
+
+/** Switching a rule, changing or deleting it, and quiet hours */
+export function useNotifySettingsChange() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: notifySettingsKey });
+  const rule = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; enabled?: boolean }) =>
+      data(api.PATCH('/api/notifications/rules/{rid}', { params: { path: { rid: id } }, body })),
+    onSettled: refresh,
+  });
+  const quiet = useMutation({
+    mutationFn: (body: { on?: boolean; from?: string; to?: string }) =>
+      data(api.PATCH('/api/notifications/quiet-hours', { body })),
+    onSettled: refresh,
+  });
+  return { rule, quiet, refresh };
+}

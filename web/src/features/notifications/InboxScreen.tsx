@@ -1,12 +1,14 @@
 import { addDays, shortDate } from '@marksy/core';
 import { useNavigate } from 'react-router';
-import { useInbox, useInboxRead, useMe } from '../../api/queries';
+import { useInbox, useInboxRead, useMe, useNotifySettings } from '../../api/queries';
 import type { Notification } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
 import { StudentAvatar } from '../../components/ChildAvatar';
 import { EmptyState } from '../../components/EmptyState';
 import { BackIcon, BellIcon, SyncIcon } from '../../components/icons';
+import { MenuCard, MenuRow } from '../../components/MenuRow';
 import { ListCard } from '../../components/Section';
+import { SENT_EVENTS } from '../../lib/alert-rule';
 import { dateStyle, intlLocale, useT } from '../../i18n';
 import { byDay, inboxPath, readableParams } from '../../lib/inbox';
 import { formatTime, todayIn } from '../../lib/time';
@@ -24,6 +26,7 @@ export function InboxScreen() {
   const me = useMe();
   const inbox = useInbox();
   const read = useInboxRead();
+  const settings = useNotifySettings();
   const choose = useDevice((s) => s.choose);
   const tz = me.data?.user.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const locale = intlLocale();
@@ -41,6 +44,9 @@ export function InboxScreen() {
     const path = inboxPath(n.link);
     navigate(path === '/' && n.studentId ? `/s/${n.studentId}` : path);
   };
+  const rulesOn = (settings.data?.rules ?? []).filter(
+    (r) => r.enabled && (SENT_EVENTS as readonly string[]).includes(r.event),
+  ).length;
   const dayLabel = (day: string) =>
     day === today
       ? t('day.today')
@@ -78,6 +84,14 @@ export function InboxScreen() {
         </div>
       </header>
       <Body>
+        <MenuCard>
+          <MenuRow
+            icon={<BellIcon />}
+            title={t('notify.settings.title')}
+            sub={settings.data ? t('notify.settings.entrySub', { count: rulesOn }) : undefined}
+            onClick={() => navigate('/more/notifications')}
+          />
+        </MenuCard>
         {!inbox.data && <EmptyState title={inbox.isError ? t('app.error') : t('app.loading')} />}
         {inbox.data && !rows.length && (
           <EmptyState title={t('notify.inbox.empty')} text={t('notify.inbox.empty.text')} />

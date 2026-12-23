@@ -50,6 +50,10 @@ function conditionOf(ev: Event, raw: unknown): Record<string, unknown> {
   return parsed.data as Record<string, unknown>;
 }
 
+/** The order of the editor's events (the prototype's EVENTS) and of a mark rule's conditions */
+const EVENT_ORDER: Event[] = ['mark', 'comment', 'average', 'changed', 'absence', 'tag', 'homework', 'summary'];
+const MARK_ORDER = ['any', 'worse', 'notWorse', 'band'];
+
 const when = z.enum(['now', 'evening', 'weekly']);
 const subjectIds = z.array(z.string().uuid()).max(60);
 
@@ -142,9 +146,14 @@ export function alertRuleRoutes(deps: AppDeps): Router {
         : [];
       const [user] = await deps.db.select({ settings: users.settings }).from(users).where(eq(users.id, me.userId));
       const q = quietHoursOf(user?.settings ?? {});
-      // children in the order the person sees them, each child's rules in the order they were made
+      // children in the order the person sees them; each child's rules by event, as the editor lists them, so a row
+      // never moves when it is switched
       const order = new Map(ids.map((id, i) => [id, i]));
-      rows.sort((a, b) => order.get(a.studentId)! - order.get(b.studentId)!);
+      const rank = (r: typeof alertRules.$inferSelect) =>
+        EVENT_ORDER.indexOf(r.event) * 10 + MARK_ORDER.indexOf(String(r.condition.dir ?? 'any'));
+      rows.sort(
+        (a, b) => order.get(a.studentId)! - order.get(b.studentId)! || rank(a) - rank(b) || a.id.localeCompare(b.id),
+      );
       return { rules: rows.map(out), quietHours: { on: q.on, from: minutes(q.from), to: minutes(q.to) } };
     },
   );
