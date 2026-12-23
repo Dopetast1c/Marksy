@@ -99,9 +99,15 @@ interface Reader {
   event: string;
   condition: Record<string, unknown>;
   when: When;
+  /** Only these subjects; empty: all */
+  subjects: string[];
   timeZone: string;
   quiet: QuietHours;
 }
+
+/** Whether a fact about this subject is in the rule's subjects (a fact without a subject is in every rule) */
+const inScope = (r: Reader, subjectId: string | null) =>
+  !r.subjects.length || !subjectId || r.subjects.includes(subjectId);
 
 /** The enabled rules about a child of everyone who may still see the child in their family (design.md 7.1) */
 async function readersOf(db: Db, studentId: string, fallbackZone: string): Promise<Reader[]> {
@@ -113,6 +119,7 @@ async function readersOf(db: Db, studentId: string, fallbackZone: string): Promi
       event: alertRules.event,
       condition: alertRules.condition,
       when: alertRules.when,
+      scope: alertRules.scope,
       timeZone: users.timezone,
       settings: users.settings,
     })
@@ -147,14 +154,16 @@ async function readersOf(db: Db, studentId: string, fallbackZone: string): Promi
     )
     // "now" first, so a fact two rules match is sent at the earlier moment
     .orderBy(asc(alertRules.when));
-  return rows.map((r) => ({
+  return rows.map(({ scope, ...r }) => ({
     ...r,
+    subjects: Array.isArray(scope.subjects) ? (scope.subjects as string[]) : [],
     timeZone: r.timeZone ?? fallbackZone,
     quiet: quietHoursOf(r.settings),
   }));
 }
 
 function markHit(r: Reader, scale: GradingScale | null, m: MarkFact): Hit | null {
+  if (!inScope(r, m.subjectId)) return null;
   if (r.event === 'mark' && m.kind === 'new') {
     const condition = markCondition(r.condition);
     if (condition.dir !== 'any' && (!scale || !markMatches(scale, m.values, condition))) return null;
@@ -179,6 +188,7 @@ interface MarkFact {
   diff: MarkDiff | null;
   raw: string;
   values: number[];
+  subjectId: string;
   subject: string;
 }
 
@@ -209,6 +219,7 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
           diff: markEvents.diff,
           raw: marks.raw,
           values: marks.values,
+          subjectId: marks.subjectId,
           subject: subjects.name,
         })
         .from(markEvents)
@@ -224,7 +235,12 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
         )
         .orderBy(asc(marks.date), asc(markEvents.createdAt));
       const absent = await db
-        .select({ id: attendance.id, subject: subjects.name, date: attendance.date })
+        .select({
+          id: attendance.id,
+          subjectId: attendance.subjectId,
+          subject: subjects.name,
+          date: attendance.date,
+        })
         .from(attendance)
         .leftJoin(subjects, eq(subjects.id, attendance.subjectId))
         .where(
@@ -239,7 +255,12 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
         )
         .orderBy(asc(attendance.date));
       const comments = await db
-        .select({ id: behaviourEvents.id, subject: subjects.name, text: behaviourEvents.comment })
+        .select({
+          id: behaviourEvents.id,
+          subjectId: behaviourEvents.subjectId,
+          subject: subjects.name,
+          text: behaviourEvents.comment,
+        })
         .from(behaviourEvents)
         .leftJoin(subjects, eq(subjects.id, behaviourEvents.subjectId))
         .where(
@@ -259,7 +280,7 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
           if (hit) hits.push({ reader, hit });
         }
         if (reader.event === 'absence')
-          for (const a of absent)
+          for (const a of absent.filter((x) => inScope(reader, x.subjectId)))
             hits.push({
               reader,
               hit: {
@@ -271,7 +292,7 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
             });
         if (reader.event === 'comment')
           for (const c of comments)
-            if (c.text)
+            if (c.text && inScope(reader, c.subjectId))
               hits.push({
                 reader,
                 hit: {

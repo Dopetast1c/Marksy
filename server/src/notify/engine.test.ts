@@ -141,6 +141,20 @@ describe('the rules at work after a run (design.md 11)', () => {
     expect(await db.select().from(markEvents).where(isNull(markEvents.notifiedAt))).toEqual([]);
   });
 
+  it('a rule limited to some subjects says nothing about the others', async () => {
+    const [kid] = await by10Kid();
+    const parent = await userOf(DEMO_LOGINS.parent);
+    const all = await db.select().from(subjects).where(eq(subjects.studentId, kid!.id));
+    const { subject } = await newMark(kid!.id, '2', [2], later(5));
+    const other = all.find((s) => s.id !== subject.id)!;
+    await db
+      .update(alertRules)
+      .set({ scope: { students: kid!.id, subjects: [other.id] } })
+      .where(and(eq(alertRules.userId, parent.id), eq(alertRules.studentId, kid!.id)));
+    await queueFound(db, [kid!.id], later(10));
+    expect(await db.select().from(notificationQueue).where(eq(notificationQueue.userId, parent.id))).toEqual([]);
+  });
+
   it('an absence; nothing for a fact found too long after its date, or for someone who no longer sees the child', async () => {
     const [kid] = await by10Kid();
     const parent = await userOf(DEMO_LOGINS.parent);

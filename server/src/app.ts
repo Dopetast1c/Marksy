@@ -15,6 +15,7 @@ import { avatarRoutes } from './routes/avatars';
 import { wallpaperRoutes } from './routes/wallpaper';
 import { lessonRoutes } from './routes/lessons';
 import { notificationRoutes } from './routes/notifications';
+import { alertRuleRoutes } from './routes/alert-rules';
 import { scheduleRoutes } from './routes/schedule';
 import { studentRoutes } from './routes/students';
 import { studyRoutes } from './routes/study';
@@ -76,6 +77,7 @@ export function createApp(deps: AppDeps) {
   app.use(wallpaperRoutes(deps));
   app.use(syncRoutes(deps));
   app.use(notificationRoutes(deps));
+  app.use(alertRuleRoutes(deps));
 
   // the document is built once, after every route registered itself; Swagger UI's assets are served from this
   // server (swagger-ui-dist), never from a CDN. In production it needs a session (API_DOCS), or is off.
