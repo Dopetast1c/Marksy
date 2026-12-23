@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · **Deutsch** · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Diese Seite ist eine maschinelle Übersetzung des englischen README; maßgeblich ist der englische Text. Korrekturen sind willkommen über das Formular [„Übersetzung der Dokumentation“](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy ist eine Familien-App für Schulnoten, mit einsehbarem Quellcode und kost
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stand: 1.0, die erste Version.** Noten, Endnoten, Fächer, der Stundenplan mit Hausaufgaben, die Familie und das Aussehen der App funktionieren und werden jeden Tag genutzt, zu Hause auf einem Computer, der sich selbst aktualisiert. Labels, Lernzeit, die installierbare App mit Offline-Modus und Benachrichtigungen folgen als Nächstes, in dieser Reihenfolge ([`docs/build-plan.md`](docs/build-plan.md)). Die folgenden Abschnitte beschreiben das ganze Produkt.
+> **Stand: im täglichen Einsatz.** Noten, Endnoten, Fächer, der Stundenplan mit Hausaufgaben, Labels, Lernzeit, die Familie und das Aussehen der App funktionieren und werden jeden Tag genutzt, zu Hause auf einem Computer, der sich selbst aktualisiert; die App lässt sich auf einem Handy installieren und öffnet sich offline. Als Nächstes folgen Benachrichtigungen ([`docs/build-plan.md`](docs/build-plan.md)). Die folgenden Abschnitte beschreiben das ganze Produkt.
 
 ## Die Idee
 
@@ -163,7 +163,9 @@ Mit einem Zugang zum Klassenbuch richtet `pnpm dev:connect` Ihre eigene Familie 
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite gibt eine `Network:`-Adresse aus, etwa `http://192.168.1.20:5173`; öffnen Sie sie auf einem Handy im selben WLAN. Alles läuft über diesen einen Port: Der App-Server leitet `/api` an die API weiter, die selbst nur auf `127.0.0.1` lauscht, sodass die Anmeldung ohne weitere Einrichtung funktioniert. Unter Windows erlauben Sie Node.js in **privaten** Netzwerken, wenn die Firewall fragt, und achten darauf, dass das WLAN-Profil auf „Privat“ steht. Die Installation der App, der Offline-Modus und Web Push brauchen auf einem Handy HTTPS; das kommt mit dem PWA-Meilenstein (`docs/build-plan.md` M8).
+Vite gibt eine `Network:`-Adresse aus, etwa `http://192.168.1.20:5173`; öffnen Sie sie auf einem Handy im selben WLAN. Alles läuft über diesen einen Port: Der App-Server leitet `/api` an die API weiter, die selbst nur auf `127.0.0.1` lauscht, sodass die Anmeldung ohne weitere Einrichtung funktioniert. Unter Windows erlauben Sie Node.js in **privaten** Netzwerken, wenn die Firewall fragt, und achten darauf, dass das WLAN-Profil auf „Privat“ steht.
+
+Die Installation der App und der Offline-Modus brauchen auf einem Handy HTTPS und die gebaute App, nicht den Entwicklungsserver. Erstellen Sie einmalig mit [mkcert](https://github.com/FiloSottile/mkcert) ein Zertifikat für die Adresse dieses Computers (`mkcert -install`, dann `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) und installieren Sie das Stammzertifikat von mkcert auf dem Handy; danach baut `pnpm dev:lan:https` die App und stellt sie unter `https://<address>:4173` neben der API bereit. `pnpm smoke:offline` prüft den Offline-Modus dieses Builds in einem Headless-Browser, angemeldet als Demo-Elternteil (`--url` wählt eine andere Adresse).
 
 `pnpm smoke:lan` prüft die API so, wie ein Handy sie sieht, nur ohne Handy: Während `pnpm dev:lan` läuft, ermittelt es die Heimnetz-Adresse dieses Computers, meldet sich unter `http://<address>:5173/api` mit `MARKSY_DEV_EMAIL` und `MARKSY_DEV_PASSWORD` aus `.env` an und liest die Daten jedes Kindes. Es gibt Status, Anzahlen und die Form jeder Antwort aus (Schlüssel und Typen, keine Werte) und schlägt fehl, wenn eine Antwort ein Passwort oder das Sitzungstoken enthält oder wenn das Sitzungs-Cookie über einfaches http nicht funktionieren würde. Mit `--host <ip>` wählen Sie die Adresse selbst.
 
@@ -236,12 +238,12 @@ Erledigt:
 4. Zugänge, Familien, Einladungen und die Lese-API.
 5. Die App: Start, Wichtig, Noten, Endnoten, Fächer, Fachseite, Stundenplan, Einstellungen, Aussehen; danach die Übersetzungen in die anderen zehn Sprachen.
 6. Betrieb zu Hause (1.0): Images für den Produktivbetrieb, Sicherungen, Fernzugriff, signierte automatische Updates.
-
-Als Nächstes:
-
 7. Labels.
 8. Lernzeit.
 9. Installierbare PWA mit Offline-Modus.
+
+Als Nächstes:
+
 10. Benachrichtigungen: Posteingang, Regeln, Web Push, Telegram.
 
 ## Mitwirken

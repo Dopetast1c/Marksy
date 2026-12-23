@@ -131,6 +131,11 @@ pnpm dev:connect        the owner's family from .env through the connect service
 pnpm env:dev            adds MARKSY_ENV=development and DEV_MIN_LOGIN_INTERVAL_MINUTES=10 to .env when missing; never changes a set value, prints keys only
 pnpm smoke:lan          with pnpm dev:lan running: signs in over the LAN address with MARKSY_DEV_* and walks the read API (statuses, counts, shapes only)
 pnpm smoke:ui           with pnpm dev:lan running: Playwright on a phone (360 px) and a tablet over the LAN address, seed and owner's family, plus the same states of docs/mockups.html; screenshots to data/ui/ (run it on every UI iteration and compare the pairs); WARN lines name text that does not fit; --lang <code>|qps shows another language without changing a user; --url <address> walks a production stack instead (http://localhost/marksy) and fails on any CSP violation
+pnpm dev:lan:https      the built PWA over https on :4173 (mkcert certificate in data/certs/, README) with the API behind it:
+                        the only way to install the app and test its service worker on a phone at home
+pnpm smoke:offline [--url <address>]  with that build running: the seed's offline mode in a headless browser (screens from
+                        the device, the age banner, the stored data gone after sign-out); screenshots to data/ui/offline/
+pnpm pwa:icons          docs/tokens.json to web/public/manifest.webmanifest and icons/ (a test fails when they are stale)
 pnpm db:export --out <folder>  the development database and its pictures as a production backup, into a folder outside the repo (docs/running.md 13)
 pnpm env:prod --out <file> [--credentials-key-from .env] [--tz <zone>] [--channel <c>]  a production settings file outside the repo; prints key names only
 pnpm env:dev --production-active  marks in .env that production reads the same diary accounts (real-diary runs keep production limits)

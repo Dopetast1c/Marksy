@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Português** · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Esta página é uma tradução automática do README em inglês, que é o texto que faz fé. As correções são bem-vindas através do formulário [Tradução da documentação](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ O Marksy é uma aplicação familiar para as notas escolares, de código dispon�
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Estado: 1.0, a primeira versão.** As notas, as notas finais, as disciplinas, o horário com os trabalhos de casa, a família e o aspeto da aplicação funcionam e são usados todos os dias, em casa, num computador que se atualiza sozinho. As etiquetas, o tempo de estudo, a aplicação instalável com modo offline e as notificações vêm a seguir, por esta ordem ([`docs/build-plan.md`](docs/build-plan.md)). As secções abaixo descrevem o produto completo.
+> **Estado: em uso diário.** As notas, as notas finais, as disciplinas, o horário com os trabalhos de casa, as etiquetas, o tempo de estudo, a família e o aspeto da aplicação funcionam e são usados todos os dias, em casa, num computador que se atualiza sozinho; a aplicação instala-se num telemóvel e abre em modo offline. As notificações vêm a seguir ([`docs/build-plan.md`](docs/build-plan.md)). As secções abaixo descrevem o produto completo.
 
 ## A ideia
 
@@ -163,7 +163,9 @@ Com uma conta numa caderneta, `pnpm dev:connect` cria a sua própria família a 
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-O Vite imprime um endereço `Network:` como `http://192.168.1.20:5173`; abra-o num telemóvel ligado à mesma rede Wi-Fi. Tudo passa por essa única porta: o servidor da aplicação encaminha `/api` para a API, que por sua vez só escuta em `127.0.0.1`, por isso o início de sessão funciona sem configuração extra. No Windows, permita o Node.js em redes **privadas** quando a firewall perguntar e confirme que o perfil da rede Wi-Fi é Privado. Instalar a aplicação, o modo offline e o Web Push precisam de HTTPS num telemóvel; isso chega com a etapa da PWA (`docs/build-plan.md` M8).
+O Vite imprime um endereço `Network:` como `http://192.168.1.20:5173`; abra-o num telemóvel ligado à mesma rede Wi-Fi. Tudo passa por essa única porta: o servidor da aplicação encaminha `/api` para a API, que por sua vez só escuta em `127.0.0.1`, por isso o início de sessão funciona sem configuração extra. No Windows, permita o Node.js em redes **privadas** quando a firewall perguntar e confirme que o perfil da rede Wi-Fi é Privado.
+
+Instalar a aplicação e o modo offline precisam de HTTPS no telemóvel e da aplicação compilada, não do servidor de desenvolvimento. Crie uma vez um certificado para o endereço deste computador com o [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install` e depois `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) e instale o certificado raiz do mkcert no telemóvel; depois, `pnpm dev:lan:https` compila a aplicação e serve-a em `https://<address>:4173` ao lado da API. `pnpm smoke:offline` verifica o modo offline dessa compilação num navegador sem interface, com sessão iniciada na conta de demonstração de responsável (`--url` escolhe outro endereço).
 
 `pnpm smoke:lan` verifica a API tal como um telemóvel a vê, sem telemóvel: enquanto `pnpm dev:lan` está a correr, encontra o endereço deste computador na rede de casa, inicia sessão em `http://<address>:5173/api` com `MARKSY_DEV_EMAIL` e `MARKSY_DEV_PASSWORD` do `.env` e lê os dados de cada criança. Imprime estados, contagens e a forma de cada resposta (chaves e tipos, sem valores) e falha quando uma resposta contém uma palavra-passe ou o token de sessão, ou quando o cookie de sessão não funcionaria em http simples. `--host <ip>` permite escolher o endereço.
 
@@ -236,12 +238,12 @@ Feito:
 4. Contas, famílias, convites e a API de leitura.
 5. A aplicação: início, atenção, notas, notas finais, disciplinas, página da disciplina, horário, definições, aspeto; depois, as traduções para as outras dez línguas.
 6. Funcionamento em casa (1.0): imagens de produção, cópias de segurança, acesso remoto, atualizações automáticas assinadas.
-
-A seguir:
-
 7. Etiquetas.
 8. Tempo de estudo.
 9. PWA instalável com modo offline.
+
+A seguir:
+
 10. Notificações: caixa de entrada, regras, Web Push, Telegram.
 
 ## Contribuir

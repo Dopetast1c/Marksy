@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · **Polski** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Ta strona jest tłumaczeniem maszynowym angielskiego README; wiążący jest tekst angielski. Poprawki są mile widziane przez formularz [„Tłumaczenie dokumentacji”](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy to rodzinna aplikacja do ocen szkolnych, z dostępnym kodem źródłowym,
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stan: 1.0, pierwsze wydanie.** Oceny, oceny końcowe, przedmioty, plan lekcji z zadaniami domowymi, rodzina i wygląd aplikacji działają i są używane na co dzień, w domu, na komputerze, który sam się aktualizuje. Tagi, czas nauki, instalowalna aplikacja z trybem offline i powiadomienia są następne, w tej kolejności ([`docs/build-plan.md`](docs/build-plan.md)). Poniższe sekcje opisują cały produkt.
+> **Stan: w codziennym użyciu.** Oceny, oceny końcowe, przedmioty, plan lekcji z zadaniami domowymi, tagi, czas nauki, rodzina i wygląd aplikacji działają i są używane na co dzień, w domu, na komputerze, który sam się aktualizuje; aplikację można zainstalować na telefonie i otworzyć w trybie offline. Następne są powiadomienia ([`docs/build-plan.md`](docs/build-plan.md)). Poniższe sekcje opisują cały produkt.
 
 ## Pomysł
 
@@ -163,7 +163,9 @@ Mając konto w dzienniku, `pnpm dev:connect` konfiguruje własną rodzinę z wie
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite wypisuje adres `Network:`, na przykład `http://192.168.1.20:5173`; wystarczy otworzyć go na telefonie w tej samej sieci Wi-Fi. Wszystko idzie przez ten jeden port: serwer aplikacji przekazuje `/api` do API, które samo nasłuchuje tylko na `127.0.0.1`, więc logowanie działa bez dodatkowej konfiguracji. W Windows, gdy zapyta zapora, należy zezwolić Node.js na sieci **prywatne** i upewnić się, że profil Wi-Fi jest ustawiony jako prywatny. Instalacja aplikacji, tryb offline i Web Push wymagają na telefonie HTTPS; to przyjdzie z etapem PWA (`docs/build-plan.md` M8).
+Vite wypisuje adres `Network:`, na przykład `http://192.168.1.20:5173`; wystarczy otworzyć go na telefonie w tej samej sieci Wi-Fi. Wszystko idzie przez ten jeden port: serwer aplikacji przekazuje `/api` do API, które samo nasłuchuje tylko na `127.0.0.1`, więc logowanie działa bez dodatkowej konfiguracji. W Windows, gdy zapyta zapora, należy zezwolić Node.js na sieci **prywatne** i upewnić się, że profil Wi-Fi jest ustawiony jako prywatny.
+
+Instalacja aplikacji i tryb offline wymagają na telefonie HTTPS i zbudowanej aplikacji, a nie serwera deweloperskiego. Należy raz utworzyć certyfikat dla adresu tego komputera za pomocą [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install`, potem `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) i zainstalować certyfikat główny mkcert na telefonie; potem `pnpm dev:lan:https` buduje aplikację i serwuje ją pod `https://<address>:4173` obok API. `pnpm smoke:offline` sprawdza tryb offline tej kompilacji w przeglądarce bez interfejsu, zalogowany jako rodzic demo (`--url` wskazuje inny adres).
 
 `pnpm smoke:lan` sprawdza API tak, jak widzi je telefon, tylko bez telefonu: gdy działa `pnpm dev:lan`, znajduje adres tego komputera w sieci domowej, loguje się pod `http://<address>:5173/api` z `MARKSY_DEV_EMAIL` i `MARKSY_DEV_PASSWORD` z `.env` i odczytuje dane każdego dziecka. Wypisuje statusy, liczby i kształt każdej odpowiedzi (klucze i typy, bez wartości) i kończy się błędem, gdy odpowiedź zawiera hasło lub token sesji albo gdy ciasteczko sesji nie działałoby przez zwykłe http. `--host <ip>` pozwala wskazać adres samodzielnie.
 
@@ -236,12 +238,12 @@ Gotowe:
 4. Konta, rodziny, zaproszenia i API do odczytu.
 5. Aplikacja: start, ważne, oceny, oceny końcowe, przedmioty, strona przedmiotu, plan lekcji, ustawienia, wygląd; potem tłumaczenia na pozostałe dziesięć języków.
 6. Działanie w domu (1.0): obrazy produkcyjne, kopie zapasowe, dostęp zdalny, podpisane automatyczne aktualizacje.
-
-Dalej:
-
 7. Tagi.
 8. Czas nauki.
 9. Instalowalna PWA z trybem offline.
+
+Dalej:
+
 10. Powiadomienia: skrzynka, reguły, Web Push, Telegram.
 
 ## Współtworzenie

@@ -84,7 +84,7 @@ Does not see other students, cannot change notification settings for the parents
 
 - `final/whole` parser (after 2026-10-30) feeding the quarter and year tables.
 - Weekly digest (Sunday evening) and homework digest (evening before).
-- Offline cache of the last loaded data (Workbox, stale-while-revalidate).
+- Offline copy of the last loaded data (built in M8: a service worker of our own, network first, 14 "Offline").
 - Desktop layout with a two-column overview.
 
 ### Later
@@ -1211,10 +1211,13 @@ web/src/
                   information; a block that exists on one screen is reused, never re-implemented, on another)
   lib/            time.ts (the school's timezone), period.ts (labels of kinds and instances), calendar.ts (the sheet's
                   month grid in the person's week), pick.ts (the 12-hour
-                  rule), swipe.ts, fit-bar.ts, freshness.ts: pure and unit-tested
+                  rule), swipe.ts, fit-bar.ts, freshness.ts: pure and unit-tested; pwa.ts (registers the worker,
+                  the offline state, the install offer)
   i18n/           react-i18next setup over packages/i18n (see docs/i18n.md)
   styles/         tokens.css (generated, 12), base.css (Tailwind, tokens, fonts)
-  sw.ts           service worker: offline shell, push handler (M8)
+  sw.ts           service worker (14 "Offline"; push handler with M9), built as its own sw.js; sw-rules.ts: what it
+                  does with each request, pure and unit-tested
+web/public/       manifest.webmanifest and icons/, written from docs/tokens.json by pnpm pwa:icons (a test fails when stale)
 ```
 
 State: TanStack Query for server data (keys by student and period), a tiny Zustand store for the child picked on this device (with the time of the last activity and «Всегда начинать с последнего», in `localStorage`) and for the period kind and instance, which every screen shares and a child switch keeps. Marks math stays in `packages/core` and on the server; the web app formats what the API computed.
@@ -1244,7 +1247,7 @@ Marksy stores data about children, and a public project will be run in jurisdict
 
 - Privacy: data about minors. HTTPS outside the home network (plain http only from private addresses), httpOnly cookies, no analytics, nothing from a third party: scripts, styles, fonts and pictures all come from the app's own origin, enforced by a content security policy that allows `'self'` only (no inline script or style, no eval, no inlined assets; `docker/web/web.Caddyfile`), checked on every screen by `pnpm smoke:ui --url`. Credentials encrypted at rest; `CREDENTIALS_KEY` never in the repo. Logs redact login, password, tokens, full names.
 - Performance: the overview query returns in under 100 ms on a few thousand marks; the PWA shell loads in under 1 s on 4G.
-- Offline: the shell and the last overview, feed and lessons per student are cached; a banner shows the age of the data.
+- Offline (M8): `web/src/sw.ts`, a service worker built as its own `sw.js` at the root of the app's scope and registered only by a production build. The hashed files under `assets/` are kept cache-first in a cache named for the version; the page and every GET of the API go to the network first and keep the last good answer, which is served only when the network fails, so a screen opened once opens again without a network with what it showed. Never kept: health, sign-in and sign-out, the family export and the API docs (`web/src/sw-rules.ts`). Stored answers belong to whoever was signed in: the app empties them when anyone signs in or out, accepts an invite, or the session ends (a 401). Offline, `FreshnessBanner` gives the time the oldest answer on screen was stored (`X-Marksy-Stored-At`, added by the worker). A new worker takes over at once (`skipWaiting`) and deletes the old version's caches; since page loads go to the network first, the update prompt of R1 (`UpdatePrompt`) still names the new version and a tap loads it, with no second prompt. The manifest and icons come from `docs/tokens.json` (the accent background, a white M; `pnpm pwa:icons`); while the browser offers installation (Android, desktop Chromium), More shows «Установить приложение» (`app.install`); on iOS it is Safari's «На экран «Домой»». Installation and the worker need https (or localhost): the Cloudflare address in production, `pnpm dev:lan:https` with a mkcert certificate on the home network.
 - Accessibility: band colours always paired with the number or a label; 44 px tap targets; focus states; `prefers-reduced-motion`.
 - Timezone: the school's, per child (`students.timezone`, from the provider or its tenant, falling back to the manifest), for lesson dates, periods and the sync window; notification times ("вечером в 19:00") in the user's own timezone (`users.timezone`), since two families of one child may live apart. Dates stored as `date` for lessons, `timestamptz` for events; displayed in the user's locale. Weekend and school days from `manifest.calendar`, never from code; the first day of the week is the person's (5.6a «Календарь», `resolveWeekStart`: their choice, else `manifest.calendar.weekStart`, else their locale), while the collector keeps the diary's own weeks (`diaryWeekStart`).
 - Localisation: twelve interface languages, per user, section 13.1 and `docs/i18n.md`.
