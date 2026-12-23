@@ -86,7 +86,7 @@ docs/                   product docs (this file, design.md, api-spec.md, tokens.
     "comments": true,                     // teacher comment on a mark
     "weights": false,                     // marks carry weights
     "attendance": "derived",              // separate | derived (from a mark kind) | none
-    "terms": "quarter",                   // quarter | trimester | semester | other | none
+    "terms": "quarter",                   // quarter | trimester | semester | other | none: the default; a school's own Term.kind wins (D65)
     "finalMarks": true,                   // official term and year finals
     "teacherNames": true,                 // teachers of the student's own lessons and subjects
     "rooms": true,                        // a room on lessons and in the week template
@@ -244,8 +244,24 @@ export interface Calendar {
   // so (the app names them from it; never derive it from the month)
   gradingScaleId?: string | null;                  // this student's scale this year; null = no marks this year (5.3); absent = manifest default
 }
-export interface Term { externalId: string; kind: 'quarter' | 'trimester' | 'semester' | 'other'; index: number; label: string; start: ISODate; end: ISODate; note?: string }
+export interface Term {
+  externalId: string;
+  kind: 'quarter' | 'trimester' | 'semester' | 'other';  // the school's own period; semester = a half of the year
+  index: number;                                         // 1, 2, ... in order within the school year
+  label: string; start: ISODate; end: ISODate; note?: string;
+  shortLabel?: string;                                   // the system's own short name ("Q1"), wins over the app's
+}
 // terms may be empty for systems with continuous assessment; the UI then has no term views and no term goal
+// Periods are the school's own, never assumed to be quarters (ux-principles D65). Every word about a term comes from
+// its kind through i18n: "Average for the quarter" (lesson.facts.average.<kind>), "No marks in this quarter yet"
+// (lesson.facts.noneTerm.<kind>), "This quarter only" (look.lastScope.term.<kind>), an earlier term's short label
+// "I qtr" (period.termShortN.<kind>, a neutral word for other; shortLabel wins). The provider maps its system's code
+// to the kind (by-eschools QUARTER -> quarter; the demo diary: QUARTER, TRIMESTER, HALF -> semester, TERM -> other;
+// an unknown code is drift). One school year has one kind; the school's stored kind overrides the manifest's
+// capabilities.terms for that school (a provider can serve quarter schools and trimester schools). The conformance
+// suite checks: terms none -> no terms; at most one kind per year; index 1..n in order; start <= end, no overlap;
+// shortLabel not blank. The demo providers cover the kinds between them: demo-full's fixtures in halves, demo-lite in
+// trimesters, the seed's older child in quarters (pnpm db:seed --terms quarter|trimester|semester).
 
 export interface Subject {
   externalId: string; name: string;
