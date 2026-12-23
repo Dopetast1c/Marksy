@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { cacheNames, OFFLINE_MAX_AGE_MS, routeOf, staleCaches, strangers, tooOld } from './sw-rules';
+import {
+  cacheNames,
+  OFFLINE_MAX_AGE_MS,
+  pushMessage,
+  pushTarget,
+  routeOf,
+  staleCaches,
+  strangers,
+  tooOld,
+} from './sw-rules';
 
 const get = (url: string, mode?: string) => ({ url, method: 'GET', mode });
 
@@ -30,6 +39,24 @@ describe('the service worker’s rules (sw-rules.ts)', () => {
       expect(routeOf(get('https://elsewhere.example/api/x'), scope)).toBe('none');
     });
   }
+
+  it('a push: only a message of the server is shown, and a tap opens only the app’s own path', () => {
+    expect(pushMessage({ title: 'Mark · 1 new mark', body: 'Maths 2', url: '/s/kid/marks', tag: 'n1' })).toEqual({
+      title: 'Mark · 1 new mark',
+      body: 'Maths 2',
+      url: '/s/kid/marks',
+      tag: 'n1',
+    });
+    expect(pushMessage({ body: 'no title' })).toBeNull();
+    expect(pushMessage(null)).toBeNull();
+    const scope = 'https://home.example/marksy/';
+    expect(pushTarget('/s/kid/marks', scope)).toBe('https://home.example/marksy/s/kid/marks');
+    expect(pushTarget('//evil.example/x', scope)).toBe('https://home.example/marksy/inbox');
+    expect(pushTarget('https://evil.example/', scope)).toBe('https://home.example/marksy/inbox');
+    expect(pushTarget('/../../x', scope)).toBe('https://home.example/marksy/inbox');
+    expect(pushTarget('/%2e%2e/%2e%2e/x', scope)).toBe('https://home.example/marksy/inbox');
+    expect(pushTarget(undefined, scope)).toBe('https://home.example/marksy/inbox');
+  });
 
   it('outside a path scope nothing is touched', () => {
     expect(routeOf(get('https://home.example/other/api/x'), 'https://home.example/marksy/')).toBe('none');

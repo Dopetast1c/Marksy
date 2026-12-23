@@ -1,4 +1,4 @@
-import { cacheNames, routeOf, staleCaches, STORED_AT, tooOld } from './sw-rules';
+import { cacheNames, pushMessage, pushTarget, routeOf, staleCaches, STORED_AT, tooOld } from './sw-rules';
 import type { Route } from './sw-rules';
 
 // The service worker (docs/design.md 13, 14 "Offline"; build-plan M8): the app opens without a network, with the last
@@ -19,12 +19,32 @@ interface SwFetchEvent extends SwEvent {
   readonly request: Request;
   respondWith(answer: Promise<Response>): void;
 }
+interface SwPushEvent extends SwEvent {
+  readonly data: { json(): unknown } | null;
+}
+interface SwNotificationEvent extends SwEvent {
+  readonly notification: { readonly data: unknown; close(): void };
+}
+interface SwWindow {
+  readonly url: string;
+  focus(): Promise<unknown>;
+  navigate(url: string): Promise<unknown>;
+}
 interface SwScope {
-  readonly registration: { readonly scope: string };
-  readonly clients: { claim(): Promise<void> };
+  readonly registration: {
+    readonly scope: string;
+    showNotification(title: string, options: Record<string, unknown>): Promise<void>;
+  };
+  readonly clients: {
+    claim(): Promise<void>;
+    matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<readonly SwWindow[]>;
+    openWindow(url: string): Promise<unknown>;
+  };
   skipWaiting(): Promise<void>;
   addEventListener(type: 'install' | 'activate', listener: (event: SwEvent) => void): void;
   addEventListener(type: 'fetch', listener: (event: SwFetchEvent) => void): void;
+  addEventListener(type: 'push', listener: (event: SwPushEvent) => void): void;
+  addEventListener(type: 'notificationclick', listener: (event: SwNotificationEvent) => void): void;
 }
 
 const sw = self as unknown as SwScope;
@@ -46,6 +66,37 @@ sw.addEventListener('activate', (event) => {
 sw.addEventListener('fetch', (event) => {
   const route = routeOf(event.request, sw.registration.scope);
   if (route !== 'none') event.respondWith(answer(event.request, route));
+});
+
+// Web Push (design.md 11): the server sends the text in the reader's language and the app's own path; a tap opens it
+// in a window of the app that is already open, or a new one
+sw.addEventListener('push', (event) => {
+  const message = pushMessage(event.data?.json());
+  if (!message) return;
+  event.waitUntil(
+    sw.registration.showNotification(message.title, {
+      body: message.body,
+      tag: message.tag,
+      icon: new URL('icons/icon-192.png', sw.registration.scope).href,
+      badge: new URL('icons/icon-192.png', sw.registration.scope).href,
+      data: { url: message.url },
+    }),
+  );
+});
+
+sw.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = pushTarget((event.notification.data as { url?: unknown } | null)?.url, sw.registration.scope);
+  event.waitUntil(
+    (async () => {
+      const open = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const mine = open.find((c) => c.url.startsWith(sw.registration.scope));
+      if (mine) {
+        await mine.navigate(target);
+        await mine.focus();
+      } else await sw.clients.openWindow(target);
+    })(),
+  );
 });
 
 async function answer(req: Request, route: Exclude<Route, 'none'>): Promise<Response> {

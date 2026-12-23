@@ -74,6 +74,10 @@ describe('Notification settings (notify.settings.title)', () => {
     await waitFor(() => expect(state.alertRules!.find((r) => r.id === 'r2')!.enabled).toBe(true));
     await userEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
     await waitFor(() => expect(state.quietHours!.on).toBe(false));
+    // channels: a browser without push says so, with no switch
+    expect(screen.getByText('Push on this phone')).toBeTruthy();
+    expect(await screen.findByText('This browser does not show push messages')).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Push on this phone' })).toBeNull();
   });
 
   it('a rule opens its editor: the condition in the child’s scale, the check on data, save', async () => {

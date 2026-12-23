@@ -21,6 +21,7 @@ import {
   UsersIcon,
 } from '../../components/icons';
 import { forgetOfflineData, useInstall } from '../../lib/pwa';
+import { pushOff } from '../../lib/push';
 import { LanguagePicker } from '../../components/LanguagePicker';
 import { MenuCard, MenuRow } from '../../components/MenuRow';
 import { Switch } from '../../components/Switch';
@@ -85,6 +86,8 @@ export function MoreScreen() {
   const signOut = async () => {
     // the data stored on this device goes first, whatever the server answers (an update restarting it, no network)
     await queries.cancelQueries();
+    // push on this device stops before the session ends (the server still knows who asks)
+    await pushOff().catch(() => undefined);
     await forgetOfflineData();
     await api.POST('/api/auth/logout').catch(() => null);
     queries.clear();

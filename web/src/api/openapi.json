@@ -43,100 +43,6 @@
           "error"
         ]
       },
-      "Appearance": {
-        "type": "object",
-        "properties": {
-          "theme": {
-            "type": "string",
-            "enum": [
-              "light",
-              "dark",
-              "system"
-            ]
-          },
-          "background": {
-            "type": "string",
-            "enum": [
-              "color",
-              "wallpaper"
-            ]
-          },
-          "palette": {
-            "type": "string",
-            "enum": [
-              "sea",
-              "forest",
-              "sky",
-              "plum",
-              "berry",
-              "amber",
-              "mint",
-              "graphite"
-            ]
-          },
-          "wallpaper": {
-            "type": "string",
-            "enum": [
-              "cell",
-              "line",
-              "dots",
-              "doodle",
-              "waves",
-              "own"
-            ]
-          },
-          "opacity": {
-            "type": "integer",
-            "minimum": 10,
-            "maximum": 100
-          },
-          "font": {
-            "type": "string",
-            "enum": [
-              "manrope",
-              "nunito",
-              "ptsans",
-              "inter",
-              "rubik"
-            ]
-          },
-          "lastMarksScope": {
-            "type": "string",
-            "enum": [
-              "year",
-              "term"
-            ]
-          },
-          "lastMarksOrder": {
-            "type": "string",
-            "enum": [
-              "newest",
-              "oldest"
-            ]
-          },
-          "hasOwnWallpaper": {
-            "type": "boolean"
-          },
-          "wallpaperVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "theme",
-          "background",
-          "palette",
-          "wallpaper",
-          "opacity",
-          "font",
-          "lastMarksScope",
-          "lastMarksOrder",
-          "hasOwnWallpaper",
-          "wallpaperVersion"
-        ]
-      },
       "AvatarTraits": {
         "type": "object",
         "properties": {
@@ -258,6 +164,100 @@
           {
             "type": "null"
           }
+        ]
+      },
+      "Appearance": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "color",
+              "wallpaper"
+            ]
+          },
+          "palette": {
+            "type": "string",
+            "enum": [
+              "sea",
+              "forest",
+              "sky",
+              "plum",
+              "berry",
+              "amber",
+              "mint",
+              "graphite"
+            ]
+          },
+          "wallpaper": {
+            "type": "string",
+            "enum": [
+              "cell",
+              "line",
+              "dots",
+              "doodle",
+              "waves",
+              "own"
+            ]
+          },
+          "opacity": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "manrope",
+              "nunito",
+              "ptsans",
+              "inter",
+              "rubik"
+            ]
+          },
+          "lastMarksScope": {
+            "type": "string",
+            "enum": [
+              "year",
+              "term"
+            ]
+          },
+          "lastMarksOrder": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest"
+            ]
+          },
+          "hasOwnWallpaper": {
+            "type": "boolean"
+          },
+          "wallpaperVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "theme",
+          "background",
+          "palette",
+          "wallpaper",
+          "opacity",
+          "font",
+          "lastMarksScope",
+          "lastMarksOrder",
+          "hasOwnWallpaper",
+          "wallpaperVersion"
         ]
       },
       "StudentSummary": {
@@ -16093,6 +16093,164 @@
           },
           "404": {
             "description": "No such rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/config": {
+      "get": {
+        "summary": "The server’s public VAPID key, or null when push is not set up here",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "publicKey": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "publicKey"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/subscription": {
+      "post": {
+        "summary": "Push on this device for the person signed in (taken from anyone else it belonged to)",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "auth": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "p256dh",
+                      "auth"
+                    ]
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "keys"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/push/subscription/remove": {
+      "post": {
+        "summary": "Push off on this device (the person’s own subscription only)",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "description": "No session",
             "content": {
               "application/json": {
                 "schema": {

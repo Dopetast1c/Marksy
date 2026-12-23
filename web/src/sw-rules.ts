@@ -5,7 +5,7 @@
 // - `asset`: a hashed file under assets/. It never changes, so the cached copy answers first.
 // - `api`: a read of the API. Network first; the last good answer when the server cannot be reached, stamped with the
 //   time it was stored, so the app says how old the data is, and never older than a session lasts. The health check is
-//   never cached: its failure is how the app knows it is offline. Signing in, out, the export and invites neither.
+//   never cached: its failure is how the app knows it is offline. Signing in, out, the export, invites and push neither.
 // - `static`: any other file of the app (icons, wallpapers, the manifest). Network first, the cached copy offline.
 
 export type Route = 'shell' | 'asset' | 'api' | 'static' | 'none';
@@ -37,6 +37,7 @@ const NEVER = [
   '/api/docs',
   '/api/openapi.json',
   '/api/invites',
+  '/api/push',
 ];
 
 /**
@@ -74,6 +75,37 @@ export function routeOf(req: { url: string; method: string; mode?: string }, sco
   if (path.startsWith('/assets/')) return 'asset';
   if (path === '/sw.js') return 'none';
   return 'static';
+}
+
+export interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+
+/** A push's message as the server sends it (server/src/notify/push.ts), or null for anything else */
+export function pushMessage(data: unknown): PushMessage | null {
+  if (!data || typeof data !== 'object') return null;
+  const m = data as Record<string, unknown>;
+  if (typeof m.title !== 'string' || !m.title) return null;
+  return {
+    title: m.title,
+    body: typeof m.body === 'string' ? m.body : '',
+    url: typeof m.url === 'string' ? m.url : '/inbox',
+    tag: typeof m.tag === 'string' ? m.tag : '',
+  };
+}
+
+/**
+ * The address a tapped push opens: the app's own path under its scope; anything else (another site, a protocol, "//")
+ * opens the inbox
+ */
+export function pushTarget(url: unknown, scope: string): string {
+  const path = typeof url === 'string' && /^\/(?!\/)[\w\-./?=&%]*$/.test(url) && !url.includes('..') ? url : '/inbox';
+  const href = new URL(path.slice(1), scope).href;
+  // an encoded "..", or anything else the parser turns into a way out of the app, opens the inbox
+  return href.startsWith(scope) ? href : new URL('inbox', scope).href;
 }
 
 /** The caches to delete when a new version takes over: every `marksy-` cache that is not one of this version's */

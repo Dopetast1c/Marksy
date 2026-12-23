@@ -1,5 +1,6 @@
 import { addDays, markCondition, markMatches } from '@marksy/core';
 import type { GradingScale } from '@marksy/core';
+import { translator } from '@marksy/i18n';
 import { getProvider } from '@marksy/registry';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
@@ -11,16 +12,25 @@ import {
   markEvents,
   marks,
   memberships,
+  notificationChannels,
   notificationQueue,
   notifications,
+  sessions,
   students,
   subjects,
   userStudentAccess,
   users,
 } from '../db/schema';
 import type { MarkDiff } from '../db/schema';
+import { childName } from '../family/children';
+import { visibleStudents } from '../routes/me';
 import { studentScale } from '../students/scale';
 import { fromLocal, localTime } from '../sync/time';
+import { pushEndpointAllowed, pushSender } from './push';
+import type { PushTarget } from './push';
+
+/** A session id as stored (anything else in a device's config is not a session) */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // The notification rules at work (docs/design.md 11). After every run, what the run found about a child (new and
 // changed marks, absences, teachers' comments) is matched against the rules of everyone who follows the child, and
@@ -532,7 +542,7 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
   for (const group of groups.values()) {
     const first = group[0]!;
     const sees = await stillSees(db, first.userId, first.familyId, first.studentId);
-    await db.transaction(async (tx) => {
+    const row = await db.transaction(async (tx) => {
       // taking the rows is deleting them: a second delivery running at the same time (a run's end and the tick) waits
       // for this one and finds nothing, so a hit is never written twice
       const rows = (
@@ -547,24 +557,123 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
           .returning()
       ).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
       const head = rows[0];
-      if (!sees || !head) return;
+      if (!sees || !head) return null;
       const message = messageOf(
         head.kind as Kind,
         head.studentId,
         rows.map((r) => r.item),
       );
-      await tx.insert(notifications).values({
-        userId: head.userId,
-        familyId: head.familyId,
-        studentId: head.studentId,
-        ruleId: head.ruleId,
-        eventKey: `notify:${head.eventKey}`,
-        severity: rows.some((r) => r.severity === 'warning') ? 'warning' : 'info',
-        ...message,
-        createdAt: now,
-      });
+      const [inserted] = await tx
+        .insert(notifications)
+        .values({
+          userId: head.userId,
+          familyId: head.familyId,
+          studentId: head.studentId,
+          ruleId: head.ruleId,
+          eventKey: `notify:${head.eventKey}`,
+          severity: rows.some((r) => r.severity === 'warning') ? 'warning' : 'info',
+          ...message,
+          createdAt: now,
+        })
+        .returning();
       written++;
+      return inserted
+        ? { row: inserted, ruleIds: [...new Set(rows.flatMap((r) => (r.ruleId ? [r.ruleId] : [])))] }
+        : null;
     });
+    // the inbox row is written whatever happens next; push goes out after it, outside the transaction
+    if (row) await pushOut(db, row.row, row.ruleIds, now).catch(() => undefined);
   }
   return written;
+}
+
+/**
+ * Sends an inbox row to every device the user turned push on for (design.md 11), in the user's language, the child's
+ * name first for anyone who sees more than one child. A rule may name its channel: one meant for Telegram only does not
+ * push. A device that dropped its subscription is removed; a failure leaves the row in the inbox, never retried.
+ */
+export async function pushOut(
+  db: Db,
+  row: typeof notifications.$inferSelect,
+  ruleIds: string[],
+  now: Date,
+): Promise<void> {
+  const sender = pushSender();
+  if (!sender) return;
+  if (ruleIds.length) {
+    const channels = await db
+      .select({ channel: alertRules.channel })
+      .from(alertRules)
+      .where(inArray(alertRules.id, ruleIds));
+    if (channels.length && channels.every((c) => c.channel === 'telegram')) return;
+  }
+  const devices = await db
+    .select({ id: notificationChannels.id, config: notificationChannels.config })
+    .from(notificationChannels)
+    .where(
+      and(
+        eq(notificationChannels.userId, row.userId),
+        eq(notificationChannels.type, 'webpush'),
+        eq(notificationChannels.enabled, true),
+      ),
+    );
+  // a device sends only while the session it was turned on in lasts (signed out, expired or ended by a restore: the
+  // device may be someone else's now), and only to a browser's push service; anything else is removed
+  const sessionOf = (config: unknown) => (config as { session?: unknown } | null)?.session;
+  const ids = devices.map((d) => sessionOf(d.config)).filter((s): s is string => typeof s === 'string' && UUID.test(s));
+  const live = new Set(
+    ids.length
+      ? (
+          await db
+            .select({ id: sessions.id })
+            .from(sessions)
+            .where(and(inArray(sessions.id, ids), eq(sessions.userId, row.userId), gt(sessions.expiresAt, now)))
+        ).map((s) => s.id)
+      : [],
+  );
+  const stale = devices.filter((d) => {
+    const s = sessionOf(d.config);
+    const endpoint = (d.config as { endpoint?: unknown } | null)?.endpoint;
+    return typeof s !== 'string' || !live.has(s) || typeof endpoint !== 'string' || !pushEndpointAllowed(endpoint);
+  });
+  if (stale.length)
+    await db.delete(notificationChannels).where(
+      inArray(
+        notificationChannels.id,
+        stale.map((d) => d.id),
+      ),
+    );
+  const ready = devices.filter((d) => !stale.includes(d));
+  if (!ready.length) return;
+  const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.id, row.userId));
+  const t = translator(user?.locale ?? 'en');
+  const params = row.params ?? {};
+  let title = t(row.title, params);
+  if (row.studentId && row.familyId) {
+    const seen = await visibleStudents(db, row.userId, row.familyId);
+    const child = seen.find((s) => s.student.id === row.studentId);
+    // the access ended since the row was written: nothing leaves the server
+    if (!child) return;
+    if (seen.length > 1) title = t('notify.push.titleFor', { name: childName(child.student), title });
+  }
+  // the same text as the inbox, a teacher's comment word for word included (the owner's decision, 2026-12-24)
+  const message = {
+    title,
+    body: row.body ? t(row.body, params) : '',
+    url: row.link ?? '/inbox',
+    tag: row.id,
+  };
+  let sent = false;
+  for (const device of ready) {
+    const target = device.config as unknown as PushTarget;
+    if (typeof target?.endpoint !== 'string' || !target.keys) continue;
+    const result = await sender.send(target, message);
+    if (result === 'sent') sent = true;
+    if (result === 'gone') await db.delete(notificationChannels).where(eq(notificationChannels.id, device.id));
+  }
+  if (sent)
+    await db
+      .update(notifications)
+      .set({ channels: ['push'], sentAt: now })
+      .where(eq(notifications.id, row.id));
 }

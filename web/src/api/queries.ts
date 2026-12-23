@@ -575,6 +575,14 @@ export const useNotifySettings = () =>
     staleTime: 30_000,
   });
 
+/** The server's Web Push key, or null when push is not set up there (lib/push.ts) */
+export const usePushConfig = () =>
+  useQuery({
+    queryKey: ['push-config'],
+    queryFn: () => data(api.GET('/api/push/config')),
+    staleTime: Infinity,
+  });
+
 export type RuleBody = NonNullable<
   paths['/api/notifications/rules']['post']['requestBody']
 >['content']['application/json'];

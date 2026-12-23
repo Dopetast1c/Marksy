@@ -102,6 +102,8 @@ export interface FakeState {
     enabled: boolean;
   }[];
   quietHours?: { on: boolean; from: string; to: string };
+  /** the server's Web Push key (GET /api/push/config); none: push is not set up */
+  pushKey?: string;
 }
 
 /** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
@@ -1277,6 +1279,9 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         quietHours: (state.quietHours ??= { on: true, from: '22:00', to: '07:00' }),
       });
     }
+    if (route === 'GET /api/push/config') return json({ publicKey: state.pushKey ?? null });
+    if (route === 'POST /api/push/subscription' || route === 'POST /api/push/subscription/remove')
+      return json(null, 204);
     if (route === 'PATCH /api/notifications/quiet-hours') {
       state.quietHours = {
         ...(state.quietHours ?? { on: true, from: '22:00', to: '07:00' }),

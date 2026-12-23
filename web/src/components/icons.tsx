@@ -45,6 +45,13 @@ export const InstallIcon = line(
     <path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3" />
   </>,
 );
+/** Push on this phone (notify.push.title): a phone, the prototype's ICONS.push */
+export const PushIcon = line(
+  <>
+    <rect x="6" y="3" width="12" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </>,
+);
 export const CheckIcon = line(<path d="M5 12l5 5L20 7" />, { width: 2.4 });
 export const CloseIcon = line(<path d="M6 6l12 12M18 6L6 18" />, { width: 2.2 });
 export const PlusIcon = line(<path d="M12 5v14M5 12h14" />, { width: 2.2 });
