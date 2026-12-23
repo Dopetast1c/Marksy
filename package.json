@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "node scripts/dev-start.mjs dev",
     "dev:lan": "node scripts/dev-start.mjs dev:lan",
+    "dev:lan:https": "node scripts/dev-start.mjs dev:lan:https",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
@@ -27,6 +28,7 @@
     "typecheck:web": "pnpm --filter @marksy/web typecheck",
     "api:types": "pnpm --filter @marksy/web api:types",
     "tokens": "pnpm --filter @marksy/web tokens",
+    "pwa:icons": "node scripts/pwa-icons.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "privacy": "node scripts/privacy-check.mjs",
     "image:audit": "node scripts/image-audit.mjs",
@@ -58,7 +60,8 @@
     "sync:plan": "pnpm --filter @marksy/server sync:plan",
     "dev:connect": "pnpm --filter @marksy/server dev:connect",
     "smoke:lan": "node --env-file-if-exists=.env scripts/smoke-lan.mjs",
-    "smoke:ui": "node --env-file-if-exists=.env scripts/smoke-ui.mjs"
+    "smoke:ui": "node --env-file-if-exists=.env scripts/smoke-ui.mjs",
+    "smoke:offline": "node scripts/smoke-offline.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

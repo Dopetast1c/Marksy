@@ -109,6 +109,8 @@
   "app.error": "Coś poszło nie tak. Spróbuj ponownie za minutę.",
   "app.update.available": "Dostępna jest Marksy {{version}}",
   "app.update.reload": "Aktualizuj",
+  "app.install": "Zainstaluj aplikację",
+  "app.install.sub": "ikona na ekranie głównym, otwiera się bez przeglądarki i bez sieci",
   "app.updating": "Marksy się aktualizuje. Strona otworzy się sama za chwilę.",
 
   "app.back": "Wstecz",
