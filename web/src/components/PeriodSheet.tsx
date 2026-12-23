@@ -185,7 +185,10 @@ function DayCell({
       } ${date.slice(0, 7) !== month.slice(0, 7) ? 'opacity-45' : ''}`}
     >
       {inHolidays(holidays, date) && !selected && (
-        <span aria-hidden="true" className="absolute inset-y-0 inset-x-[3px] rounded-[8px] bg-holiday-bg" />
+        <span
+          aria-hidden="true"
+          className={`absolute inset-y-0 inset-x-[3px] rounded-[8px] bg-holiday-bg ${date > today ? 'opacity-50' : ''}`}
+        />
       )}
       <span className={`relative ${date !== today ? '' : selected ? `${RING} ${RING_ON}` : `${RING} ${RING_OFF}`}`}>
         {Number(date.slice(8, 10))}
