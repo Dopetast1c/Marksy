@@ -28,13 +28,16 @@ export function kindLabel(t: TFunction, kind: Kind, termKind: Instance['termKind
 }
 
 /**
- * A term's name: the diary's own when it has one; else "Quarter I" (period.termN.*) from the term's kind and number
+ * A term's name: "Quarter II" (period.termN.*) from the term's kind and number, in the interface language. The
+ * diary's own label is no name to show (a system may send a machine key, the demo diaries send a digit); it is used
+ * only for a term without a number
  */
 export function termTitle(
   t: TFunction,
   i: { termLabel: string | null; termKind: Instance['termKind']; termIndex: number | null; offset: number },
 ): string {
-  return i.termLabel ?? t(`period.termN.${i.termKind ?? 'other'}`, { roman: roman(i.termIndex ?? i.offset + 1) });
+  if (i.termIndex == null && i.termLabel) return i.termLabel;
+  return t(`period.termN.${i.termKind ?? 'other'}`, { roman: roman(i.termIndex ?? i.offset + 1) });
 }
 
 /**
@@ -61,7 +64,7 @@ export function nearLabel(t: TFunction, kind: Kind, offset: number, termKind: In
 
 /**
  * The bold line of the chip: the range itself. A week by its dates ("12–18 Oct"), a month by its name ("October"),
- * a term by its name ("Quarter I", or the diary's own), a year by its label ("2026/27").
+ * a term by its kind and number ("Quarter I"), a year by its label ("2026/27").
  */
 export function rangeLabel(t: TFunction, i: Instance, ds: ShortDateStyle): string {
   switch (i.kind) {
