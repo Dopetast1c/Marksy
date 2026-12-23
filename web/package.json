@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "dev:lan": "vite --host",
+    "dev:lan:https": "vite build --mode lan && vite preview --mode lan",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
