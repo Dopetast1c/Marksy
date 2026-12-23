@@ -294,6 +294,8 @@ DIARY_LOGIN=… DIARY_PASSWORD=… MARKSY_DEV_EMAIL=… MARKSY_DEV_PASSWORD=… 
 
 **Invite your family.** In the app, *More, Family, Invite*: choose the role and the children, and send the link. The person opens it, ideally on the Cloudflare address on a phone (section 9), and creates their login.
 
+**Push notifications.** `init-env` made the key pair for them (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`); set `VAPID_SUBJECT` in `.env.production` to `mailto:` and an address of yours (the push services may write there about problems) and run `./marksy.sh up`. Each person then turns on *Push on this phone* in *More, Notification settings*. Keep the pair: a new one makes every phone switch push on again; with the keys empty, notifications reach only the app's inbox. A phone takes push only over https, that is on the Cloudflare address (section 11), and an iPhone only from the app added to the home screen.
+
 ## 14. Backups
 
 The backup service takes:

@@ -1,10 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AlertRule } from '../../api/queries';
-import { useMe, useNotifySettings, useNotifySettingsChange } from '../../api/queries';
+import { useMe, useNotifySettings, useNotifySettingsChange, usePushConfig } from '../../api/queries';
 import { Frame } from '../../app/Frame';
 import { Button } from '../../components/Field';
-import { BackIcon } from '../../components/icons';
-import { MenuCard } from '../../components/MenuRow';
+import { BackIcon, PushIcon } from '../../components/icons';
+import { MenuCard, MenuRow } from '../../components/MenuRow';
+import { checkPushOwner, pushOff, pushOn, pushState } from '../../lib/push';
+import type { PushState } from '../../lib/push';
 import { Note, SectionHeader } from '../../components/Section';
 import { Switch } from '../../components/Switch';
 import { useScale } from '../../hooks/useStudent';
@@ -13,8 +17,8 @@ import { clockTime, ruleSub, ruleTitle, SENT_EVENTS } from '../../lib/alert-rule
 
 // Notification settings (notify.settings.title; docs/design.md 11, the prototype's renderNotifications): the person's
 // rules, each with a switch and opening its editor (RuleEditScreen), how many are on, "Add a rule", and quiet hours.
-// Only the rules of events the app sends today are listed; push and Telegram channels come with them (M9). Reached
-// from More and from the inbox.
+// Only the rules of events the app sends today are listed. Channels: push on this device (Telegram comes later, M9).
+// Reached from More and from the inbox.
 
 function RuleRow({ rule, child }: { rule: AlertRule; child: string | null }) {
   const t = useT();
@@ -35,6 +39,69 @@ function RuleRow({ rule, child }: { rule: AlertRule; child: string | null }) {
       </button>
       <Switch checked={rule.enabled} onChange={(on) => change.mutate({ id: rule.id, enabled: on })} label={title} />
     </div>
+  );
+}
+
+/**
+ * Push on this phone (notify.push.title; the prototype's "Channels"): a switch while the device can take push; otherwise
+ * one line says why not (install the app first, not set up on the server, blocked in the browser, no push here)
+ */
+function PushRow() {
+  const t = useT();
+  const config = usePushConfig();
+  const me = useMe();
+  const userId = me.data?.user.id ?? null;
+  const publicKey = config.data?.publicKey ?? null;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const state = useQuery({
+    queryKey: ['push-state', publicKey, userId],
+    enabled: config.isSuccess && userId !== null,
+    queryFn: async () => {
+      // the device's push is this person's or goes; the server learns it again for this session
+      if (userId) await checkPushOwner(userId);
+      return pushState(publicKey);
+    },
+  });
+  if (!state.data)
+    return (
+      <MenuRow
+        icon={<PushIcon />}
+        title={t('notify.push.title')}
+        sub={config.isError ? t('app.error') : t('app.loading')}
+      />
+    );
+  const s: PushState = state.data;
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (on && publicKey && userId) await pushOn(publicKey, userId);
+      else await pushOff();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      await state.refetch();
+    }
+  };
+  const sub = failed ? t('notify.push.failed') : t(`notify.push.state.${s}`);
+  return (
+    <MenuRow
+      icon={<PushIcon />}
+      title={t('notify.push.title')}
+      sub={sub}
+      control={
+        s === 'on' || s === 'off' ? (
+          <Switch
+            checked={s === 'on'}
+            disabled={busy}
+            onChange={(on) => void toggle(on)}
+            label={t('notify.push.title')}
+          />
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -67,6 +134,10 @@ export function NotifySettingsScreen() {
           <p className="text-ink3">{settings.isError ? t('app.error') : t('app.loading')}</p>
         ) : (
           <>
+            <SectionHeader title={t('notify.settings.channels')} />
+            <MenuCard>
+              <PushRow />
+            </MenuCard>
             <SectionHeader
               title={t('notify.settings.rules')}
               note={t('notify.settings.rulesCount', {

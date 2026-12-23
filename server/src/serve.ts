@@ -5,6 +5,7 @@ import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
 import { deliverDue } from './notify/engine';
+import { configurePush, createPushSender, readPushConfig } from './notify/push';
 import { dailyJanitor, readRetention } from './retention';
 import { readRuntimeConfig } from './runtime/config';
 import { createInternalApp } from './runtime/internal';
@@ -40,6 +41,11 @@ export async function serve(): Promise<void> {
     await db.$client.end().catch(() => undefined);
     process.exit(1);
   }
+
+  // Web Push is optional: without the VAPID settings nothing is pushed and the app says so (design.md 11)
+  const push = readPushConfig();
+  configurePush(push && createPushSender(push));
+  log.info(push ? 'web push on' : 'web push off (no VAPID settings)');
 
   const uploadsDir = process.env.UPLOADS_DIR?.trim() || undefined;
   const servers: Server[] = [];

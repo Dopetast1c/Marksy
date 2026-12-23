@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · **Nederlands** · [Română](README.ro.md)
 
 > Deze pagina is een machinevertaling van de Engelse README; de Engelse tekst is bindend. Verbeteringen zijn welkom via het formulier [Vertaling van de documentatie](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy is een gezinsapp voor schoolcijfers, met beschikbare broncode en gratis v
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Status: dagelijks in gebruik.** Cijfers, eindcijfers, vakken, het rooster met huiswerk, labels, leertijd, het gezin en de weergave van de app werken en worden elke dag gebruikt, thuis op een computer die zichzelf bijwerkt; de app is op een telefoon te installeren en opent offline. Meldingen volgen hierna ([`docs/build-plan.md`](docs/build-plan.md)). De onderdelen hieronder beschrijven het hele product.
+> **Status: dagelijks in gebruik.** Cijfers, eindcijfers, vakken, het rooster met huiswerk, labels, leertijd, het gezin en de weergave van de app werken en worden elke dag gebruikt, thuis op een computer die zichzelf bijwerkt; de app is op een telefoon te installeren en opent offline. Meldingen werken ook: een inbox in de app en push op de telefoon, volgens regels die ieder zelf instelt; Telegram en de overzichten volgen hierna ([`docs/build-plan.md`](docs/build-plan.md)). De onderdelen hieronder beschrijven het hele product.
 
 ## Het idee
 

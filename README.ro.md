@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · **Română**
 
 > Această pagină este o traducere automată a README-ului în engleză, care rămâne textul ce face fe. Corecturile sunt binevenite prin formularul [Traducerea documentației](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy este o aplicație de familie pentru notele școlare, cu cod sursă dispon
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stare: în uz zilnic.** Notele, notele finale, materiile, orarul cu temele, etichetele, timpul de studiu, familia și aspectul aplicației funcționează și sunt folosite zilnic, acasă, pe un calculator care se actualizează singur; aplicația se instalează pe telefon și se deschide offline. Urmează notificările ([`docs/build-plan.md`](docs/build-plan.md)). Secțiunile de mai jos descriu produsul întreg.
+> **Stare: în uz zilnic.** Notele, notele finale, materiile, orarul cu temele, etichetele, timpul de studiu, familia și aspectul aplicației funcționează și sunt folosite zilnic, acasă, pe un calculator care se actualizează singur; aplicația se instalează pe telefon și se deschide offline. Funcționează și notificările: o căsuță în aplicație și push pe telefon, după reguli pe care fiecare și le stabilește singur; urmează Telegram și rezumatele ([`docs/build-plan.md`](docs/build-plan.md)). Secțiunile de mai jos descriu produsul întreg.
 
 ## Ideea
 

@@ -4,10 +4,13 @@ export function Switch({
   checked,
   onChange,
   label,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (on: boolean) => void;
   label: string;
+  /** while a change is under way (asking the browser, telling the server) */
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -15,6 +18,7 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
       className="grid min-h-[var(--tap-min)] flex-none place-items-center"
     >

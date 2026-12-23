@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { API_CACHE, STORED_AT, strangers } from '../sw-rules';
 import { BASE } from './base';
+import { checkPushOwner } from './push';
 
 // The installed app (build-plan M8, docs/design.md 14 "Offline"): the service worker (sw.ts) in a production build,
 // the data it stores emptied whenever who is signed in changes, the browser's offer to install the app, and how old the
@@ -58,6 +59,8 @@ export async function checkOfflineOwner(me: {
   }
   if (held !== owner) {
     await forgetOfflineData();
+    // a sign-in: the device's push stays only if it is this person's (lib/push.ts)
+    await checkPushOwner(me.user.id).catch(() => undefined);
     remember(owner);
     return;
   }
