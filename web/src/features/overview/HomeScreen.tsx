@@ -15,6 +15,7 @@ import { useSimpleMode } from '../../hooks/useSimpleMode';
 import { dateStyle, useT } from '../../i18n';
 import { subjectStyle } from '../../lib/subject-color';
 import { todayIn } from '../../lib/time';
+import { StudyTodayCard } from '../study/StudyCards';
 import { FinalsCard, MonthCard, TermCard } from './HomeCards';
 import { HomeSimple } from './HomeSimple';
 import { NearGoals } from './NearGoals';
@@ -26,7 +27,7 @@ import { NextDay } from './NextDay';
 // ahead; the finals card (forecast, then as posted, and in the last term the annual marks); "What changed this month";
 // the next school day. Each list shows five rows at most and ends with the button to the screen that owns it. Nothing
 // here reads or changes the period of the mark screens. A class without marks (D49) keeps its tiles, for this week.
-// Today's study sessions come with M7.
+// "Study today" (home.study.title, M7) comes after today's marks, where the diary has lessons.
 
 const FIVE = 5;
 
@@ -86,6 +87,8 @@ function HomeFull({ studentId }: { studentId: string }) {
             <MoreButton onClick={() => navigate(`/s/${studentId}/marks`)}>{t('home.toMarks')}</MoreButton>
           </>
         )}
+
+        {caps?.lessons && <StudyTodayCard studentId={studentId} />}
 
         <SectionHeader
           title={t('screen.events')}

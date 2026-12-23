@@ -447,3 +447,77 @@ export const useSyncRuns = () =>
     queryFn: () => data(api.GET('/api/sync/runs', { params: { query: { limit: 30 } } })),
     staleTime: 30_000,
   });
+
+export type StudySession = Schemas['StudySession'];
+export type StudyCurrent = NonNullable<
+  paths['/api/students/{id}/study/current']['get']['responses'][200]['content']['application/json']['session']
+>;
+export type StudyPeriod = paths['/api/students/{id}/study']['get']['responses'][200]['content']['application/json'];
+export type StudyQuery = (PeriodQuery | { from: string; to: string }) & { onlyTimer?: boolean; subject?: string };
+
+/** The running or paused session of a child (the timer bar, StudyBar; design.md 6.7) */
+export const useStudyCurrent = (id: string | null) =>
+  useQuery({
+    queryKey: ['study-current', id],
+    queryFn: async () =>
+      (await data(api.GET('/api/students/{id}/study/current', { params: { path: { id: id! } } }))).session,
+    enabled: !!id,
+    staleTime: 30_000,
+  });
+
+/** Study time of a period (screen.study, the Home and subject cards; design.md 5.8, 6.7) */
+export const useStudy = (id: string, q: StudyQuery, enabled = true) =>
+  useQuery({
+    queryKey: ['study', id, JSON.stringify(q)],
+    queryFn: () =>
+      data(
+        api.GET('/api/students/{id}/study', {
+          params: {
+            path: { id },
+            query: {
+              ...('from' in q ? { from: q.from, to: q.to } : { period: q.period, offset: q.offset }),
+              onlyTimer: q.onlyTimer ? 'true' : 'false',
+              ...(q.subject && { subject: q.subject }),
+            },
+          },
+        }),
+      ),
+    placeholderData: sameChild(id),
+    enabled,
+  });
+
+/** The start sheet (study.startSheet): the lessons of the next two weeks and "Soon" (study.soon) */
+export const useStudyOptions = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['study-options', id],
+    queryFn: () => data(api.GET('/api/students/{id}/study/options', { params: { path: { id } } })),
+    enabled,
+  });
+
+/** The timer's actions; every one refreshes the child's screens (times, ticks, the bar) */
+export function useStudyActions(id: string) {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ predicate: (q) => q.queryKey[1] === id });
+  const setCurrent = (s: StudyCurrent | null) => client.setQueryData(['study-current', id], s);
+  const path = { params: { path: { id } } };
+  const start = useMutation({
+    mutationFn: (body: { subjectId?: string; lessonId?: string }) =>
+      data(api.POST('/api/students/{id}/study/start', { ...path, body })),
+    onSuccess: (r) => setCurrent(r.session),
+    onSettled: refresh,
+  });
+  const pause = useMutation({
+    mutationFn: (paused: boolean) =>
+      data(
+        paused ? api.POST('/api/students/{id}/study/pause', path) : api.POST('/api/students/{id}/study/resume', path),
+      ),
+    onSuccess: (r) => setCurrent(r.session),
+    onSettled: refresh,
+  });
+  const stop = useMutation({
+    mutationFn: () => data(api.POST('/api/students/{id}/study/stop', path)),
+    onSuccess: () => setCurrent(null),
+    onSettled: refresh,
+  });
+  return { start, pause, stop };
+}

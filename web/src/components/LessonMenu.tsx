@@ -4,14 +4,18 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ApiFailure } from '../api/client';
 import type { Lesson } from '../api/queries';
-import { useLessonActions } from '../api/queries';
+import { useLessonActions, useStudyActions, useStudyCurrent } from '../api/queries';
 import { dateStyle, intlLocale, useT } from '../i18n';
+import { clock } from '../lib/duration';
 import { formatTime, todayIn } from '../lib/time';
 import { BottomSheet } from './BottomSheet';
-import { CheckIcon, OffIcon, PenNoteIcon, UncheckIcon, UndoIcon } from './icons';
+import { CheckIcon, OffIcon, PenNoteIcon, StopNoteIcon, TimerIcon, UncheckIcon, UndoIcon } from './icons';
+import { useStudyElapsed } from './StudyBar';
 
-// Everything you can do with a lesson (docs/design.md 5.5, 6.5, ux-principles D41): one bottom sheet, always in this
-// order: "Mark as ready" (lessonMenu.ready) / "Remove the ready mark" (lessonMenu.unready), "Add homework"
+// Everything you can do with a lesson (docs/design.md 5.5, 6.5, 6.7, ux-principles D41): one bottom sheet, always in
+// this order: "Study" (lessonMenu.study: the timer for this lesson; not once it is ready) or, while its session runs,
+// "Finish the session" (lessonMenu.stopStudy: the time is recorded, "ready" stays a separate tap), then
+// "Mark as ready" (lessonMenu.ready) / "Remove the ready mark" (lessonMenu.unready), "Add homework"
 // (lessonMenu.addHomework) / "Edit homework" (lessonMenu.editHomework; not when only the diary's homework exists),
 // "Lesson won't take place" (lessonMenu.cancel); a cancelled lesson offers only "Bring the lesson back"
 // (lessonMenu.restore). A choice closes the sheet
@@ -69,6 +73,10 @@ export function LessonMenu({
   const ds = dateStyle();
   const locale = intlLocale();
   const { prep, cancel, homework } = useLessonActions(studentId);
+  const study = useStudyActions(studentId);
+  const current = useStudyCurrent(studentId).data;
+  const studying = !!current && current.lessonId === lesson.id;
+  const elapsed = useStudyElapsed(studying && open ? current : null);
   const [mode, setMode] = useState<'menu' | 'homework'>('menu');
   const [error, setError] = useState<string | null>(null);
   const own = lesson.ownHomework[0] ?? null;
@@ -172,6 +180,23 @@ export function LessonMenu({
     const readyAt = ready ? formatTime(ready.at, tz, locale) : '';
     body = (
       <>
+        {studying ? (
+          <Option
+            icon={<StopNoteIcon size={20} />}
+            title={t('lessonMenu.stopStudy')}
+            sub={t('lessonMenu.stopStudySub', { time: clock(elapsed) })}
+            onClick={() => act((o) => study.stop.mutate(undefined, o))}
+          />
+        ) : (
+          !ready && (
+            <Option
+              icon={<TimerIcon size={20} />}
+              title={t('lessonMenu.study')}
+              sub={t('lessonMenu.studySub')}
+              onClick={() => act((o) => study.start.mutate({ lessonId: lesson.id }, o))}
+            />
+          )
+        )}
         {ready ? (
           <Option
             icon={<UncheckIcon size={20} />}

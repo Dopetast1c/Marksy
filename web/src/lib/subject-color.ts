@@ -27,8 +27,11 @@ export function subjectHue(name: string, color: string | null | undefined): numb
   return typeof v === 'number' ? v : null;
 }
 
+/** The grey of a row without a subject ("No subject", study.noSubject) */
+export const NO_SUBJECT_STYLE = { '--sh': 210, '--ss': '0%' } as unknown as CSSProperties;
+
 /** The style that colours a subject's bar or stripe: `background: hsl(var(--sh) var(--ss, 62%) 50%)` */
 export function subjectStyle(name: string, color: string | null = null): CSSProperties {
   const h = subjectHue(name, color);
-  return (h == null ? { '--sh': 210, '--ss': '0%' } : { '--sh': h }) as unknown as CSSProperties;
+  return h == null ? NO_SUBJECT_STYLE : ({ '--sh': h } as unknown as CSSProperties);
 }

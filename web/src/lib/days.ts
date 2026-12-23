@@ -1,4 +1,4 @@
-import { addDays } from '@marksy/core';
+import { addDays, shortDate } from '@marksy/core';
 import type { ShortDateStyle } from '@marksy/core';
 import type { TFunction } from 'i18next';
 
@@ -6,6 +6,14 @@ import type { TFunction } from 'i18next';
 // (home.tomorrow), "Yesterday · 14 October" (day.yesterday), "Monday · 12 October". Today is the school's (lib/time.ts); weekday and month names come from Intl.
 
 const plain = (iso: string) => new Date(`${iso}T12:00:00Z`);
+
+/** A day as a short word: "Today", "Tomorrow", "Yesterday", else "Fri, 20 Oct" (study rows, the timer bar) */
+export function dayWord(t: TFunction, date: string, today: string, ds: ShortDateStyle): string {
+  if (date === today) return t('day.today');
+  if (date === addDays(today, 1)) return t('home.tomorrow');
+  if (date === addDays(today, -1)) return t('day.yesterday');
+  return shortDate(date, ds, { weekday: true });
+}
 
 export function dayCaption(t: TFunction, date: string, today: string, ds: ShortDateStyle) {
   const label =

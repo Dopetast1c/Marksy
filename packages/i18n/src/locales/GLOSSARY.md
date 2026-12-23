@@ -25,6 +25,8 @@ one changes it everywhere in the file and here. The ten machine translations (M5
 | student (role) | student | ученик | вучань | учень | оқушы | uczeń | Schulkind | estudiante | estudante | élève | leerling | elev |
 | simple mode | Simple mode | Простой режим | Просты рэжым | Простий режим | Қарапайым режим | Tryb prosty | Einfacher Modus | Modo sencillo | Modo simples | Mode simple | Eenvoudige modus | Mod simplu |
 | Appearance | Appearance | Оформление | Афармленне | Оформлення | Сыртқы түрі | Wygląd | Aussehen | Apariencia | Aspeto | Apparence | Weergave | Aspect |
+| study (the screen; time spent working at home) | Study | Занятия | Заняткі | Заняття | Сабақ дайындау | Nauka | Lernzeit | Estudio | Estudo | Travail | Studietijd | Studiu |
+| timer (of a study session) | timer | таймер | таймер | таймер | таймер | stoper | Timer | temporizador | cronómetro | minuteur | timer | cronometru |
 | bands: low / average / good / excellent | low / average / good / excellent | низкие / средние / хорошие / отличные | нізкія / сярэднія / добрыя / выдатныя | низькі / середні / добрі / відмінні | төмен / орташа / жақсы / үздік | niskie / przeciętne / dobre / bardzo dobre | niedrig / mittel / gut / sehr gut | bajas / intermedias / buenas / excelentes | baixas / suficientes / boas / excelentes | faibles / moyennes / bonnes / excellentes | laag / gemiddeld / goed / uitstekend | slabe / medii / bune / excelente |
 
 ## Choices a reviewer should know

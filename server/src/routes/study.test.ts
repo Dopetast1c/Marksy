@@ -229,6 +229,12 @@ describe('study time (design.md 6.7, 9)', () => {
     expect(body.soon.length).toBeLessThanOrEqual(4);
     const ids = new Set(body.lessons.map((l: { id: string }) => l.id));
     expect(body.soon.every((x: string) => ids.has(x))).toBe(true);
+    // every subject of the year, by its next lesson: the first one has a lesson in the two weeks
+    const subjects = body.subjects as { subject: { id: string }; next: string | null }[];
+    expect(subjects.length).toBeGreaterThan(5);
+    const nexts = subjects.map((s) => s.next ?? '9999');
+    expect([...nexts].sort()).toEqual(nexts);
+    expect(body.lessons.some((l: { subjectId: string }) => l.subjectId === subjects[0]!.subject.id)).toBe(true);
   });
 
   it('another family cannot reach the child’s time; without a session nothing answers', async () => {

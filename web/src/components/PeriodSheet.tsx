@@ -500,9 +500,10 @@ export function PeriodSheet({
   subjectId?: string;
   /**
    * The screen's own filter (Marks' level, design.md 5.3): named among the filters while it is on, with "Show all"
-   * (marks.summary.showAll), and cleared by Reset (bar.reset) with the rest
+   * (marks.summary.showAll), and cleared by Reset (bar.reset) with the rest. `control`: set inside the panel (Study's
+   * "All / Timer only", study.filter.*)
    */
-  own?: { on: number; reset: () => void; label?: string | null } | undefined;
+  own?: { on: number; reset: () => void; label?: string | null; control?: ReactNode } | undefined;
   onDone: () => void;
 }) {
   const t = useT();
@@ -564,6 +565,7 @@ export function PeriodSheet({
       ) : (
         <YearPicture p={p} scale={scale} select={select} />
       )}
+      {own?.control}
       {own?.on && own.label ? (
         <div className="flex items-center justify-between gap-2 rounded-[10px] bg-accent-soft px-2.5 py-1 text-[13px] font-bold">
           <span>{own.label}</span>

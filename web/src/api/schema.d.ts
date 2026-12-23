@@ -4630,7 +4630,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, and "Soon" (study.soon): up to four worth starting now */
+        /** The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, "Soon" (study.soon): up to four worth starting now, and every subject of the year with its next lesson, in that order */
         get: {
             parameters: {
                 query?: never;
@@ -4651,6 +4651,14 @@ export interface paths {
                         "application/json": {
                             lessons: components["schemas"]["Lesson"][];
                             soon: string[];
+                            subjects: {
+                                subject: {
+                                    id: string;
+                                    name: string;
+                                    color: string | null;
+                                };
+                                next: string | null;
+                            }[];
                         };
                     };
                 };

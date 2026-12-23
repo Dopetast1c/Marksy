@@ -73,6 +73,22 @@
   );
 }
 
+/* An estimated study session (SessionRow, design.md 6.7): the subject's bar dotted, so ≈ never rests on a number alone */
+.bg-subject-dotted {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    hsl(var(--sh, 210) var(--ss, 62%) 46%) 0 3px,
+    transparent 3px 6px
+  );
+}
+
+/* The timer bar's dot (StudyBar): a slow pulse while the time runs (none with reduced motion, motion-reduce) */
+@keyframes studypulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* The wallpaper of Appearance (look.title; design.md 5.6a): a fixed layer behind the app, the picture at the chosen opacity; cards stay
    solid so data is never on the pattern, and the sticky navigator gets a translucent, blurred background instead of
    the solid one (the subject screen's tinted navigator keeps its tint). Patterns tile, an own picture covers. */

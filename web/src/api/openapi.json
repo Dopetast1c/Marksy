@@ -12976,7 +12976,7 @@
     },
     "/api/students/{id}/study/options": {
       "get": {
-        "summary": "The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, and \"Soon\" (study.soon): up to four worth starting now",
+        "summary": "The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, \"Soon\" (study.soon): up to four worth starting now, and every subject of the year with its next lesson, in that order",
         "tags": [
           "study"
         ],
@@ -13015,11 +13015,52 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "subjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "color"
+                            ]
+                          },
+                          "next": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "next"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "lessons",
-                    "soon"
+                    "soon",
+                    "subjects"
                   ]
                 }
               }

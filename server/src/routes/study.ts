@@ -8,7 +8,7 @@ import {
   trendBuckets,
 } from '@marksy/core';
 import type { ISODate } from '@marksy/core';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, min } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { lessons, studySessionEvents, studySessions, subjects } from '../db/schema';
@@ -18,7 +18,7 @@ import { route } from '../http/route';
 import { registry } from '../openapi';
 import { loadChild, periodQuery, resolvePeriod } from '../students/context';
 import type { ChildContext } from '../students/context';
-import { lessonsIn, refOf } from '../students/data';
+import { lessonsIn, refOf, subjectsOf } from '../students/data';
 import { tagsAhead } from '../students/events';
 import {
   dayOf,
@@ -524,11 +524,15 @@ export function studyRoutes(deps: AppDeps): Router {
       method: 'get',
       path: '/api/students/:id/study/options',
       summary:
-        'The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, and "Soon" (study.soon): up to four worth starting now',
+        'The start sheet (study.startSheet, 6.7): the lessons of the next two weeks that have not passed, "Soon" (study.soon): up to four worth starting now, and every subject of the year with its next lesson, in that order',
       tags: ['study'],
       access: 'member',
       params: childParams,
-      response: z.object({ lessons: z.array(lessonOut), soon: z.array(z.string()) }),
+      response: z.object({
+        lessons: z.array(lessonOut),
+        soon: z.array(z.string()),
+        subjects: z.array(z.object({ subject: subjectRef, next: z.string().nullable() })),
+      }),
       errors: { 404: 'No such child' },
     },
     async (req, { params }) => {
@@ -536,6 +540,26 @@ export function studyRoutes(deps: AppDeps): Router {
       const ahead = (await lessonsIn(deps.db, ctx, { from: ctx.today, to: addDays(ctx.today, 14) })).filter(
         (l) => !l.cancelled && !lessonPassed({ date: l.date, end: l.end }, ctx.now, ctx.timezone),
       );
+      // "next lesson: Tue, 20 Oct" (study.nextLesson): the first lesson still ahead, past the two weeks when needed
+      const nextOf = new Map<string, string>();
+      for (const l of ahead) if (!nextOf.has(l.subjectId)) nextOf.set(l.subjectId, l.date);
+      const later = await deps.db
+        .select({ subjectId: lessons.subjectId, date: min(lessons.date) })
+        .from(lessons)
+        .where(
+          and(
+            eq(lessons.studentId, ctx.student.id),
+            gt(lessons.date, addDays(ctx.today, 14)),
+            isNull(lessons.removedAt),
+          ),
+        )
+        .groupBy(lessons.subjectId);
+      for (const l of later) if (l.subjectId && l.date && !nextOf.has(l.subjectId)) nextOf.set(l.subjectId, l.date);
+      const subjectRows = (await subjectsOf(deps.db, ctx))
+        .map((s) => ({ subject: refOf(ctx, s.id, s.name), next: nextOf.get(s.id) ?? null }))
+        .sort(
+          (a, b) => (a.next ?? '9999').localeCompare(b.next ?? '9999') || a.subject.name.localeCompare(b.subject.name),
+        );
       // "Soon": the next school day's lessons not yet ready, then lessons further ahead whose tag is already inside
       // its prep days (a test on Tuesday), at most four
       const next = ahead.map((l) => l.date).find((d) => d > ctx.today);
@@ -546,7 +570,7 @@ export function studyRoutes(deps: AppDeps): Router {
         const l = ahead.find((x) => x.id === t.lessonId);
         if (l && !l.ready) soon.push(l.id);
       }
-      return { lessons: ahead, soon: soon.slice(0, 4) };
+      return { lessons: ahead, soon: soon.slice(0, 4), subjects: subjectRows };
     },
   );
 

@@ -232,6 +232,22 @@ export const UncheckIcon = line(
     <path d="M9 9l6 6M15 9l-6 6" />
   </>,
 );
+// the timer (design.md 6.7): "Study" (study.start), pause, resume and ■ finish
+export const TimerIcon = line(
+  <>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2M9 2h6" />
+  </>,
+);
+export const StopNoteIcon = line(<rect x="5" y="5" width="14" height="14" rx="2" />);
+export const PlayIcon = filled(<path d="M7 4.5v15l12-7.5z" />);
+export const PauseIcon = filled(
+  <>
+    <rect x="6" y="4.5" width="4" height="15" rx="1" />
+    <rect x="14" y="4.5" width="4" height="15" rx="1" />
+  </>,
+);
+export const StopIcon = filled(<rect x="6" y="6" width="12" height="12" rx="2" />);
 export const DotsIcon = filled(
   <>
     <circle cx="5" cy="12" r="1.9" />
