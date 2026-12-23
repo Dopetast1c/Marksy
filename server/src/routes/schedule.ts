@@ -117,7 +117,8 @@ export function scheduleRoutes(deps: AppDeps): Router {
       let from = ctx.today;
       let to = ctx.today;
       if (query.week !== undefined) {
-        from = addDays(weekStartOf(ctx.today, ctx.manifest.calendar.weekStart), 7 * query.week);
+        // the person's own week (D66); the school's days inside it stay the school's (schoolDays below)
+        from = addDays(weekStartOf(ctx.today, ctx.period.weekStart), 7 * query.week);
         to = addDays(from, 6);
       } else if (query.day && ISO_DAY.test(query.day)) {
         from = to = query.day;
@@ -179,22 +180,37 @@ export function scheduleRoutes(deps: AppDeps): Router {
       params: z.object({ id }),
       response: z.object({
         today: z.string(),
-        /** the first day of the school week, 0 = Sunday (manifest.calendar): where a week of Week (period.week) starts */
+        /**
+         * The first day of the week for this person, 0 = Sunday (users.settings.weekStart, else the school's, D66):
+         * where a week of Week (period.week) and the rows of the period sheet's calendar start
+         */
         weekStart: z.number(),
         /** the school days of the week, 0 = Sunday (manifest.calendar): a week is a holiday week when all of them are */
         schoolDays: z.array(z.number()),
+        /** the school's weekend, 0 = Sunday (manifest.calendar): faded in the period sheet's calendar */
+        weekend: z.array(z.number()),
         /**
          * Every day with lessons; `held` leaves out the cancelled ones (the picker's count). A day whose lessons are
-         * all cancelled stays reachable, so "Bring the lesson back" (lessonMenu.restore) is too.
+         * all cancelled stays reachable, so "Bring the lesson back" (lessonMenu.restore) is too. `tags`: the dots under
+         * the day in the period sheet's calendar, one per tag on a held lesson, at most three: `test` for the family's
+         * test tag, `tag` for any other.
          */
-        days: z.array(z.object({ date: z.string(), lessons: z.number(), held: z.number() })),
+        days: z.array(
+          z.object({
+            date: z.string(),
+            lessons: z.number(),
+            held: z.number(),
+            tags: z.array(z.enum(['test', 'tag'])),
+          }),
+        ),
       }),
       errors: { 404: 'No such child' },
     },
     async (req, { params }) => {
       const ctx = await loadChild(deps, req, params.id);
-      const { weekStart, schoolDays } = ctx.manifest.calendar;
-      if (!ctx.year) return { today: ctx.today, weekStart, schoolDays, days: [] };
+      const { schoolDays, weekend } = ctx.manifest.calendar;
+      const weekStart = ctx.period.weekStart;
+      if (!ctx.year) return { today: ctx.today, weekStart, schoolDays, weekend, days: [] };
       const rows = await deps.db
         .select({
           date: lessons.date,
@@ -213,7 +229,23 @@ export function scheduleRoutes(deps: AppDeps): Router {
         )
         .groupBy(lessons.date)
         .orderBy(asc(lessons.date));
-      return { today: ctx.today, weekStart, schoolDays, days: rows };
+      // the tags of the year's held lessons, one dot per tag on a lesson (the same hits the tag note shows)
+      const year = { from: ctx.year.startDate, to: ctx.year.endDate };
+      const held = (await lessonsIn(deps.db, ctx, year)).filter((l) => !l.cancelled);
+      const dots = new Map<string, ('test' | 'tag')[]>();
+      for (const l of held)
+        for (const t of l.tags) {
+          const list = dots.get(l.date) ?? [];
+          list.push(t.tag.presetKey === 'test' ? 'test' : 'tag');
+          dots.set(l.date, list);
+        }
+      return {
+        today: ctx.today,
+        weekStart,
+        schoolDays,
+        weekend,
+        days: rows.map((r) => ({ ...r, tags: (dots.get(r.date) ?? []).slice(0, 3) })),
+      };
     },
   );
 

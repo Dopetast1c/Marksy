@@ -260,7 +260,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Your own settings: Tips (more.guidance, design.md 5.6) and Appearance (look.title, 5.6a), any part of it */
+        /** Your own settings: Tips (more.guidance, design.md 5.6), Appearance (look.title, 5.6a), any part of it, and the first day of the week (look.weekStart, D66) */
         patch: {
             parameters: {
                 query?: never;
@@ -289,6 +289,7 @@ export interface paths {
                             /** @enum {string} */
                             lastMarksOrder?: "newest" | "oldest";
                         };
+                        weekStart?: "school" | 1 | 0 | 6;
                     };
                 };
             };
@@ -1802,7 +1803,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The period kinds the child has and every instance of each (the navigator) */
+        /** The period kinds the child has, every instance of each, and the pictures of the period sheet (design.md 5.0) */
         get: {
             parameters: {
                 query?: never;
@@ -1822,15 +1823,42 @@ export interface paths {
                     content: {
                         "application/json": {
                             today: string;
+                            weekStart: number;
+                            weekend: number[];
+                            schoolYear: {
+                                from: string;
+                                to: string;
+                            };
                             kinds: ("week" | "month" | "term" | "year")[];
                             instances: {
                                 [key: string]: (components["schemas"]["Period"] & {
                                     count: number;
+                                    average: number | null;
                                 })[];
                             };
                             /** @enum {string} */
                             counts: "marks" | "lessons";
                             finals: components["schemas"]["FinalsState"];
+                            terms: {
+                                offset: number;
+                                from: string;
+                                to: string;
+                                termLabel: string | null;
+                                termShort: string | null;
+                                /** @enum {string} */
+                                termKind: "quarter" | "trimester" | "semester" | "other";
+                                termIndex: number;
+                                count: number;
+                                average: number | null;
+                            }[];
+                            holidays: {
+                                from: string;
+                                to: string;
+                            }[];
+                            days: {
+                                date: string;
+                                bands: ("critical" | "low" | "good" | "top" | null)[];
+                            }[];
                         };
                     };
                 };
@@ -2889,10 +2917,12 @@ export interface paths {
                             today: string;
                             weekStart: number;
                             schoolDays: number[];
+                            weekend: number[];
                             days: {
                                 date: string;
                                 lessons: number;
                                 held: number;
+                                tags: ("test" | "tag")[];
                             }[];
                         };
                     };
@@ -4929,6 +4959,7 @@ export interface components {
                 targets: boolean;
                 exams: boolean;
             };
+            schoolWeekStart: number;
             gradingScale: {
                 id: string;
                 nameKey: string;
@@ -5002,6 +5033,7 @@ export interface components {
                 uiMode: "full" | "simple";
                 guidance: boolean;
                 appearance: components["schemas"]["Appearance"];
+                weekStart: "school" | 1 | 0 | 6;
             };
             memberships: {
                 familyId: string;

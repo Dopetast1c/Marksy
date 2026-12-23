@@ -10,6 +10,7 @@ import {
   ProviderPolicyError,
   ProviderSchemaError,
   ProviderUnavailableError,
+  diaryWeekStart,
   weekStartOf,
 } from '@marksy/core';
 import type {
@@ -338,7 +339,13 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
       years.set(student.id, { from: calendar.schoolYear.start, to: calendar.schoolYear.end });
       const input: PlanInput = { student, calendar, stored, today };
       units.push(
-        ...unitsFor(input, await opts.plan(input), subjectIds, manifest.limits.fetchUnit, manifest.calendar.weekStart),
+        ...unitsFor(
+          input,
+          await opts.plan(input),
+          subjectIds,
+          manifest.limits.fetchUnit,
+          diaryWeekStart(manifest.calendar),
+        ),
       );
       if (caps.finalMarks && (await (opts.finalsDue ?? finalsOncePerDay(db, manifest.timezone, now))(input))) {
         finals.push({ student, stored, subjectIds });
@@ -349,7 +356,7 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
       if (dailyDetails && detailsDue) details.push({ student, stored, subjectIds });
     }
     await flushRaw();
-    const currentWeek = weekStartOf(today, manifest.calendar.weekStart);
+    const currentWeek = weekStartOf(today, diaryWeekStart(manifest.calendar));
 
     // the planner's order across students: every student's standing weeks before anyone's gap
     units.sort((a, b) => SET_ORDER.indexOf(a.set) - SET_ORDER.indexOf(b.set));

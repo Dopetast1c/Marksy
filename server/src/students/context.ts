@@ -1,4 +1,4 @@
-import { defaultFamilyRules, periodInstance } from '@marksy/core';
+import { defaultFamilyRules, periodInstance, resolveWeekStart, schoolWeekStart, weekStartPrefOf } from '@marksy/core';
 import type {
   Capabilities,
   FamilyRules,
@@ -58,6 +58,9 @@ export interface ChildContext {
   year: YearRow | null;
   termRows: TermRow[];
   holidayRows: { start: ISODate; end: ISODate; note: string | null; kind: HolidayKind | null }[];
+  /** What "As at school" (look.weekStart.school) means for this child: the diary's calendar, else the person's locale */
+  schoolWeekStart: number;
+  /** Cut for this person: period.weekStart is their own first day of the week (users.settings.weekStart, D66) */
   period: PeriodContext;
   /** The family's subject colours (6.6): a palette key per subject; a subject not in the map is "auto" (color.auto) */
   colors: Map<string, string | null>;
@@ -109,11 +112,15 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
       .from(subjectColors)
       .where(eq(subjectColors.studentId, studentId)),
     db
-      .select({ family: families.settings, user: users.settings })
+      .select({ family: families.settings, user: users.settings, locale: users.locale })
       .from(families)
       .innerJoin(users, eq(users.id, m.userId))
       .where(eq(families.id, m.familyId)),
   ]);
+  // the person's own first day of the week (D66): every period this request computes starts its weeks there
+  const locale = prefs?.locale ?? manifest.languages.default;
+  const schoolWeek = schoolWeekStart(manifest.calendar, locale);
+  const weekStart = resolveWeekStart(weekStartPrefOf(prefs?.user.weekStart), manifest.calendar, locale);
   return {
     student: row.student,
     familyId: m.familyId,
@@ -129,9 +136,10 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
     year,
     termRows,
     holidayRows,
+    schoolWeekStart: schoolWeek,
     period: {
       today,
-      weekStart: manifest.calendar.weekStart,
+      weekStart,
       schoolYear: year ? { from: year.startDate, to: year.endDate } : { from: today, to: today },
       terms: termRows.map(termOf),
       pastYears: past.map((y) => ({ from: y.startDate, to: y.endDate })),

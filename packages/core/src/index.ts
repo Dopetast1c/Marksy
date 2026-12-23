@@ -19,6 +19,7 @@ export * from './grading/scales';
 export * from './marks/dates';
 export * from './marks/short-dates';
 export * from './marks/periods';
+export * from './marks/week-start';
 export * from './marks/stats';
 export * from './marks/lesson-time';
 export * from './guidance/guidance';

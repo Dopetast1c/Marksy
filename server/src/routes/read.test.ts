@@ -120,6 +120,64 @@ describe('read API', () => {
     expect(noMarks.body.instances.week[0].count).toBeGreaterThan(0);
   });
 
+  it('the first day of the week is personal (D66): two members of one family see different weeks of the same data', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const kid = await signIn(DEMO_LOGINS.student);
+    const me = await kid.get('/api/auth/me');
+    expect(me.body.user.weekStart).toBe('school');
+    // the demo diary starts its week on Monday: "As at school" means Monday
+    expect(me.body.students.find((s: { id: string }) => s.id === milena.id).schoolWeekStart).toBe(1);
+    expect((await kid.patch('/api/me/settings').send({ weekStart: 0 })).body.user.weekStart).toBe(0);
+    expect((await kid.patch('/api/me/settings').send({ weekStart: 3 })).status).toBe(400);
+
+    const week = async (agent: typeof mama) => (await agent.get(`/api/students/${milena.id}/periods`)).body;
+    const mine = await week(mama);
+    const theirs = await week(kid);
+    expect(mine.weekStart).toBe(1);
+    expect(theirs.weekStart).toBe(0);
+    expect(mine.instances.week[0]).toMatchObject({ from: '2026-10-12', end: '2026-10-18' });
+    expect(theirs.instances.week[0]).toMatchObject({ from: '2026-10-11', end: '2026-10-17' });
+    // the comparison with the previous week follows the same cut
+    const cmp = async (agent: typeof mama) =>
+      (await agent.get(`/api/students/${milena.id}/overview?period=week`)).body.period;
+    expect((await cmp(mama)).from).toBe('2026-10-12');
+    expect((await cmp(kid)).from).toBe('2026-10-11');
+    // the timetable's week starts on Sunday for the student, and still lists only the school's days
+    const days = await kid.get(`/api/students/${milena.id}/schedule/days`);
+    expect(days.body).toMatchObject({ weekStart: 0, weekend: [6, 0] });
+    const schedule = await kid.get(`/api/students/${milena.id}/schedule?week=0`);
+    expect(schedule.body).toMatchObject({ from: '2026-10-11', to: '2026-10-17' });
+    expect(schedule.body.days[0].date).toBe('2026-10-12');
+    // a Saturday start, then back to the school's
+    await kid.patch('/api/me/settings').send({ weekStart: 6 });
+    expect((await week(kid)).instances.week[0].from).toBe('2026-10-10');
+    await kid.patch('/api/me/settings').send({ weekStart: 'school' });
+    expect((await week(kid)).instances.week[0].from).toBe('2026-10-12');
+  });
+
+  it('the period sheet’s pictures (design.md 5.0): averages per instance, every term, holidays, the marks by day', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const p = (await mama.get(`/api/students/${milena.id}/periods`)).body;
+    expect(p.schoolYear.from <= p.today && p.today <= p.schoolYear.to).toBe(true);
+    expect(p.instances.month[0].average).toEqual(expect.any(Number));
+    expect(p.terms.length).toBeGreaterThan(1);
+    expect(p.terms.find((t: { offset: number }) => t.offset === 0)).toBeTruthy();
+    // a term ahead has no marks yet and no average
+    expect(p.terms.at(-1)).toMatchObject({ count: 0, average: null });
+    expect(p.terms.at(-1).offset).toBeLessThan(0);
+    expect(p.holidays.length).toBeGreaterThan(0);
+    const marked = p.days.reduce((n: number, d: { bands: unknown[] }) => n + d.bands.length, 0);
+    expect(marked).toBeGreaterThan(0);
+    expect(p.days.every((d: { bands: unknown[] }) => d.bands.length <= 3)).toBe(true);
+    // a class without marks: no dots and no averages
+    const none = (await mama.get(`/api/students/${mark.id}/periods`)).body;
+    expect(none.days).toEqual([]);
+    expect(none.instances.week[0].average).toBeNull();
+    // the timetable's days carry the tags of their lessons, the test tag apart
+    const days = (await mama.get(`/api/students/${milena.id}/schedule/days`)).body.days;
+    expect(days.some((d: { tags: string[] }) => d.tags.includes('test'))).toBe(true);
+  });
+
   it('"Now" (nowCard) and today are the school’s, whatever timezone the server machine is in', async () => {
     const mama = await signIn(DEMO_LOGINS.parent);
     // 10:00 at the school on Thursday: a lesson is on
@@ -380,7 +438,7 @@ describe('teacher comments without a mark (D56)', () => {
       .flatMap((d: { lessons: { id: string }[] }) => d.lessons)
       .find((x: { id: string }) => x.id === kid.lessonId);
     expect(l.teacherComment).toBe('Нет домашнего задания');
-    // Subjects with the filter Comments (filter.comments) says how many each subject has, never "no marks"
+    // Subjects with the comments filter (filter.commentsOnly) says how many each subject has, never "no marks"
     const list = (await mama.get(`/api/students/${kid.id}/subjects?period=month&comments=only`)).body.subjects;
     expect(list.map((r: { comments: number | null }) => r.comments).reduce((a: number, b: number) => a + b, 0)).toBe(1);
   });

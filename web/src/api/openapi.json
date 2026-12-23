@@ -426,6 +426,9 @@
               "exams"
             ]
           },
+          "schoolWeekStart": {
+            "type": "number"
+          },
           "gradingScale": {
             "type": [
               "object",
@@ -725,6 +728,7 @@
           "timezone",
           "providerId",
           "capabilities",
+          "schoolWeekStart",
           "gradingScale",
           "avatar"
         ]
@@ -765,6 +769,34 @@
               },
               "appearance": {
                 "$ref": "#/components/schemas/Appearance"
+              },
+              "weekStart": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "school"
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      0
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      6
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -775,7 +807,8 @@
               "timezone",
               "uiMode",
               "guidance",
-              "appearance"
+              "appearance",
+              "weekStart"
             ]
           },
           "memberships": {
@@ -4087,7 +4120,7 @@
     },
     "/api/me/settings": {
       "patch": {
-        "summary": "Your own settings: Tips (more.guidance, design.md 5.6) and Appearance (look.title, 5.6a), any part of it",
+        "summary": "Your own settings: Tips (more.guidance, design.md 5.6), Appearance (look.title, 5.6a), any part of it, and the first day of the week (look.weekStart, D66)",
         "tags": [
           "auth"
         ],
@@ -4177,6 +4210,34 @@
                         ]
                       }
                     }
+                  },
+                  "weekStart": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "school"
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          0
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          6
+                        ]
+                      }
+                    ]
                   }
                 }
               }
@@ -6209,7 +6270,7 @@
     },
     "/api/students/{id}/periods": {
       "get": {
-        "summary": "The period kinds the child has and every instance of each (the navigator)",
+        "summary": "The period kinds the child has, every instance of each, and the pictures of the period sheet (design.md 5.0)",
         "tags": [
           "students"
         ],
@@ -6240,6 +6301,30 @@
                     "today": {
                       "type": "string"
                     },
+                    "weekStart": {
+                      "type": "number"
+                    },
+                    "weekend": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "schoolYear": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
                     "kinds": {
                       "type": "array",
                       "items": {
@@ -6266,10 +6351,17 @@
                               "properties": {
                                 "count": {
                                   "type": "number"
+                                },
+                                "average": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
-                                "count"
+                                "count",
+                                "average"
                               ]
                             }
                           ]
@@ -6285,14 +6377,130 @@
                     },
                     "finals": {
                       "$ref": "#/components/schemas/FinalsState"
+                    },
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offset": {
+                            "type": "number"
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "termLabel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "termShort": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "termKind": {
+                            "type": "string",
+                            "enum": [
+                              "quarter",
+                              "trimester",
+                              "semester",
+                              "other"
+                            ]
+                          },
+                          "termIndex": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "offset",
+                          "from",
+                          "to",
+                          "termLabel",
+                          "termShort",
+                          "termKind",
+                          "termIndex",
+                          "count",
+                          "average"
+                        ]
+                      }
+                    },
+                    "holidays": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to"
+                        ]
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "bands": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "critical",
+                                "low",
+                                "good",
+                                "top",
+                                null
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "bands"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "today",
+                    "weekStart",
+                    "weekend",
+                    "schoolYear",
                     "kinds",
                     "instances",
                     "counts",
-                    "finals"
+                    "finals",
+                    "terms",
+                    "holidays",
+                    "days"
                   ]
                 }
               }
@@ -8857,6 +9065,12 @@
                         "type": "number"
                       }
                     },
+                    "weekend": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
                     "days": {
                       "type": "array",
                       "items": {
@@ -8870,12 +9084,23 @@
                           },
                           "held": {
                             "type": "number"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "test",
+                                "tag"
+                              ]
+                            }
                           }
                         },
                         "required": [
                           "date",
                           "lessons",
-                          "held"
+                          "held",
+                          "tags"
                         ]
                       }
                     }
@@ -8884,6 +9109,7 @@
                     "today",
                     "weekStart",
                     "schoolDays",
+                    "weekend",
                     "days"
                   ]
                 }

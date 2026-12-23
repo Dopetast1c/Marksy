@@ -1,6 +1,7 @@
 import {
   addDays,
   createFixtureTransport,
+  diaryWeekStart,
   driftChecker,
   ProviderAuthError,
   ProviderUnavailableError,
@@ -115,7 +116,11 @@ export function createDemoProvider(manifestJson: unknown): DiaryProvider {
     async getLessons(session, student, range, ctx) {
       const drift = driftChecker(ctx.drift, 'diary');
       const out = [];
-      for (let week = weekStartOf(range.from, manifest.calendar.weekStart); week <= range.to; week = addDays(week, 7)) {
+      for (
+        let week = weekStartOf(range.from, diaryWeekStart(manifest.calendar));
+        week <= range.to;
+        week = addDays(week, 7)
+      ) {
         const raw = await get(session, ctx, `${pupil(student.externalId)}/diary`, { week });
         const [rest, items] = envelope(raw, 'days');
         drift.shape(diaryResponse.omit({ days: true }), rest);
