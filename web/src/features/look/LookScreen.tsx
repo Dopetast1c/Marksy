@@ -323,11 +323,67 @@ export function LookScreen() {
               </button>
             ))}
           </div>
+          <ScheduleView appearance={a} save={save} />
           <SubjectColors />
           <Note>{t('look.note')}</Note>
         </main>
       )}
     </Frame>
+  );
+}
+
+/**
+ * Timetable (look.schedule; 5.5, 5.6a, D65): how the last marks under a lesson are shown, the person's own choice (two
+ * people in one family may differ). "This school year" (look.lastScope.year) or "This quarter only" (look.lastScope.term.*),
+ * named after the school's own term; with a diary without terms only the order is left. Shown where some child has a
+ * timetable with marks.
+ */
+function ScheduleView({
+  appearance: a,
+  save,
+}: {
+  appearance: Appearance;
+  save: (patch: Partial<Look>) => Promise<void>;
+}) {
+  const t = useT();
+  const me = useMe();
+  const childId = useContinueChild();
+  const kids = (me.data?.students ?? []).filter((s) => s.capabilities.lessons && s.gradingScale);
+  if (!kids.length) return null;
+  // the words follow the child this device continues with, else the first child whose school has terms
+  const child =
+    kids.find((s) => s.id === childId && s.capabilities.terms !== 'none') ??
+    kids.find((s) => s.capabilities.terms !== 'none');
+  const kind = child && child.capabilities.terms !== 'none' ? child.capabilities.terms : null;
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-surface px-4 py-3.5 shadow-card">
+      <span className="text-label text-ink3 uppercase">{t('look.schedule')}</span>
+      {kind && (
+        <Field label={t('look.lastScope')}>
+          <SegmentedControl
+            label={t('look.lastScope')}
+            value={a.lastMarksScope}
+            onChange={(lastMarksScope) => void save({ lastMarksScope })}
+            options={[
+              { value: 'year' as const, label: t('look.lastScope.year') },
+              { value: 'term' as const, label: t(`look.lastScope.term.${kind}`) },
+            ]}
+          />
+        </Field>
+      )}
+      <Field label={t('look.lastOrder')}>
+        <SegmentedControl
+          label={t('look.lastOrder')}
+          value={a.lastMarksOrder}
+          onChange={(lastMarksOrder) => void save({ lastMarksOrder })}
+          options={[
+            { value: 'oldest' as const, label: t('look.lastOrder.oldest') },
+            { value: 'newest' as const, label: t('look.lastOrder.newest') },
+          ]}
+        />
+      </Field>
+      {kind && <span className="text-small text-ink3">{t(`look.schedule.note.${kind}`)}</span>}
+    </div>
   );
 }
 

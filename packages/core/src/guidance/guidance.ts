@@ -2,7 +2,7 @@ import type { FamilyRules } from '../grading/family-rules';
 import { isLowMark } from '../grading/family-rules';
 import { average, compare, isWorseThan, scaleUnit } from '../grading/scale';
 import type { GradingScale } from '../grading/types';
-import type { ISODate, LessonType, WorkType } from '../model/schemas';
+import type { ISODate, LessonType, TermKind, WorkType } from '../model/schemas';
 import type { Capabilities } from '../providers/manifest';
 import { addDays } from '../marks/dates';
 import type { MarkFact } from '../marks/stats';
@@ -240,17 +240,30 @@ export function subjectHints(input: SubjectGuidanceInput, limit = 5): Hint[] {
   return out.sort(bySeverity).slice(0, limit);
 }
 
+/**
+ * What the average under a lesson is over: the school's term that contains the lesson (its kind names it, "for the
+ * quarter" / "for the trimester"), or the school year where the diary has no terms (terms: none)
+ */
+export type AverageScope = TermKind | 'year';
+
 export interface LessonHintInput {
   scale: GradingScale;
   rules: FamilyRules;
   caps: Capabilities;
   lesson: GuidanceLesson;
-  /** Marks of the lesson's subject in the current term */
+  /**
+   * Marks of the lesson's subject in the term that contains the lesson, up to the start of the lesson: the same marks
+   * as the average note under it (design.md 5.5), so the hint and the note quote one number
+   */
   termMarks: readonly GuidanceMark[];
+  scope: AverageScope;
 }
 
-/** The schedule hint of one lesson today or later: at most one, first match wins (design 6.2). */
-export function lessonHint({ scale, rules, caps, lesson, termMarks }: LessonHintInput): Hint | null {
+/**
+ * The schedule hint of one lesson today or later: at most one, first match wins (design 6.2). With no marks in the
+ * term yet there is no average to quote, and no hint.
+ */
+export function lessonHint({ scale, rules, caps, lesson, termMarks, scope }: LessonHintInput): Hint | null {
   const numeric = termMarks.filter((m) => m.values.length);
   if (!numeric.length) return null;
   const termAverage = average(scale, numeric);
@@ -262,7 +275,7 @@ export function lessonHint({ scale, rules, caps, lesson, termMarks }: LessonHint
       ...base,
       rule: 'lessonTest',
       severity: 'low',
-      fact: { key: 'guidance.lessonTest.fact', params: { termAverage, lastMark: last.raw } },
+      fact: { key: `guidance.lessonTest.fact.${scope}`, params: { termAverage, lastMark: last.raw } },
       advice: { key: 'guidance.lessonTest.advice', params: {} },
     };
   }
@@ -290,7 +303,7 @@ export function lessonHint({ scale, rules, caps, lesson, termMarks }: LessonHint
       ...base,
       rule: 'lessonRisk',
       severity: 'low',
-      fact: { key: 'guidance.lessonRisk.fact', params: { termAverage } },
+      fact: { key: `guidance.lessonRisk.fact.${scope}`, params: { termAverage } },
       advice: { key: 'guidance.lessonRisk.advice', params: {} },
     };
   }

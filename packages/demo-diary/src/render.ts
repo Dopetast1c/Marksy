@@ -20,6 +20,12 @@ const WORK_KINDS: Record<string, string> = {
 };
 /** The demo API counts weekdays Monday = 1 to Sunday = 7 */
 const apiDay = (weekday: number) => (weekday === 0 ? 7 : weekday);
+/** How the demo API writes a school's period kind, and the prefix of its period codes */
+const RAW_TERMS: Record<SeedCalendar['kind'], { kind: string; code: string }> = {
+  quarter: { kind: 'QUARTER', code: 'q' },
+  trimester: { kind: 'TRIMESTER', code: 't' },
+  semester: { kind: 'HALF', code: 'h' },
+};
 
 export interface RenderOptions {
   /** Monday of every week whose diary is rendered */
@@ -58,8 +64,8 @@ export function renderFixtures(student: SeedStudent, cal: SeedCalendar, opts: Re
     'year-1': {
       year: { code: cal.year.label, title: cal.year.label.replace('-', '/'), from: cal.year.start, till: cal.year.end },
       periods: cal.terms.map((t) => ({
-        code: `q${t.index}`,
-        kind: 'QUARTER',
+        code: `${RAW_TERMS[cal.kind].code}${t.index}`,
+        kind: RAW_TERMS[cal.kind].kind,
         n: t.index,
         from: t.start,
         till: t.end,

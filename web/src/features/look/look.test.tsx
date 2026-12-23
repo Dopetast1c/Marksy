@@ -93,6 +93,33 @@ describe('Appearance', () => {
     expect(api.bodies['PUT /api/students/kid-milena/subjects/sub-al/color']).toEqual({ color: 'green' });
   });
 
+  it('Timetable: the last marks’ scope, named after the school’s term, and their order, saved to the person (D65)', async () => {
+    const api = fakeApi({ signedIn: true });
+    render(<App at="/more/look" />);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Last marks under a lesson')).toBeTruthy();
+    // the defaults: the school year, newest first
+    expect(screen.getByRole('button', { name: 'This school year', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Newest first', pressed: true })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'This quarter only' }));
+    expect(api.bodies['PATCH /api/me/settings']).toEqual({ appearance: { lastMarksScope: 'term' } });
+    await user.click(screen.getByRole('button', { name: 'Oldest first' }));
+    expect(api.bodies['PATCH /api/me/settings']).toEqual({ appearance: { lastMarksOrder: 'oldest' } });
+    expect(screen.getByText(/always for the current quarter/)).toBeTruthy();
+  });
+
+  it('Timetable in a trimester school, and in a diary without terms (only the order is left)', async () => {
+    fakeApi({ signedIn: true, terms: 'trimester' });
+    const { unmount } = render(<App at="/more/look" />);
+    expect(await screen.findByRole('button', { name: 'This trimester only' })).toBeTruthy();
+    unmount();
+    fakeApi({ signedIn: true, terms: 'none' });
+    render(<App at="/more/look" />);
+    expect(await screen.findByRole('button', { name: 'Oldest first' })).toBeTruthy();
+    expect(screen.queryByText('Last marks under a lesson')).toBeNull();
+    expect(screen.queryByText(/always for the current/)).toBeNull();
+  });
+
   it('without a picked child there is no subject list', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/more/look" />);

@@ -4,8 +4,22 @@ import type { Term } from '../model/schemas';
 import { addDays, daysBetween, weekStartOf, weekdayOf } from './dates';
 import { availableKinds, listInstances, periodInstance, previousInstance, trendBuckets } from './periods';
 import type { PeriodContext } from './periods';
-import { compareSubjects, comparePeriods, movers, periodStats, sortSubjects, trendOf } from './stats';
+import { averageBefore, compareSubjects, comparePeriods, movers, periodStats, sortSubjects, trendOf } from './stats';
 import type { MarkFact } from './stats';
+
+describe('averageBefore (the average under a lesson, design.md 5.5)', () => {
+  const f = (date: string, v: number): MarkFact => ({ date, subjectId: 'alg', values: [v] });
+  const marks = [f('2026-10-20', 7), f('2026-11-10', 9), f('2026-11-12', 6), f('2026-11-20', 10)];
+  const term2 = { from: '2026-11-09', to: '2026-12-24' };
+  it('the term’s marks before the lesson day, as the subject screen’s periodStats counts them', () => {
+    expect(averageBefore(by10, marks, term2, '2026-11-20')).toBe(7.5);
+    expect(averageBefore(by10, marks, term2, '2026-12-01')).toBe(periodStats(by10, marks, term2).average);
+  });
+  it('null with no marks in the term yet, also on its first day', () => {
+    expect(averageBefore(by10, marks, term2, '2026-11-10')).toBeNull();
+    expect(averageBefore(by10, marks, term2, '2026-11-09')).toBeNull();
+  });
+});
 
 const term = (index: number, start: string, end: string): Term => ({
   externalId: `t${index}`,

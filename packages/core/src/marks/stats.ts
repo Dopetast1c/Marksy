@@ -3,7 +3,7 @@ import type { Weighted } from '../grading/scale';
 import { roundHalfUp } from '../grading/round';
 import type { BandRole, GradingScale } from '../grading/types';
 import type { DateRange, ISODate } from '../model/schemas';
-import { inRange } from './dates';
+import { addDays, inRange } from './dates';
 
 // Period statistics and the comparison model (docs/design.md 6.1). Missing data is a state, never a zero: an average
 // over no marks is null, and an arrow needs two real averages.
@@ -33,6 +33,20 @@ export function periodStats(scale: GradingScale, marks: readonly MarkFact[], ran
     }
   }
   return { average: average(scale, inP), ...sumCount(inP), bands };
+}
+
+/**
+ * A period's average as of the start of a day: its marks dated before `day` (the facts under a lesson, design.md 5.5).
+ * The same periodStats the subject screen's term average uses, so the two always agree; null with no marks yet.
+ */
+export function averageBefore(
+  scale: GradingScale,
+  marks: readonly MarkFact[],
+  range: DateRange,
+  day: ISODate,
+): number | null {
+  const to = addDays(day, -1) < range.to ? addDays(day, -1) : range.to;
+  return to < range.from ? null : periodStats(scale, marks, { from: range.from, to }).average;
 }
 
 export type Trend = 'up' | 'down' | 'flat';

@@ -284,6 +284,10 @@ export interface paths {
                             opacity?: number;
                             /** @enum {string} */
                             font?: "manrope" | "nunito" | "ptsans" | "inter" | "rubik";
+                            /** @enum {string} */
+                            lastMarksScope?: "year" | "term";
+                            /** @enum {string} */
+                            lastMarksOrder?: "newest" | "oldest";
                         };
                     };
                 };
@@ -4854,6 +4858,10 @@ export interface components {
             opacity: number;
             /** @enum {string} */
             font: "manrope" | "nunito" | "ptsans" | "inter" | "rubik";
+            /** @enum {string} */
+            lastMarksScope: "year" | "term";
+            /** @enum {string} */
+            lastMarksOrder: "newest" | "oldest";
             hasOwnWallpaper: boolean;
             wallpaperVersion: string | null;
         };
@@ -5284,6 +5292,7 @@ export interface components {
             kind: "quarter" | "trimester" | "semester" | "other";
             index: number;
             label: string;
+            shortLabel: string | null;
             from: string;
             to: string;
         };
@@ -5309,6 +5318,8 @@ export interface components {
             postedOn: string | null;
             /** @enum {string|null} */
             source: "api" | "manual" | null;
+            forecast: number | null;
+            projected: boolean;
         };
         Hint: {
             rule: string;
@@ -5463,8 +5474,21 @@ export interface components {
                 lessons: (components["schemas"]["Lesson"] & {
                     notes: {
                         facts: {
+                            term: {
+                                /** @enum {string} */
+                                kind: "quarter" | "trimester" | "semester" | "other";
+                                index: number;
+                                shortLabel: string | null;
+                            } | null;
                             average: number | null;
-                            last: components["schemas"]["MarkChip"][];
+                            last: (components["schemas"]["MarkChip"] & {
+                                term: {
+                                    /** @enum {string} */
+                                    kind: "quarter" | "trimester" | "semester" | "other";
+                                    index: number;
+                                    shortLabel: string | null;
+                                } | null;
+                            })[];
                             lastDate: string;
                             since: number;
                         } | null;

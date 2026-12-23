@@ -27,7 +27,7 @@ const CASES = [
     subj: '7,5',
     subjWas: 'было 8,5',
     need: 'нужен 7,5',
-    live: '6,4',
+    live: '≈6,0',
     ev: '6,0',
   },
   {
@@ -37,7 +37,7 @@ const CASES = [
     subj: '7.5',
     subjWas: 'was 8.5',
     need: 'needs 7.5',
-    live: '6.4',
+    live: '≈6.0',
     ev: '6.0',
   },
 ] as const;

@@ -49,6 +49,11 @@ export const term = z.object({
   kind: termKind,
   index: z.number().int().min(1),
   label: z.string(),
+  /**
+   * The system's own short name of the term ("Q1"), when it has one: it wins over the app's ordinal plus the kind's
+   * short word ("I qtr", period.termShortN.*) where the term is named in little room (the capsule of earlier marks)
+   */
+  shortLabel: z.string().optional(),
   start: isoDate,
   end: isoDate,
   /** The system's own remark about this term (dates that differ for some grades), shown as it is, never parsed */

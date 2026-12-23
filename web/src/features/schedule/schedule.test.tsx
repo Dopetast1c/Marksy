@@ -37,7 +37,11 @@ describe('Timetable', () => {
     expect(within(attention).getByText('topic: К/р №2 по теме «Сила тока»')).toBeTruthy();
     // the notes of an upcoming lesson: subgroup, facts, signal; the tip with the action first
     expect(screen.getByText('room 206 · 2-я подгруппа')).toBeTruthy();
-    expect(screen.getByText('Average mark:')).toBeTruthy();
+    // the average of the quarter that holds the lesson (D65)
+    expect(screen.getByText('Average for the quarter:')).toBeTruthy();
+    // the last marks, newest first by default; the first quarter's mark in its capsule, named before its marks
+    const capsule = document.querySelector('[data-earlier-term="1"]')!;
+    expect(capsule.textContent).toBe('Qtr IQuarter I8');
     expect(screen.getByText('No mark for a while, may be asked')).toBeTruthy();
     expect(screen.getByText('5 lessons without a mark; a chance to volunteer', { exact: false })).toBeTruthy();
     expect(screen.getByText('Last mark: 14 Oct, 5 lessons ago')).toBeTruthy();
@@ -45,6 +49,63 @@ describe('Timetable', () => {
     expect(screen.getByText('No marks in this subject this year yet')).toBeTruthy();
     expect(screen.getByText('Lab work')).toBeTruthy();
     expect(menuButtons()).toHaveLength(2);
+  });
+
+  it('the last marks follow the viewer’s own order and scope (D65)', async () => {
+    fakeApi({ signedIn: true, appearance: { lastMarksOrder: 'oldest' } });
+    const { unmount } = render(<App at={tomorrow} />);
+    const last = (await screen.findByText('Last marks:')).parentElement!;
+    // oldest first: the first quarter's capsule, then this quarter's 6 and 9
+    expect(last.textContent).toBe('Last marks:Qtr IQuarter I869');
+    unmount();
+
+    fakeApi({ signedIn: true, appearance: { lastMarksScope: 'term' } });
+    render(<App at={tomorrow} />);
+    const own = (await screen.findByText('Last marks:')).parentElement!;
+    expect(own.textContent).toBe('Last marks:96');
+    expect(document.querySelector('[data-earlier-term]')).toBeNull();
+  });
+
+  it('this term only with no marks in it: the average says so and the last marks are not shown', async () => {
+    const q = (index: number) => ({ kind: 'quarter', index, shortLabel: null });
+    const chip = (id: string, raw: string) => ({
+      id,
+      values: [Number(raw)],
+      raw,
+      kind: 'numeric',
+      band: 'good',
+      term: q(1),
+    });
+    const lessonFacts = {
+      term: q(2),
+      average: null,
+      last: [chip('a', '7'), chip('b', '8')],
+      lastDate: '2026-10-14',
+      since: 3,
+    };
+    fakeApi({ signedIn: true, appearance: { lastMarksScope: 'term' }, lessonFacts });
+    const { unmount } = render(<App at={tomorrow} />);
+    expect(await screen.findByText('No marks in this quarter yet')).toBeTruthy();
+    expect(screen.queryByText('Last marks:')).toBeNull();
+    // the last mark and the lessons since ignore the scope
+    expect(screen.getByText('Last mark: 14 Oct, 3 lessons ago')).toBeTruthy();
+    unmount();
+    // the school year: the earlier quarter's marks in their capsule
+    fakeApi({ signedIn: true, lessonFacts });
+    render(<App at={tomorrow} />);
+    expect(await screen.findByText('Last marks:')).toBeTruthy();
+    expect(document.querySelector('[data-earlier-term="1"]')).toBeTruthy();
+  });
+
+  it('the words follow the school’s own periods: a trimester, a diary without terms', async () => {
+    const base = { average: 8.5, last: [], lastDate: '2026-10-14', since: 1 };
+    fakeApi({ signedIn: true, lessonFacts: { ...base, term: { kind: 'trimester', index: 1, shortLabel: null } } });
+    const { unmount } = render(<App at={tomorrow} />);
+    expect(await screen.findByText('Average for the trimester:')).toBeTruthy();
+    unmount();
+    fakeApi({ signedIn: true, lessonFacts: { ...base, term: null } });
+    render(<App at={tomorrow} />);
+    expect(await screen.findByText('Average for the school year:')).toBeTruthy();
   });
 
   it('a day that has passed keeps only the mark, the absence, the teacher’s comment and the tags; no ⋯ menu', async () => {
@@ -58,7 +119,7 @@ describe('Timetable', () => {
     expect(screen.getByText('Сочинение')).toBeTruthy();
     expect(screen.getByText('Написать сочинение', { exact: false })).toBeTruthy();
     expect(screen.queryByText(/^Set: /)).toBeNull();
-    expect(screen.queryByText('Average mark:')).toBeNull();
+    expect(screen.queryByText('Average for the quarter:')).toBeNull();
     expect(menuButtons()).toHaveLength(0);
     // no "ready N of M" (schedule.ready): nothing is ahead
     expect(screen.queryByText(/ready \d of/)).toBeNull();

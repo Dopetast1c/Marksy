@@ -38,7 +38,7 @@ import type { ProviderManifest } from '@marksy/core';
 import { notifyAdmins } from '../notify/admin';
 import { insertDemoDiaries } from './demo-sync';
 import type { DemoDiaryChild } from './demo-sync';
-import type { SeedCalendar, SeedStudent } from '@marksy/demo-diary';
+import type { SeedCalendar, SeedStudent, SeedTermKind } from '@marksy/demo-diary';
 
 // `pnpm db:seed [--reset]`: the fictional demo family (docs/build-plan.md M3, M3a, "Data for testing"), matching the
 // prototype: Milena in grade 7 on the fictional demo-full diary with her bells, subgroups, teachers and rooms; Mark in
@@ -114,17 +114,22 @@ export async function removeDemoFamilies(tx: Tx): Promise<void> {
   await tx.delete(users).where(inArray(users.login, Object.values(DEMO_LOGINS)));
 }
 
-export async function seedDemo(db: Db, opts: { reset?: boolean; now?: Date } = {}): Promise<SeedResult> {
+export async function seedDemo(
+  db: Db,
+  opts: { reset?: boolean; now?: Date; termKind?: SeedTermKind } = {},
+): Promise<SeedResult> {
   const existing = await demoFamilyId(db);
   if (existing && !opts.reset) return { created: false, familyId: existing, counts: {} };
   const manifests = { k: getProvider(DEMO_PROVIDERS.k)!.manifest, m: getProvider(DEMO_PROVIDERS.m)!.manifest };
   const tz = manifests.k.timezone;
   const now = opts.now ?? new Date();
   const today = localTime(now, tz).date;
-  // each child's own calendar: the February week is a holiday for grades 1 and 2 only
+  // each child's own calendar: the February week is a holiday for grades 1 and 2 only. Each school divides its year
+  // its own way (D65): Milena's quarters (or the kind --terms asks for, to see the screens at a trimester school),
+  // Mark's school on demo-lite trimesters, as its fixtures
   const calendars = {
-    k: seedCalendar(today, manifests.k.calendar.schoolDays, 7),
-    m: seedCalendar(today, manifests.m.calendar.schoolDays, 1),
+    k: seedCalendar(today, manifests.k.calendar.schoolDays, 7, opts.termKind ?? 'quarter'),
+    m: seedCalendar(today, manifests.m.calendar.schoolDays, 1, 'trimester'),
   };
   const kids = [generateGrade7(today, calendars.k), generateGrade1(today, calendars.m)];
   const passwordHash = await hashPassword(DEMO_PASSWORD);
@@ -272,8 +277,8 @@ async function insertStudent(
     .values(
       cal.terms.map((t) => ({
         schoolYearId: yearId,
-        externalId: `q${t.index}`,
-        kind: 'quarter' as const,
+        externalId: `${cal.kind[0]}${t.index}`,
+        kind: cal.kind,
         index: t.index,
         label: String(t.index),
         startDate: t.start,

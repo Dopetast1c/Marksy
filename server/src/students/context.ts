@@ -120,7 +120,7 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
     userId: m.userId,
     role: m.role,
     manifest,
-    caps: manifest.capabilities,
+    caps: schoolCaps(manifest.capabilities, termRows),
     scale,
     rules,
     timezone,
@@ -146,10 +146,25 @@ export const termOf = (t: TermRow): Term => ({
   kind: t.kind,
   index: t.index,
   label: t.label,
+  ...(t.shortLabel && { shortLabel: t.shortLabel }),
   start: t.startDate,
   end: t.endDate,
   ...(t.note && { note: t.note }),
 });
+
+/**
+ * The capabilities of this child's school: the provider's, with the kind of term the school's own calendar uses once
+ * it is read. Periods are the school's own (ux-principles D65): one diary system may serve schools with quarters and
+ * schools with trimesters, so Term.kind wins over the manifest's capabilities.terms; a diary without terms stays none.
+ */
+export function schoolCaps(caps: Capabilities, termRows: readonly Pick<TermRow, 'kind'>[]): Capabilities {
+  return caps.terms === 'none' || !termRows.length ? caps : { ...caps, terms: termRows[0]!.kind };
+}
+
+/** The kind of term of a child's current school year, as schoolCaps needs it for GET /api/auth/me */
+export async function schoolTermRows(db: Db, studentId: string, today: ISODate) {
+  return (await calendarOf(db, studentId, today)).termRows;
+}
 
 async function calendarOf(db: Db, studentId: string, today: ISODate) {
   const years = await db

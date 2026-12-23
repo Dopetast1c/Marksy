@@ -1,4 +1,4 @@
-import { estimateYear, periodStats } from '@marksy/core';
+import { periodStats, projectFinal, projectYear } from '@marksy/core';
 import type { ISODate, MarkFact } from '@marksy/core';
 import { and, desc, eq, isNull, lt } from 'drizzle-orm';
 import type { Db } from '../db/client';
@@ -39,6 +39,7 @@ export const termRef = (t: TermRow) => ({
   kind: t.kind,
   index: t.index,
   label: t.label,
+  shortLabel: t.shortLabel,
   from: t.startDate,
   to: t.endDate,
 });
@@ -100,11 +101,35 @@ export async function lastYearFinals(db: Db, ctx: ChildContext) {
 }
 
 export type FinalCell =
-  | { kind: 'final'; raw: string; value: number | null; postedOn: ISODate | null; source: 'api' | 'manual' }
-  | { kind: 'running'; raw: null; value: number; postedOn: null; source: null }
-  | { kind: 'none'; raw: null; value: null; postedOn: null; source: null };
+  | {
+      kind: 'final';
+      raw: string;
+      value: number | null;
+      postedOn: ISODate | null;
+      source: 'api' | 'manual';
+      forecast: null;
+      projected: false;
+    }
+  | {
+      kind: 'running';
+      raw: null;
+      value: number;
+      postedOn: null;
+      source: null;
+      forecast: number | null;
+      projected: boolean;
+    }
+  | { kind: 'none'; raw: null; value: null; postedOn: null; source: null; forecast: null; projected: false };
 
-const NONE: FinalCell = { kind: 'none', raw: null, value: null, postedOn: null, source: null };
+const NONE: FinalCell = {
+  kind: 'none',
+  raw: null,
+  value: null,
+  postedOn: null,
+  source: null,
+  forecast: null,
+  projected: false,
+};
 
 const posted = (f: FinalRow, timezone: string): FinalCell => ({
   kind: 'final',
@@ -112,9 +137,24 @@ const posted = (f: FinalRow, timezone: string): FinalCell => ({
   value: f.mark,
   postedOn: postedOn(f, timezone),
   source: f.source,
+  forecast: null,
+  projected: false,
 });
 
-/** A term cell of one subject: the posted final, else the running average of the term so far, a dash for a future term */
+/** The average of a term that has started, over all its marks so far (the subject screen's term average) */
+function termAverage(ctx: ChildContext, facts: readonly MarkFact[], subjectId: string, t: TermRow): number | null {
+  if (t.startDate > ctx.today || !ctx.scale) return null;
+  return periodStats(
+    ctx.scale,
+    facts.filter((m) => m.subjectId === subjectId),
+    { from: t.startDate, to: t.endDate < ctx.today ? t.endDate : ctx.today },
+  ).average;
+}
+
+/**
+ * A term cell of one subject: the posted final; else, once the term has marks, its average so far with the final it
+ * rounds to as a forecast (6.2; none where the final rule is not arithmetic); a dash for a term without marks
+ */
 export function termCell(
   ctx: ChildContext,
   finals: readonly FinalRow[],
@@ -124,18 +164,24 @@ export function termCell(
 ): FinalCell {
   const f = finals.find((x) => x.subjectId === subjectId && x.periodId === t.id);
   if (f) return posted(f, ctx.timezone);
-  if (t.startDate > ctx.today || !ctx.scale) return NONE;
-  const avg = periodStats(
-    ctx.scale,
-    facts.filter((m) => m.subjectId === subjectId),
-    { from: t.startDate, to: t.endDate < ctx.today ? t.endDate : ctx.today },
-  ).average;
-  return avg == null ? NONE : { kind: 'running', raw: null, value: avg, postedOn: null, source: null };
+  const avg = termAverage(ctx, facts, subjectId, t);
+  if (avg == null || !ctx.scale) return NONE;
+  const forecast = projectFinal(ctx.scale, avg);
+  return {
+    kind: 'running',
+    raw: null,
+    value: avg,
+    postedOn: null,
+    source: null,
+    forecast,
+    projected: forecast != null,
+  };
 }
 
 /**
  * The year cell: the teacher's year final, framed, only when the diary has it; until then the scale's year rule over
- * what is posted (by-10: the mean of the term finals so far), in italics as a calculation; a dash before the first one.
+ * every term that has a final or marks (projectYear, 6.2: a posted final as posted, a term without one by the final
+ * its average rounds to, marked as a forecast), in italics as a calculation; a dash while no term has either.
  */
 export function yearCell(
   ctx: ChildContext,
@@ -146,16 +192,25 @@ export function yearCell(
   const f = finals.find((x) => x.subjectId === subjectId && x.periodId === null);
   if (f) return posted(f, ctx.timezone);
   if (!ctx.scale) return NONE;
-  const termFinals = ctx.termRows
-    .map((t) => finals.find((x) => x.subjectId === subjectId && x.periodId === t.id)?.mark)
-    .filter((v): v is number => v != null);
-  const v = estimateYear(
+  const y = projectYear(
     ctx.scale,
-    termFinals,
+    ctx.termRows.map((t) => {
+      const final = finals.find((x) => x.subjectId === subjectId && x.periodId === t.id);
+      return final
+        ? { posted: final.mark, average: null }
+        : { posted: null, average: termAverage(ctx, facts, subjectId, t) };
+    }),
     facts.filter((m) => m.subjectId === subjectId),
   );
-  // a rule over marks still needs a posted term final first: the year value is never a guess from nothing
-  return v == null || !termFinals.length
+  return y.value == null
     ? NONE
-    : { kind: 'running', raw: null, value: v, postedOn: null, source: null };
+    : {
+        kind: 'running',
+        raw: null,
+        value: y.value,
+        postedOn: null,
+        source: null,
+        forecast: null,
+        projected: y.projected,
+      };
 }

@@ -77,6 +77,8 @@ export interface SeedCalendar {
   /** The demo provider's school weekdays (manifest.calendar.schoolDays) */
   schoolDays: readonly number[];
   year: { label: string; start: ISODate; end: ISODate };
+  /** How the school divides its year: quarters here, trimesters or halves at other schools (ux-principles D65) */
+  kind: SeedTermKind;
   terms: { index: number; start: ISODate; end: ISODate; note?: string }[];
   /** the kind names them in the app ("Autumn holidays", holiday.name.autumn), as a real diary's type would */
   holidays: (DateRange & { kind: HolidayKind; note?: string })[];
@@ -85,12 +87,21 @@ export interface SeedCalendar {
 /** Grades with the extra February week (as the Belarusian calendar has it, api-spec 6.4) */
 const LAST_GRADE_WITH_EXTRA_HOLIDAYS = 2;
 
+/** The term kinds the fictional school can be seeded with (`pnpm db:seed --terms <kind>`) */
+export type SeedTermKind = 'quarter' | 'trimester' | 'semester';
+export const SEED_TERM_KINDS: readonly SeedTermKind[] = ['quarter', 'trimester', 'semester'];
+
 /**
  * The child's school year containing today (in summer: the one that just ended): quarters and breaks as in the
- * prototype's CALENDAR. The February week is a holiday only for grades 1 and 2; remarks the diary cannot apply to the
- * dates travel as notes.
+ * prototype's CALENDAR, or trimesters or halves over the same breaks. The February week is a holiday only for grades 1
+ * and 2; remarks the diary cannot apply to the dates travel as notes.
  */
-export function seedCalendar(today: ISODate, schoolDays: readonly number[], grade: number): SeedCalendar {
+export function seedCalendar(
+  today: ISODate,
+  schoolDays: readonly number[],
+  grade: number,
+  kind: SeedTermKind = 'quarter',
+): SeedCalendar {
   const y = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 8 ? 1 : 0);
   const n = y + 1;
   const holidays: SeedCalendar['holidays'] = [
@@ -102,15 +113,29 @@ export function seedCalendar(today: ISODate, schoolDays: readonly number[], grad
   if (grade <= LAST_GRADE_WITH_EXTRA_HOLIDAYS) {
     holidays.push({ kind: 'additional', from: `${n}-02-15`, to: `${n}-02-21` });
   }
-  return {
-    schoolDays,
-    year: { label: `${y}-${n}`, start: `${y}-09-01`, end: `${n}-05-31` },
-    terms: [
+  const terms: Record<SeedTermKind, SeedCalendar['terms']> = {
+    quarter: [
       { index: 1, start: `${y}-09-01`, end: `${y}-10-31` },
       { index: 2, start: `${y}-11-09`, end: `${y}-12-24` },
       { index: 3, start: `${n}-01-11`, end: `${n}-03-20` },
       { index: 4, start: `${n}-03-29`, end: `${n}-05-31`, note: `Для 9 и 11 классов: с 30.03.${n} по 25.05.${n}.` },
     ],
+    trimester: [
+      { index: 1, start: `${y}-09-01`, end: `${y}-11-30` },
+      // to the last day of February, 29 in a leap year
+      { index: 2, start: `${y}-12-01`, end: `${n}-02-${new Date(Date.UTC(n, 2, 0)).getUTCDate()}` },
+      { index: 3, start: `${n}-03-01`, end: `${n}-05-31` },
+    ],
+    semester: [
+      { index: 1, start: `${y}-09-01`, end: `${y}-12-24` },
+      { index: 2, start: `${n}-01-11`, end: `${n}-05-31` },
+    ],
+  };
+  return {
+    schoolDays,
+    year: { label: `${y}-${n}`, start: `${y}-09-01`, end: `${n}-05-31` },
+    kind,
+    terms: terms[kind],
     holidays: holidays.sort((a, b) => a.from.localeCompare(b.from)),
   };
 }

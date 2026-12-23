@@ -10,6 +10,7 @@ import type {
   LessonType,
   Mark,
   Subject,
+  TermKind,
   WeekTemplate,
   WorkType,
 } from '@marksy/core';
@@ -50,16 +51,26 @@ export function mapAccount(p: ProfileResponse): AccountInfo {
 
 const remark = (r: string | undefined) => (r?.trim() ? { note: r.trim() } : {});
 
+/** The demo diary's period kinds: schools divide the year their own way, so the kind travels with every term */
+const TERM_KINDS: Record<string, TermKind> = {
+  QUARTER: 'quarter',
+  TRIMESTER: 'trimester',
+  HALF: 'semester',
+  TERM: 'other',
+};
+
 export function mapCalendar(y: YearResponse, check: DriftCheck): Calendar {
   return {
     schoolYear: { externalId: y.year.code, label: y.year.title, start: y.year.from, end: y.year.till },
     terms: y.periods
-      .filter((p) => check.known(p.kind, ['QUARTER'], 'periods[].kind'))
+      .filter((p) => check.known(p.kind, Object.keys(TERM_KINDS), 'periods[].kind'))
       .map((p) => ({
         externalId: p.code,
-        kind: 'quarter' as const,
+        kind: TERM_KINDS[p.kind]!,
         index: p.n,
         label: String(p.n),
+        // the school's own short name wins over the app's ordinal and kind
+        ...(p.short?.trim() && { shortLabel: p.short.trim() }),
         start: p.from,
         end: p.till,
         ...remark(p.remark),

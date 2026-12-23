@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { registry } from '../openapi';
 
 // Appearance (look.title; docs/design.md 5.6a, D46): personal, stored per user (users.settings.appearance) and applied on every
-// device the person signs in on. A palette changes only the page background and the accent; band, severity and subject
-// colours never follow it. The ids are those of docs/tokens.json (palette, wallpaper.ids, font.bodyOptions); a test
+// device the person signs in on, with the Timetable display (look.schedule: which last marks and in what order; D65). A
+// palette changes only the page background and the accent; band, severity and subject colours never follow it. The ids are those of docs/tokens.json (palette, wallpaper.ids, font.bodyOptions); a test
 // keeps the two in step.
 
 export const PALETTES = ['sea', 'forest', 'sky', 'plum', 'berry', 'amber', 'mint', 'graphite'] as const;
@@ -22,6 +22,13 @@ export const appearanceOut = registry.register(
     /** how much the wallpaper shows, 10 to 100 (%) */
     opacity: z.number().int().min(10).max(100),
     font: z.enum(FONTS),
+    /**
+     * Timetable (look.schedule, 5.5): the last marks under a lesson over the school year (an earlier term's marks in a
+     * capsule with its name) or over the current term only. Personal: two people in one family may choose differently.
+     */
+    lastMarksScope: z.enum(['year', 'term']),
+    /** Timetable: the order of those marks, newest first (the default for everyone) or oldest first */
+    lastMarksOrder: z.enum(['newest', 'oldest']),
     /** the person has uploaded a picture of their own */
     hasOwnWallpaper: z.boolean(),
     /** changes with every new picture: GET /api/me/wallpaper?v=… shows the new one at once, never a cached old one */
@@ -33,7 +40,10 @@ export type Appearance = z.infer<typeof appearanceOut>;
 /** What PATCH /api/me/settings accepts: any part of it */
 export const appearanceIn = appearanceOut.omit({ hasOwnWallpaper: true, wallpaperVersion: true }).partial();
 
-/** A new user and the login screen: light, the sea palette, Manrope, wallpaper at 35 % (tokens: wallpaper.defaultOpacity) */
+/**
+ * A new user and the login screen: light, the sea palette, Manrope, wallpaper at 35 % (tokens: wallpaper.defaultOpacity);
+ * the last marks under a lesson over the school year, newest first (for existing users too: the order changed on purpose)
+ */
 export const DEFAULT_APPEARANCE: Omit<Appearance, 'hasOwnWallpaper' | 'wallpaperVersion'> = {
   theme: 'light',
   background: 'color',
@@ -41,6 +51,8 @@ export const DEFAULT_APPEARANCE: Omit<Appearance, 'hasOwnWallpaper' | 'wallpaper
   wallpaper: 'cell',
   opacity: 35,
   font: 'manrope',
+  lastMarksScope: 'year',
+  lastMarksOrder: 'newest',
 };
 
 /** The stored settings as the app gets them: unknown or old values fall back to the defaults, one by one */

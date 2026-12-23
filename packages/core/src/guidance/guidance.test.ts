@@ -129,7 +129,7 @@ describe('subject hints', () => {
 
 describe('lesson hints', () => {
   const r = defaultFamilyRules(by10);
-  const base = { scale: by10, rules: r, caps };
+  const base = { scale: by10, rules: r, caps, scope: 'quarter' as const };
   const marks = [
     m('2026-10-05', 6, { workType: 'homework' }),
     m('2026-10-06', 5, { comment: 'Redo', workType: 'homework' }),
@@ -160,5 +160,20 @@ describe('lesson hints', () => {
     expect(lessonHint({ ...base, lesson: lesson('a', today, { isTest: true }), termMarks: [] })).toBeNull();
     const h = lessonHint({ ...base, lesson: lesson('a', today, { isTest: true }), termMarks: marks });
     expect(topHints([null, h, h, h, h])).toHaveLength(3);
+  });
+
+  it('the average it quotes is named after the school’s term, or the year without terms', () => {
+    const test = lesson('a', today, { isTest: true });
+    expect(lessonHint({ ...base, lesson: test, termMarks: marks })?.fact.key).toBe('guidance.lessonTest.fact.quarter');
+    expect(lessonHint({ ...base, scope: 'trimester', lesson: test, termMarks: marks })?.fact.key).toBe(
+      'guidance.lessonTest.fact.trimester',
+    );
+    const risk = lessonHint({
+      ...base,
+      scope: 'year',
+      lesson: lesson('a', today, { hasHomework: true }),
+      termMarks: marks,
+    });
+    expect(risk?.fact).toEqual({ key: 'guidance.lessonRisk.fact.year', params: { termAverage: 5.5 } });
   });
 });

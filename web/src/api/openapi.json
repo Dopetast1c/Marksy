@@ -100,6 +100,20 @@
               "rubik"
             ]
           },
+          "lastMarksScope": {
+            "type": "string",
+            "enum": [
+              "year",
+              "term"
+            ]
+          },
+          "lastMarksOrder": {
+            "type": "string",
+            "enum": [
+              "newest",
+              "oldest"
+            ]
+          },
           "hasOwnWallpaper": {
             "type": "boolean"
           },
@@ -117,6 +131,8 @@
           "wallpaper",
           "opacity",
           "font",
+          "lastMarksScope",
+          "lastMarksOrder",
           "hasOwnWallpaper",
           "wallpaperVersion"
         ]
@@ -2166,6 +2182,12 @@
           "label": {
             "type": "string"
           },
+          "shortLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "from": {
             "type": "string"
           },
@@ -2178,6 +2200,7 @@
           "kind",
           "index",
           "label",
+          "shortLabel",
           "from",
           "to"
         ]
@@ -2286,6 +2309,15 @@
               "manual",
               null
             ]
+          },
+          "forecast": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "projected": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2293,7 +2325,9 @@
           "raw",
           "value",
           "postedOn",
-          "source"
+          "source",
+          "forecast",
+          "projected"
         ]
       },
       "Hint": {
@@ -3049,6 +3083,37 @@
                                   "null"
                                 ],
                                 "properties": {
+                                  "term": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "quarter",
+                                          "trimester",
+                                          "semester",
+                                          "other"
+                                        ]
+                                      },
+                                      "index": {
+                                        "type": "number"
+                                      },
+                                      "shortLabel": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "index",
+                                      "shortLabel"
+                                    ]
+                                  },
                                   "average": {
                                     "type": [
                                       "number",
@@ -3058,7 +3123,50 @@
                                   "last": {
                                     "type": "array",
                                     "items": {
-                                      "$ref": "#/components/schemas/MarkChip"
+                                      "allOf": [
+                                        {
+                                          "$ref": "#/components/schemas/MarkChip"
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "term": {
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ],
+                                              "properties": {
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "quarter",
+                                                    "trimester",
+                                                    "semester",
+                                                    "other"
+                                                  ]
+                                                },
+                                                "index": {
+                                                  "type": "number"
+                                                },
+                                                "shortLabel": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "kind",
+                                                "index",
+                                                "shortLabel"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "term"
+                                          ]
+                                        }
+                                      ]
                                     }
                                   },
                                   "lastDate": {
@@ -3069,6 +3177,7 @@
                                   }
                                 },
                                 "required": [
+                                  "term",
                                   "average",
                                   "last",
                                   "lastDate",
@@ -4051,6 +4160,20 @@
                           "ptsans",
                           "inter",
                           "rubik"
+                        ]
+                      },
+                      "lastMarksScope": {
+                        "type": "string",
+                        "enum": [
+                          "year",
+                          "term"
+                        ]
+                      },
+                      "lastMarksOrder": {
+                        "type": "string",
+                        "enum": [
+                          "newest",
+                          "oldest"
                         ]
                       }
                     }
