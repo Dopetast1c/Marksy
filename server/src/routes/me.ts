@@ -81,7 +81,12 @@ export async function visibleStudents(db: Db, userId: string, familyId: string) 
     .orderBy(asc(students.fullName));
 }
 
-export async function buildMe(db: Db, auth: Pick<Auth, 'userId' | 'familyId'>): Promise<z.infer<typeof meResponse>> {
+export async function buildMe(
+  db: Db,
+  auth: Pick<Auth, 'userId' | 'familyId'>,
+  /** the app's clock: which school year's terms name the periods */
+  now: Date = new Date(),
+): Promise<z.infer<typeof meResponse>> {
   const [user] = await db.select().from(users).where(eq(users.id, auth.userId));
   const [ownWallpaper] = await db
     .select({ id: userFiles.id })
@@ -113,7 +118,7 @@ export async function buildMe(db: Db, auth: Pick<Auth, 'userId' | 'familyId'>): 
       // the kind of term is the school's own (Term.kind), never assumed from the diary system
       capabilities: schoolCaps(
         manifest.capabilities,
-        await schoolTermRows(db, student.id, localTime(new Date(), timezone).date),
+        await schoolTermRows(db, student.id, localTime(now, timezone).date),
       ),
       gradingScale: await studentScale(db, student.id),
       avatar: avatarOf(student.avatar, student.id),

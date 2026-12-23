@@ -77,7 +77,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
         familyId: first?.familyId ?? null,
         userAgent: req.get('user-agent'),
       });
-      return buildMe(deps.db, { userId: user.id, familyId: first?.familyId ?? null });
+      return buildMe(deps.db, { userId: user.id, familyId: first?.familyId ?? null }, now());
     },
   );
 
@@ -107,7 +107,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
       access: 'session',
       response: meResponse,
     },
-    async (req) => buildMe(deps.db, authOf(req)),
+    async (req) => buildMe(deps.db, authOf(req), now()),
   );
 
   route(
@@ -130,7 +130,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
         .where(and(eq(memberships.userId, auth.userId), eq(memberships.familyId, body.familyId)));
       if (!m) throw new HttpError(404, 'not_found', 'You are not a member of that family');
       await deps.db.update(sessions).set({ familyId: body.familyId }).where(eq(sessions.id, auth.sessionId));
-      return buildMe(deps.db, { userId: auth.userId, familyId: body.familyId });
+      return buildMe(deps.db, { userId: auth.userId, familyId: body.familyId }, now());
     },
   );
 
@@ -158,7 +158,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
         }),
       };
       await deps.db.update(users).set({ settings }).where(eq(users.id, auth.userId));
-      return buildMe(deps.db, auth);
+      return buildMe(deps.db, auth, now());
     },
   );
 
@@ -191,7 +191,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
     async (req, { body }) => {
       const auth = authOf(req);
       if (Object.keys(body).length) await deps.db.update(users).set(body).where(eq(users.id, auth.userId));
-      return buildMe(deps.db, auth);
+      return buildMe(deps.db, auth, now());
     },
   );
 
@@ -248,7 +248,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
         userAgent: req.get('user-agent'),
       });
       return {
-        ...(await buildMe(deps.db, result)),
+        ...(await buildMe(deps.db, result, now())),
         connect: {
           accountId: result.accountId,
           matches: result.children.filter((c) => c.outcome === 'match').map((c) => ({ studentId: c.studentId })),
