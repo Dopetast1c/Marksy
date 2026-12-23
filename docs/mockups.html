@@ -492,6 +492,14 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
 .nline .nt.nc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; } .nline .nt.nc .chip.sm, .nline .nt.nc .l5 { vertical-align: baseline; margin: 0; }
 .nline.nc .ni { padding-top: 6px; }   /* centred on the first (chip-high) line, also when chips wrap */ .nline .nt.nc .l5 { display: inline-flex; align-items: center; }
 .nline .l5 { display: inline-flex; gap: 3px; vertical-align: -4px; } .nline .l5 .chip.sm { min-width: 20px; height: 20px; font-size: 11px; border-radius: 6px; }
+/* Last marks across a period boundary (design.md 5.5): the marks of an earlier period sit together in a soft capsule that
+   starts with the period's short name ("I ч."), their colours muted but the numbers fully readable; the capsule and its
+   label carry the meaning, not the colour alone. Not the outlined (ghost) chip, which means a changed or removed mark. */
+.l5 { align-items: center; }
+.l5 .tprev { display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px 2px 6px; border-radius: 8px; background: var(--surface2); box-shadow: inset 0 0 0 1px var(--line); }
+.l5 .tprev .chip { filter: saturate(.25); opacity: .8; }
+.l5 .tlab { font-size: 10.5px; font-weight: 700; color: var(--ink3); white-space: nowrap; margin-right: 2px; }
+.l5 .tdiv { width: 3px; flex: none; }
 .nline .bandv { font-size: 13.5px; } .nline .bandv.critical { color: var(--band-critical-fg); } .nline .bandv.low { color: var(--band-low-fg); } .nline .bandv.good { color: var(--band-good-fg); } .nline .bandv.top { color: var(--band-top-fg-text); }
 .planrow .pi { display: inline-grid; vertical-align: -3px; margin-right: 6px; color: var(--ink3); } .planrow .pi svg { width: 15px; height: 15px; }
 .look-split .fnote.sev-call .fbar { background: var(--accent); }
@@ -702,6 +710,16 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
         <button data-cal="mon-satsun" aria-pressed="true">Пн · сб-вс</button>
         <button data-cal="sun-frisat" aria-pressed="false">Вс · пт-сб</button>
       </div>
+    </div>
+    <div class="group">
+      <h2>Учебные периоды (демо)</h2>
+      <div class="toggle" id="periodToggle" style="flex-wrap:wrap">
+        <button data-period-demo="none" aria-pressed="true">Идёт I четверть</button>
+        <button data-period-demo="quarter" aria-pressed="false">II четверть с 8 окт</button>
+        <button data-period-demo="trimester" aria-pressed="false">II триместр с 8 окт</button>
+        <button data-period-demo="half" aria-pressed="false">II полугодие с 8 окт</button>
+      </div>
+      <span class="small muted" style="display:block;margin-top:4px">Меняет только пометки под уроками в Расписании: средняя за период и граница периодов в «Последних оценках».</span>
     </div>
     <div class="group">
       <h2>Итоги I четверти (демо)</h2>
@@ -1233,7 +1251,7 @@ function reachedAverage(a, need) { return SCALE.higher ? a >= need : a <= need; 
 function keepMark(need, sum, count) { const raw = need * (count + 1) - sum; const v = SCALE.higher ? Math.ceil(raw / SCALE.step) * SCALE.step : Math.floor(raw / SCALE.step) * SCALE.step; return Math.max(SCALE.min, Math.min(SCALE.max, Math.round(v * 100) / 100)); }
 
 /* ---------- App state ---------- */
-const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
+const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, demoPeriod: 'none', lastOrder: 'new', lastScope: 'year', avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
 const SCREENS = [
   ['login', 'Вход'], ['connectMatch', 'Подключение: ребёнок уже в Marksy'], ['pick', 'С кого начнём'], ['home', 'Главная', 'tab'], ['marks', 'Оценки', 'tab'], ['events', 'Внимание'], ['inbox', 'Уведомления'], ['finals', 'Итоговые отметки'], ['subjects', 'Предметы', 'tab'], ['subject', 'Предмет'], ['lessons', 'Расписание', 'tab'], ['school', 'Школа'],
   ['more', 'Ещё', 'tab'], ['notifications', 'Настройки уведомлений'], ['alertEdit', 'Правило уведомления'], ['tags', 'Теги'], ['tagEdit', 'Тег'], ['look', 'Оформление'], ['study', 'Занятия'], ['family', 'Семья'], ['avatarEdit', 'Аватар'], ['sync', 'Синхронизация'],
@@ -1485,9 +1503,15 @@ function renderLook() {
       <div class="field"><label for="wallOp">Насколько видны обои</label><div class="range"><input type="range" id="wallOp" min="10" max="100" step="5" value="${L.wallOp}"><b id="wallOpV">${L.wallOp}%</b></div><span class="small muted">Карточки остаются сплошными, обои видны между ними. Своё фото хранится только у вас.</span></div>`}
     </div>
     <div class="card"><span class="label">Шрифт</span>${FONTS.map(([id, name, stack, note]) => `<button class="fontopt" data-font="${id}"><span class="fs" style="font-family:${stack.replace(/"/g, "'")}">Аа</span><span class="main"><b style="font-family:${stack.replace(/"/g, "'")}">${name}</b><span>${note}</span></span>${L.font === id ? `<span class="check">${ICONS.check}</span>` : ''}</button>`).join('')}</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <span class="label">Расписание</span>
+      <div class="field"><label>Последние оценки под уроком</label>${seg('lscope', [['year', 'За учебный год'], ['term', periodAt().k.only]], state.lastScope)}</div>
+      <div class="field"><label>Порядок оценок</label>${seg('lorder', [['old', 'Сначала старые'], ['new', 'Сначала новые']], state.lastOrder)}</div>
+      <span class="small muted">Средняя под уроком всегда за ${periodAt().k.cur}. Оценки прошлого периода собраны в плашку с его названием.</span>
+    </div>
     <div class="sect"><h2>Цвета предметов</h2><span class="muted small">${esc(cur().name)} · видят все в семье</span></div>
     <div class="list-card rows">${subs.map(x => `<button class="row" data-pick-color="${esc(x.name)}" style="${hueStyle(x.name)}"><span class="stripe subj"></span><span class="main"><span class="t">${esc(x.name)}</span><span class="s">${colorNameOf(x.name)}</span></span><span class="chev">${ICONS.chev}</span></button>`).join('')}</div>
-    <div class="note">Тема, фон и шрифт — ваши личные настройки: у ребёнка и у родителей они могут быть разными. Цвета предметов общие для семьи.</div>
+    <div class="note">Тема, фон, шрифт и вид расписания — ваши личные настройки: у ребёнка и у родителей они могут быть разными. Цвета предметов общие для семьи.</div>
   </div>`;
 }
 
@@ -2271,11 +2295,12 @@ function lessonHint(l) {
   if (cur().level <= 2) return null;
   const q = subjectStats(l.subjectId, 'quarter');
   if (!q.count) return null;
+  const pf = subjectFacts(l); const pa = pf && pf.avg != null ? pf.avg : q.average; // one average under a lesson: the period's
   const lastNum = q.marks.find(m => m.values.length);
-  if (hasTag(l, 'test')) return { cls: 'low', title: lastNum && lastNum.values.some(isCritical) ? 'Повторить к контрольной то, что не получилось' : 'Повторить к контрольной', detail: `средний по предмету ${fmtAvg(q.average)}, последняя оценка ${lastNum ? lastNum.raw : 'нет'}` };
+  if (hasTag(l, 'test')) return { cls: 'low', title: lastNum && lastNum.values.some(isCritical) ? 'Повторить к контрольной то, что не получилось' : 'Повторить к контрольной', detail: `средний за ${periodAt().k.acc} ${fmtAvg(pa)}, последняя оценка ${lastNum ? lastNum.raw : 'нет'}` };
   if (l.lessonType === 'LABORATORY_WORK' || l.lessonType === 'PRACTICAL_WORK') return { cls: 'ok', title: 'Подготовить тетрадь и повторить тему', detail: 'за такую работу оценку ставят почти всегда' };
   if (CAPS.comments && lastNum && lastNum.values.some(isCritical) && lastNum.comment) return { cls: 'critical', title: `В прошлый раз ${lastNum.raw}`, detail: lastNum.comment };
-  if (q.average != null && ['critical', 'low'].includes(band(q.average)) && l.homework) return { cls: 'low', title: 'Сделать д/з особенно внимательно', detail: `предмет в зоне риска, средний ${fmtAvg(q.average)}` };
+  if (pa != null && ['critical', 'low'].includes(band(pa)) && l.homework) return { cls: 'low', title: 'Сделать д/з особенно внимательно', detail: `предмет в зоне риска, средний за ${periodAt().k.acc} ${fmtAvg(pa)}` };
   const hw = workAvg(q.marks, m => m.workType === 'HOMEWORK');
   if (CAPS.workTypes && l.homework && hw.n >= 2 && ['critical', 'low'].includes(band(hw.a))) return { cls: 'low', title: 'Домашние здесь проверяют и оценивают', detail: `средний за д/з по предмету ${fmtAvg(hw.a)}` };
   return null;
@@ -2468,24 +2493,52 @@ function openHwSheet(l) {
    at that lesson under it; the card has a thick left border in the subject's colour and a soft tint of it; inside, the
    subject in bold, then the topic, then the homework in an inset block, watch lines and the hint; the ready tick at the
    right, and the whole card is its tap target. No lesson number: the order of the cards is the order of the day. */
-/* Subject facts for one lesson (design.md 5.5, пометки "факты"), as of the start of that lesson: the subject's average this
-   school year, the last five marks this school year (never mixed with last year), when the last mark was given and how
+/* Subject facts for one lesson (design.md 5.5, пометки "факты"), as of the start of that lesson: the subject's average in the
+   current school period, the last five marks this school year or this period (the viewer's choice; never mixed with last year), when the last mark was given and how
    many lessons of this subject have passed since. "Давно без оценки" is a family rule: after callAfter lessons without a
    mark (default 4) the row says the child may be called, or may volunteer. */
 const CALL_AFTER = 4;
 function noteHtml(x) { return `<${x.tick ? 'button' : 'div'} class="nline sev-${x.sev}${x.chips ? ' nc' : ''}"${x.tick ? ` data-subject="${x.subjectId}"` : ''}><span class="ni">${x.svg || NOTE_ICONS[x.icon]}</span><i class="fbar"></i><span class="nt${x.chips ? ' nc' : ''}">${x.html}</span>${x.tick ? '<span class="tick" title="Отметить сделанным">✓</span>' : ''}</${x.tick ? 'button' : 'div'}>`; }
+/* School periods are the school's own (design.md 6): quarters here, trimesters or halves elsewhere. Every word about a
+   period comes from its kind, never a hard-coded "четверть". The rail's "Учебные периоды (демо)" starts a second period on
+   8 Oct, so the marks before it belong to the first. */
+const PERIOD_KINDS = {
+  quarter: { acc: 'четверть', cur: 'текущую четверть', loc: 'этой четверти', short: 'ч.', only: 'Только эта четверть' },
+  trimester: { acc: 'триместр', cur: 'текущий триместр', loc: 'этом триместре', short: 'трим.', only: 'Только этот триместр' },
+  half: { acc: 'полугодие', cur: 'текущее полугодие', loc: 'этом полугодии', short: 'полуг.', only: 'Только это полугодие' },
+};
+const PERIOD_DEMO_START = new Date(2026, 9, 8);
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+function periodAt() {
+  const on = state.demoPeriod !== 'none';
+  const kind = on ? state.demoPeriod : 'quarter';
+  return { kind, k: PERIOD_KINDS[kind], start: on ? PERIOD_DEMO_START : Q1_START, num: on ? 2 : 1 };
+}
+// the average is the current period's only (all its marks up to the start of the lesson, as on the subject screen); the
+// chips follow the viewer's own settings in Оформление: this school year or the current period only, oldest or newest first
 function subjectFacts(l) {
   const d = data();
   const marks = d.marks.filter(m => m.subjectId === l.subjectId && m.values.length && m.date >= Q1_START && m.date < l.date).sort((a, b) => a.date - b.date);
   if (!marks.length) return null;
+  const p = periodAt();
+  const inPeriod = marks.filter(m => m.date >= p.start);
   const last = marks[marks.length - 1];
   const since = d.lessons.filter(x => x.subjectId === l.subjectId && x.date > last.date && x.date < l.date).length;
-  return { avg: avg(valuesOf(marks)), last5: marks.slice(-5), lastDate: last.date, since, count: marks.length };
+  const shown = (state.lastScope === 'term' ? inPeriod : marks).slice(-5);
+  return { avg: inPeriod.length ? avg(valuesOf(inPeriod)) : null, last5: shown, lastDate: last.date, since, count: marks.length, period: p };
+}
+function lastChips(f) {
+  const ord = a => state.lastOrder === 'new' ? [...a].reverse() : a;
+  const cur = f.last5.filter(m => m.date >= f.period.start), prev = f.last5.filter(m => m.date < f.period.start);
+  const c = ord(cur).map(m => chip(m, true)).join('');
+  const p = prev.length ? `<span class="tprev"><span class="tlab">${ROMAN[f.period.num - 1]} ${f.period.k.short}</span>${ord(prev).map(m => chip(m, true)).join('')}</span>` : '';
+  const div = c && p ? '<i class="tdiv" aria-hidden="true"></i>' : '';
+  return state.lastOrder === 'new' ? c + div + p : p + div + c;
 }
 function factsLine(f) {
   if (!f) return '<div class="facts muted">Оценок в этом году ещё нет</div>';
   const ago = f.since === 0 ? 'на прошлом уроке' : `${f.since} ${plural(f.since, 'урок', 'урока', 'уроков')} назад`;
-  return `<div class="facts"><div class="favg"><b class="${band(f.avg) || ''}">${fmtAvg(f.avg)}</b><span>средний</span></div><div class="flast"><span class="l5">${f.last5.map(m => chip(m, true)).join('')}</span><span>последняя ${fmtDay(f.lastDate).replace(/ (\S+)$/, (_, m) => ' ' + m.slice(0, 3))} · ${ago}</span></div></div>`;
+  return `<div class="facts"><div class="favg"><b class="${band(f.avg) || ''}">${f.avg != null ? fmtAvg(f.avg) : '–'}</b><span>за ${f.period.k.acc}</span></div><div class="flast"><span class="l5">${lastChips(f)}</span><span>последняя ${fmtDay(f.lastDate).replace(/ (\S+)$/, (_, m) => ' ' + m.slice(0, 3))} · ${ago}</span></div></div>`;
 }
 // "Now" of the demo is 19:12 on TODAY by default (the status bar); the rail's "Время (демо)" moves it within the day, so
 // «Сейчас» can be seen during a lesson, on a break, before and after lessons. A lesson has passed when it ended before now.
@@ -2556,13 +2609,13 @@ function lessonParts(l) {
   if (!LESSON_COMPACT && !w.dueHere.some(x => x.tag.id !== 'test')) { const h = state.guidance && (l.date > TODAY || sameDay(l.date, TODAY)) ? lessonHint(l) : null; if (h) lines.push({ sev: h.cls, icon: h.cls === 'critical' ? 'alert' : 'up', html: `<b>${h.title}</b> · ${h.detail}` }); }
   const full = !LESSON_COMPACT; // one view: the facts are always shown (D38), except where the screen already shows them
   const f = full ? subjectFacts(l) : null;
-  const lowAvg = f && ['critical', 'low'].includes(band(f.avg));
+  const lowAvg = f && f.avg != null && ['critical', 'low'].includes(band(f.avg));
   if (f && state.guidance && l.date >= TODAY && f.since >= CALL_AFTER) lines.push({ sev: lowAvg ? 'low' : 'call', icon: 'hand', html: `<b>${lowAvg ? 'Могут спросить, стоит подготовиться' : 'Давно без оценки, могут спросить'}</b> · ${f.since} ${plural(f.since, 'урок', 'урока', 'уроков')} без оценки${lowAvg ? '' : '; можно вызваться'}` });
   else if (f && state.guidance && l.date >= TODAY && lowAvg && !lines.some(x => x.sev === 'low' || x.sev === 'critical')) lines.push({ sev: 'low', icon: 'up', html: `<b>Нужно поднажать</b> · средний ${fmtAvg(f.avg)}` });
   if (full && f) {
     const ago = f.since === 0 ? 'на прошлом уроке' : `${f.since} ${plural(f.since, 'урок', 'урока', 'уроков')} назад`;
-    lines.push({ sev: 'info', icon: 'avg', html: `Средняя оценка: <b class="bandv ${band(f.avg) || ''}">${fmtAvg(f.avg)}</b>` });
-    lines.push({ sev: 'info', icon: 'marks', html: `Последние оценки: <span class="l5">${f.last5.map(m => chip(m, true)).join('')}</span>`, chips: true });
+    lines.push({ sev: 'info', icon: 'avg', html: f.avg != null ? `Средняя за ${f.period.k.acc}: <b class="bandv ${band(f.avg) || ''}">${fmtAvg(f.avg)}</b>` : `В ${f.period.k.loc} оценок пока нет` });
+    if (f.last5.length) lines.push({ sev: 'info', icon: 'marks', html: `Последние оценки: <span class="l5">${lastChips(f)}</span>`, chips: true });
     lines.push({ sev: 'info', icon: 'clock', html: `Последняя оценка: ${f.lastDate.getDate()} ${MONTHS_G[f.lastDate.getMonth()].slice(0, 3)}, ${ago}` });
   } else if (full && cur().level > 2) lines.push({ sev: 'info', icon: 'marks', html: 'Оценок по предмету в этом году ещё нет' });
   lines.forEach(x => { x.subjectId = l.subjectId; });
@@ -3194,6 +3247,7 @@ document.getElementById('railScreens').addEventListener('click', e => { const b 
 document.getElementById('roleToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.role = b.dataset.role; state.unpicked = false; ALERT_RULES = null; if (state.role === 'student') state.student = 'k'; if (['family', 'sync'].includes(state.screen)) state.screen = 'more'; render(); });
 document.getElementById('studentToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.student = b.dataset.student; state.unpicked = false; if (state.role === 'student' && state.student !== 'k') state.role = 'parent'; if (state.screen === 'subject') state.screen = 'home'; render(); });
 function renderCaps() { document.getElementById('capsToggle').innerHTML = Object.keys(CAPS).map(k => `<button data-cap="${k}" aria-pressed="${CAPS[k]}">${CAP_LABELS[k]}</button>`).join(''); }
+document.getElementById('periodToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.demoPeriod = b.dataset.periodDemo; document.querySelectorAll('#periodToggle button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 document.getElementById('nowToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.nowMin = Number(b.dataset.now); document.querySelectorAll('#nowToggle button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 document.getElementById('capsToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CAPS[b.dataset.cap] = !CAPS[b.dataset.cap]; if (!CAPS.lessons) CAPS.futureTimetable = false; rebuildData(); if (state.screen === 'lessons' && !anyCaps('lessons')) state.screen = 'home'; renderCaps(); render(); });
 renderCaps();
@@ -3245,6 +3299,8 @@ document.getElementById('view').addEventListener('click', e => {
   const pc = t.closest('[data-pick-color]'); if (pc) { openColorSheet(pc.dataset.pickColor); return; }
   if (state.screen === 'look') {
     const lt = t.closest('[data-ltheme]'); if (lt) { setTheme(lt.dataset.ltheme); applyLook(); render(); return; }
+    const ls = t.closest('[data-lscope]'); if (ls) { state.lastScope = ls.dataset.lscope; render(); return; }
+    const lo = t.closest('[data-lorder]'); if (lo) { state.lastOrder = lo.dataset.lorder; render(); return; }
     const lb = t.closest('[data-lbg]'); if (lb) { state.look.bg = lb.dataset.lbg; applyLook(); render(); return; }
     const pl = t.closest('[data-pal]'); if (pl) { state.look.palette = pl.dataset.pal; applyLook(); render(); return; }
     const wl = t.closest('[data-wall]'); if (wl) { if (wl.dataset.wall === 'custom' && !state.look.wallUrl) { document.getElementById('wallFile').click(); return; } state.look.wall = wl.dataset.wall; applyLook(); render(); return; }
