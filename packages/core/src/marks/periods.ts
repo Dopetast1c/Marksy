@@ -19,6 +19,8 @@ export interface PeriodContext {
   terms: readonly Term[];
   /** Earlier school years Marksy has, newest first */
   pastYears?: readonly DateRange[];
+  /** The last term of the school year before, when Marksy has it: what the first term compares with */
+  lastYearTerm?: Term | null;
 }
 
 export type PeriodUse = 'marks' | 'lessons';
@@ -86,9 +88,27 @@ export function periodInstance(
   }
 }
 
-/** The instance a comparison is made against: always the one right before the selected one (design 6). */
-export function previousInstance(ctx: PeriodContext, current: PeriodInstance, use: PeriodUse = 'marks') {
-  return periodInstance(ctx, current.kind, current.offset + 1, use);
+/**
+ * The instance a comparison is made against: always the one right before the selected one (design 6). The first term
+ * of the year compares with the last term of the year before when Marksy has it (design 5.3, D69); the navigator never
+ * steps there (periodInstance keeps to the current year's terms).
+ */
+export function previousInstance(
+  ctx: PeriodContext,
+  current: PeriodInstance,
+  use: PeriodUse = 'marks',
+): PeriodInstance | null {
+  const before = periodInstance(ctx, current.kind, current.offset + 1, use);
+  if (
+    before ||
+    current.kind !== 'term' ||
+    !ctx.lastYearTerm ||
+    !current.term ||
+    current.term.start !== ctx.terms[0]?.start
+  )
+    return before;
+  const t = ctx.lastYearTerm;
+  return { kind: 'term', offset: current.offset + 1, from: t.start, to: t.end, end: t.end, term: t };
 }
 
 /** Every instance of a kind, current first, back to the edge: what the navigator's picker lists. */
