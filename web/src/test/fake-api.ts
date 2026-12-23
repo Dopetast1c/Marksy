@@ -77,6 +77,19 @@ export interface FakeState {
   schoolWeekStart?: number;
   /** the running or paused study session (the timer bar); the timer's routes change it */
   study?: Record<string, unknown> | null;
+  /** the inbox (GET /api/notifications), newest first; reading changes it */
+  notifications?: {
+    id: string;
+    studentId: string | null;
+    severity: string;
+    title: string;
+    body: string | null;
+    params: Record<string, string | number> | null;
+    link: string | null;
+    channels: string[];
+    at: string;
+    readAt: string | null;
+  }[];
 }
 
 /** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
@@ -1245,6 +1258,23 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(null, 204);
     }
     if (route === 'GET /api/sync/status') return json(state.syncStatus ?? { accounts: [], students: [] });
+    if (route.startsWith('GET /api/notifications') || route.startsWith('POST /api/notifications')) {
+      if (!state.signedIn) return error(401, 'unauthorized');
+      const inbox = (state.notifications ??= []);
+      const unread = () => inbox.filter((n) => !n.readAt).length;
+      if (route === 'GET /api/notifications') return json({ items: inbox, unread: unread(), more: false });
+      if (route === 'GET /api/notifications/unread') return json({ unread: unread() });
+      const now = new Date().toISOString();
+      if (route === 'POST /api/notifications/read-all') {
+        for (const n of inbox) n.readAt ??= now;
+        return json(null, 204);
+      }
+      const one = /^POST \/api\/notifications\/([^/]+)\/read$/.exec(route);
+      const row = one && inbox.find((n) => n.id === one[1]);
+      if (!row) return error(404, 'not_found');
+      row.readAt ??= now;
+      return json(null, 204);
+    }
     if (route === 'GET /api/sync/runs') return json(state.syncRuns ?? []);
     if (route === 'POST /api/sync/run')
       return json({ started: false, reason: 'interval', retryAt: '2026-10-21T17:12:00Z' });

@@ -524,3 +524,42 @@ export function useStudyActions(id: string) {
   });
   return { start, pause, stop };
 }
+
+export type Notification = Schemas['Notification'];
+const inboxKey = ['inbox'] as const;
+
+/** The inbox (design.md 5.2b): what was sent to this person, newest first, a page at a time */
+export const useInbox = () =>
+  useInfiniteQuery({
+    queryKey: [...inboxKey, 'list'],
+    queryFn: ({ pageParam }) =>
+      data(api.GET('/api/notifications', { params: { query: pageParam ? { before: pageParam } : {} } })),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.more ? (last.items.at(-1)?.at ?? null) : null),
+  });
+
+/** The number on the bell: asked again every minute and when the app comes back to the front */
+export const useUnread = (enabled = true) =>
+  useQuery({
+    queryKey: [...inboxKey, 'unread'],
+    queryFn: () => data(api.GET('/api/notifications/unread')),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+/** Opening a row marks it read; "Mark all read" (notify.inbox.readAll) all of them */
+export function useInboxRead() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: inboxKey });
+  const one = useMutation({
+    mutationFn: (nid: string) => data(api.POST('/api/notifications/{nid}/read', { params: { path: { nid } } })),
+    onSettled: refresh,
+  });
+  const all = useMutation({
+    mutationFn: () => data(api.POST('/api/notifications/read-all')),
+    onSettled: refresh,
+  });
+  return { one, all };
+}

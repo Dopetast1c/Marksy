@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useMe } from '../api/queries';
 import { useStudent } from '../hooks/useStudent';
 import { useT } from '../i18n';
+import { Bell } from './Bell';
 import { FreshnessBanner } from './FreshnessBanner';
 import { BackIcon } from './icons';
 import { StudentBar } from './StudentBar';
@@ -10,7 +11,8 @@ import { StudentBar } from './StudentBar';
 // The one header of every student screen (CLAUDE.md, docs/design.md 4, ux-principles D15): one row with the title on
 // the left, the selected child's name and class in small type under it, the StudentBar on the right; then the
 // controls that drive the screen (the period kind) and the freshness banner. No screen renders its own header. The
-// bell (inbox) joins the row with M9; a student sees no bar and no name.
+// bell (the inbox, 5.2b) ends the row on the tab screens, not on a screen with a back button; a student sees no bar
+// and no name, but the bell.
 
 export function ScreenHeader({
   title,
@@ -66,9 +68,10 @@ export function ScreenHeader({
             </span>
           )}
         </div>
-        {parent && (
+        {(parent || !back) && (
           <div className="flex flex-none items-center gap-2.5">
-            <StudentBar activeId={studentId} />
+            {parent && <StudentBar activeId={studentId} />}
+            {!back && <Bell />}
           </div>
         )}
       </div>

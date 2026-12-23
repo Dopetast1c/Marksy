@@ -1,6 +1,7 @@
 import { shortDate } from '@marksy/core';
 import { useNavigate } from 'react-router';
 import { useMe, useStudentCards } from '../../api/queries';
+import { Bell } from '../../components/Bell';
 import { EmptyState } from '../../components/EmptyState';
 import { ChevIcon, SlidersIcon } from '../../components/icons';
 import { StudentPickerCard } from '../../components/StudentPickerCard';
@@ -11,8 +12,8 @@ import { useDevice } from '../../state/store';
 
 // "Who first?" (pick.title; docs/design.md 4, ux-principles D7, D10): one card per child, the whole card is the
 // button; under the cards the switch "Always start with the last one" (pick.alwaysLast) and the entry "Settings"
-// (pick.settings), which opens More (tabs.more) without a child. No
-// bell here until M9 brings the inbox. A person in several families sees the current family's children; the grouping
+// (pick.settings), which opens More (tabs.more) without a child. The bell (the inbox, 5.2b) ends the header: the
+// inbox needs no child. A person in several families sees the current family's children; the grouping
 // by family and "Switch family" (more.switchFamily) come with M5d.
 
 export function PickScreen() {
@@ -29,11 +30,14 @@ export function PickScreen() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col">
-      <header className="flex flex-col gap-px px-5 pt-1.5 pb-3">
-        <h1 className="text-h1">{t('pick.title')}</h1>
-        <span className="text-[12px] font-semibold text-ink3">
-          {shortDate(todayIn(tz), dateStyle(), { weekday: true })}
-        </span>
+      <header className="flex items-center justify-between gap-2.5 px-5 pt-1.5 pb-3">
+        <div className="flex min-w-0 flex-col gap-px">
+          <h1 className="text-h1">{t('pick.title')}</h1>
+          <span className="text-[12px] font-semibold text-ink3">
+            {shortDate(todayIn(tz), dateStyle(), { weekday: true })}
+          </span>
+        </div>
+        <Bell />
       </header>
       <main className="flex flex-col gap-3.5 px-5 pb-6">
         {!cards.data && <EmptyState title={cards.isError ? t('app.error') : t('app.loading')} />}
