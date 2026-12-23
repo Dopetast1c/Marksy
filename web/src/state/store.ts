@@ -58,12 +58,12 @@ export const usePeriod = create<PeriodState>()((set) => ({
 export type TagMode = 'any' | 'all';
 
 interface MarkFilterState {
-  /** Comments (filter.comments): only the teacher's comments without a mark (D56) */
+  /** "Only the teacher's comments" (filter.commentsOnly): only the teacher's comments without a mark (D56) */
   comments: boolean;
   /** Ticked tags (M6); several combine by tagMode */
   tags: string[];
   tagMode: TagMode;
-  /** All (filter.all): no filter */
+  /** No filter (the sheet's Reset, bar.reset) */
   clear: () => void;
   setComments: (on: boolean) => void;
   toggleTag: (id: string) => void;
@@ -72,10 +72,9 @@ interface MarkFilterState {
 }
 
 /**
- * The mark filter (MarkFilter, docs/design.md 5.3, D27): one piece of state for Marks, Subjects and the subject
- * screen, so moving between them never changes what is being looked at; switching the child keeps it too. Comments
- * and tags exclude
- * each other: the comments have no tags.
+ * The mark filter (set in the period bar's sheet, docs/design.md 5.0, 5.3, D27): one piece of state for Marks,
+ * Subjects and the subject screen, so moving between them never changes what is being looked at; switching the child
+ * keeps it too. Comments and tags exclude each other: the comments have no tags.
  */
 export const useMarkFilter = create<MarkFilterState>()((set) => ({
   comments: false,

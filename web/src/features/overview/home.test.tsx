@@ -71,14 +71,36 @@ describe('Home', () => {
     expect(screen.getByText(/only in the current one/)).toBeTruthy();
   });
 
-  it('the period picker shows each instance with its marks', async () => {
+  it('the bar says what "was" refers to; its sheet is the period only, with each month’s marks', async () => {
     fakeApi({ signedIn: true });
     const user = userEvent.setup();
     render(<App at={`/s/${milena.id}`} />);
-    await user.click(await screen.findByRole('button', { name: /This week/ }));
-    const sheet = await screen.findByRole('dialog');
+    // the quiet line under the bar (bar.was)
+    expect(await screen.findByText('was: last week')).toBeTruthy();
+    // Home has no filters: the button is "Period" (bar.buttonPeriod)
+    await user.click(await screen.findByRole('button', { name: 'Period: This week, 19–25 Oct' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Period' });
+    expect(within(sheet).queryByText('Tags')).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: 'Reset' })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Month' }));
     expect(within(sheet).getByText('12 marks')).toBeTruthy();
-    expect(within(sheet).getByText('9 marks')).toBeTruthy();
+    expect(within(sheet).getByText('20 marks')).toBeTruthy();
+    expect(within(sheet).getAllByText('ahead').length).toBeGreaterThan(0);
+    // the sheet changes the screen behind it as you tap
+    await user.click(within(sheet).getByRole('button', { name: /September/ }));
+    expect(await screen.findByText('nothing to compare with')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: 'Period: Last month, September' })).toBeTruthy();
+  });
+
+  it('a child without marks: the period only, no mark dots, nothing to filter', async () => {
+    fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${mark.id}`} />);
+    await user.click(await screen.findByRole('button', { name: 'Period: This week, 19–25 Oct' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Period' });
+    expect(within(sheet).queryByText('mark of the day')).toBeNull();
+    expect(within(sheet).getByText('holidays')).toBeTruthy();
   });
 
   const NEAR = [

@@ -7,8 +7,8 @@ import { CommentRow } from '../../components/CommentRow';
 import { FinalsEntry } from '../../components/FinalsEntry';
 import { CommentIcon } from '../../components/icons';
 import { AbsenceChip, MarkChip } from '../../components/MarkChip';
-import { MarkFilter, useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
+import { ContextBar } from '../../components/ContextBar';
+import { useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, MoreButton, Row, Stripe } from '../../components/Section';
 import { useNearEnd } from '../../hooks/useNearEnd';
@@ -21,7 +21,7 @@ import { todayIn } from '../../lib/time';
 import { usePeriod } from '../../state/store';
 
 // Marks (screen.marks; docs/design.md 5.3, ux-principles D27, D28, D30, D56): the list, nothing else; the average and
-// the bands are on Home (tabs.home). The period control and the mark filter in the header, the navigator, the finals entry row, then the days,
+// the bands are on Home (tabs.home). The period bar with the mark filters in its sheet, the finals entry row, then the days,
 // newest first. In a day: the finals card on the day a term's finals were posted, the marks (the work type only when
 // the diary set one, no placeholder), the absences as quiet rows (never marks), the teacher's comments without a mark,
 // the marks the teacher changed or removed. No "new" dot (D28) and no StatBlock (D30).
@@ -210,12 +210,9 @@ export function MarksScreen() {
 
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={t('screen.marks')} studentId={studentId}>
-        <PeriodBar studentId={studentId} />
-        <MarkFilter studentId={studentId} />
-      </ScreenHeader>
+      <ScreenHeader title={t('screen.marks')} studentId={studentId} />
       <Body>
-        <PeriodNav studentId={studentId} />
+        <ContextBar studentId={studentId} filters />
         <FinalsEntry studentId={studentId} />
         <div className={`flex flex-col gap-3 transition-opacity ${feed.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}

@@ -1,4 +1,12 @@
-import { CADENCE_PRESETS, estimateDay, getScale, mergeCadences, resolveCadence } from '@marksy/core';
+import {
+  addDays,
+  CADENCE_PRESETS,
+  estimateDay,
+  getScale,
+  mergeCadences,
+  resolveCadence,
+  weekStartOf,
+} from '@marksy/core';
 import type { ChildSyncSettings, SyncMode } from '@marksy/core';
 import { vi } from 'vitest';
 
@@ -57,7 +65,15 @@ export interface FakeState {
   lessonFacts?: unknown;
   /** the first child's school periods (capabilities.terms): a trimester school, or none */
   terms?: 'quarter' | 'trimester' | 'semester' | 'other' | 'none';
+  /** the signed-in person's first day of the week (users.settings.weekStart, D66); PATCH /api/me/settings sets it */
+  weekStart?: 'school' | 0 | 1 | 6;
+  /** the diary's first day of the week ("As at school"); Monday by default */
+  schoolWeekStart?: number;
 }
+
+/** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
+const weekStartOfState = (state: FakeState) =>
+  typeof state.weekStart === 'number' ? state.weekStart : (state.schoolWeekStart ?? 1);
 
 export interface FakeTag {
   id: string;
@@ -446,30 +462,102 @@ const SCHOOL = {
   ],
 };
 
-const periods = {
-  today: '2026-10-21',
-  counts: 'marks',
-  kinds: ['week', 'month', 'term', 'year'],
-  instances: {
-    week: [
-      week(0, '2026-10-19', '2026-10-21', '2026-10-25'),
-      week(1, '2026-10-12', '2026-10-18'),
-      week(2, '2026-10-05', '2026-10-11'),
-    ],
-    month: [{ ...week(0, '2026-10-01', '2026-10-21', '2026-10-31'), kind: 'month' }],
-    term: [
-      {
-        ...week(0, '2026-09-01', '2026-10-21', '2026-10-31'),
-        kind: 'term',
-        termLabel: null,
-        termKind: 'quarter',
-        termIndex: 1,
-      },
-    ],
-    year: [{ ...week(0, '2026-09-01', '2026-10-21', '2027-05-31'), kind: 'year' }],
-  },
-  finals: { state: 'running', term: Q1 },
+/** The school year's terms by kind: [from, to] each */
+const TERMS: Record<'quarter' | 'trimester' | 'semester' | 'other', [string, string][]> = {
+  quarter: [
+    ['2026-09-01', '2026-10-31'],
+    ['2026-11-09', '2026-12-24'],
+    ['2027-01-11', '2027-03-20'],
+    ['2027-03-30', '2027-05-31'],
+  ],
+  trimester: [
+    ['2026-09-01', '2026-11-30'],
+    ['2026-12-01', '2027-02-28'],
+    ['2027-03-01', '2027-05-31'],
+  ],
+  semester: [
+    ['2026-09-01', '2026-12-24'],
+    ['2027-01-11', '2027-05-31'],
+  ],
+  other: [
+    ['2026-09-01', '2026-10-31'],
+    ['2026-11-09', '2027-05-31'],
+  ],
 };
+
+/**
+ * GET …/periods (design.md 5.0): three weeks cut by the person's week start, September and October, the current term
+ * of the school's kind (none with terms: 'none'), the year. The first child has marks: averages, terms with their
+ * averages, a dot per mark of three days; the second child's year has no marks (counts lessons, no dots, no averages).
+ */
+function periodsFor(id: string, state: FakeState) {
+  const today = '2026-10-21';
+  const marks = id === 'kid-milena';
+  const kind = marks && state.terms && state.terms !== 'none' ? state.terms : 'quarter';
+  const withTerms = !(marks && state.terms === 'none');
+  const avg = (v: number) => (marks ? v : null);
+  const start = weekStartOf(today, weekStartOfState(state));
+  const weeks = [0, 1, 2].map((o) => {
+    const from = addDays(start, -7 * o);
+    return {
+      ...week(o, from, o === 0 ? today : addDays(from, 6), addDays(from, 6)),
+      average: avg([7.4, 8.2, 6.9][o]!),
+    };
+  });
+  const [termFrom, termTo] = TERMS[kind][0]!;
+  return {
+    today,
+    weekStart: weekStartOfState(state),
+    weekend: [6, 0],
+    schoolYear: { from: '2026-09-01', to: '2027-05-31' },
+    counts: marks ? 'marks' : 'lessons',
+    kinds: withTerms ? ['week', 'month', 'term', 'year'] : ['week', 'month', 'year'],
+    instances: {
+      week: weeks,
+      month: [
+        { ...week(0, '2026-10-01', today, '2026-10-31'), kind: 'month', average: avg(7.6) },
+        { ...week(1, '2026-09-01', '2026-09-30'), kind: 'month', count: 20, average: avg(7.9) },
+      ],
+      ...(withTerms
+        ? {
+            term: [
+              {
+                ...week(0, termFrom, today, termTo),
+                kind: 'term',
+                termLabel: null,
+                termKind: kind,
+                termIndex: 1,
+                average: avg(7.6),
+              },
+            ],
+          }
+        : {}),
+      year: [{ ...week(0, '2026-09-01', today, '2027-05-31'), kind: 'year', average: avg(7.7) }],
+    },
+    finals: marks && withTerms ? { state: 'running', term: Q1 } : null,
+    terms: withTerms
+      ? TERMS[kind].map(([from, to], i) => ({
+          offset: -i,
+          from,
+          to,
+          termLabel: null,
+          termShort: null,
+          termKind: kind,
+          termIndex: i + 1,
+          count: i === 0 ? 30 : 0,
+          average: i === 0 ? avg(7.6) : null,
+        }))
+      : [],
+    holidays: [{ from: '2026-11-01', to: '2026-11-08' }],
+    days: marks
+      ? [
+          { date: '2026-10-14', bands: ['top', 'critical', 'good'] },
+          { date: '2026-10-20', bands: ['low'] },
+          { date: '2026-10-21', bands: ['good', 'top'] },
+        ]
+      : [],
+  };
+}
 
 // Marks: two days; marks with and without a work type and a topic, an absence, a teacher's comment, a corrected mark,
 // the first term's finals card
@@ -923,6 +1011,7 @@ export function fakeApi(start: Partial<FakeState> = {}) {
           timezone: null,
           uiMode: state.uiMode ?? 'full',
           guidance: state.guidance ?? true,
+          weekStart: state.weekStart ?? 'school',
           appearance: {
             theme: 'light',
             background: 'color',
@@ -939,9 +1028,12 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         },
         memberships: [{ familyId: 'f1', familyName: 'Семья', role: state.role ?? 'admin' }],
         family: { id: 'f1', name: 'Семья', role: state.role ?? 'admin' },
-        students: (state.role === 'student' ? KIDS.slice(0, 1) : KIDS).map((k) =>
-          state.terms && k.capabilities.terms ? { ...k, capabilities: { ...k.capabilities, terms: state.terms } } : k,
-        ),
+        students: (state.role === 'student' ? KIDS.slice(0, 1) : KIDS).map((k) => ({
+          ...(state.terms && k.capabilities.terms
+            ? { ...k, capabilities: { ...k.capabilities, terms: state.terms } }
+            : k),
+          schoolWeekStart: state.schoolWeekStart ?? 1,
+        })),
       });
     if (route === 'POST /api/auth/logout') {
       state.signedIn = false;
@@ -965,8 +1057,13 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(null, 204);
     }
     if (route === 'PATCH /api/me/settings') {
-      const body = state.bodies[route] as { guidance?: boolean; appearance?: Record<string, unknown> };
+      const body = state.bodies[route] as {
+        guidance?: boolean;
+        appearance?: Record<string, unknown>;
+        weekStart?: FakeState['weekStart'];
+      };
       state.guidance = body.guidance ?? state.guidance;
+      state.weekStart = body.weekStart ?? state.weekStart;
       if (body.appearance) state.appearance = { ...state.appearance, ...body.appearance };
       return json({});
     }
@@ -1048,7 +1145,8 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       matchesPending = false;
       return json({ outcome: 'followed' });
     }
-    if (/^GET \/api\/students\/[^/]+\/periods$/.test(route)) return json(periods);
+    const periodsOf = route.match(/^GET \/api\/students\/([^/]+)\/periods$/);
+    if (periodsOf) return json(periodsFor(periodsOf[1]!, state));
     const subj = route.match(/^(GET|PUT) \/api\/students\/([^/]+)\/subjects(?:\/([^/]+))?(?:\/(trend|color|goal))?$/);
     if (subj) {
       const [, method, id, sid, what] = subj;
@@ -1077,9 +1175,16 @@ export function fakeApi(start: Partial<FakeState> = {}) {
     if (/^GET \/api\/students\/[^/]+\/schedule\/days$/.test(route))
       return json({
         today: state.scheduleToday ?? '2026-10-21',
-        weekStart: 1,
+        weekStart: weekStartOfState(state),
         schoolDays: [1, 2, 3, 4, 5],
-        days: Object.entries(SCHEDULE_DAYS).map(([date, ls]) => ({ date, lessons: ls.length, held: ls.length })),
+        weekend: [6, 0],
+        // the dots of the sheet's calendar: the tags of the day's lessons, the test tag apart
+        days: Object.entries(SCHEDULE_DAYS).map(([date, ls]) => ({
+          date,
+          lessons: ls.length,
+          held: ls.length,
+          tags: TAG_HITS.filter((h) => h.date === date).map((h) => (h.tag.presetKey === 'test' ? 'test' : 'tag')),
+        })),
       });
     if (/^GET \/api\/students\/[^/]+\/schedule$/.test(route)) {
       const day = url.searchParams.get('day');

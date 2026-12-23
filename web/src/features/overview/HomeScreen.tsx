@@ -7,7 +7,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { EventRow } from '../../components/EventRow';
 import { MarkChip } from '../../components/MarkChip';
 import { NowCard } from '../../components/NowCard';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
+import { ContextBar } from '../../components/ContextBar';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, MoreButton, Row, SectionHeader, Stripe } from '../../components/Section';
 import { BandCard, LessonTiles, StatTiles } from '../../components/StatBlock';
@@ -23,7 +23,7 @@ import { HomeSimple } from './HomeSimple';
 import { NearGoals } from './NearGoals';
 import { NextDay } from './NextDay';
 
-// Home (tabs.home; docs/design.md 5.2, ux-principles D30, D31, D52): the "Now" card (nowCard.*) above the navigator
+// Home (tabs.home; docs/design.md 5.2, ux-principles D30, D31, D52): the "Now" card (nowCard.*) above the period bar
 // during the school day; the brief row (average and count, or lessons and homework in a class without marks, D49);
 // the last school day's marks (five, then "All marks", home.allMarks); Attention (screen.events; five, then "Show
 // all", home.showAll); the next school day in brief; Statistics (home.stats: bands, Distribution, Trend) at the
@@ -153,12 +153,10 @@ function HomeFull({ studentId }: { studentId: string }) {
 
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={t('screen.home')} studentId={studentId}>
-        <PeriodBar studentId={studentId} />
-      </ScreenHeader>
+      <ScreenHeader title={t('screen.home')} studentId={studentId} />
       <Body>
         {o?.now && <NowCard studentId={studentId} now={o.now} tz={tz} />}
-        <PeriodNav studentId={studentId} compare />
+        <ContextBar studentId={studentId} compare />
         {/* the previous period stays on screen while the next one loads, dimmed so it is not read as the new one */}
         <div className={`flex flex-col gap-3.5 transition-opacity ${overview.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}

@@ -3,15 +3,16 @@ import { useEvents, usePeriods } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
 import { EmptyState } from '../../components/EmptyState';
 import { EventRow } from '../../components/EventRow';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
+import { ContextBar } from '../../components/ContextBar';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard } from '../../components/Section';
 import { useT } from '../../i18n';
 import { usePeriod } from '../../state/store';
 
 // Attention (screen.events; docs/design.md 5.2a, ux-principles D29), reached from "Show all" (home.showAll) on Home
-// (tabs.home): the same rows, all of them, ranked by severity then date, with the same period control, navigator and swipe; no second caption (the
-// navigator names the period). Rows about the future appear only in the current instance, which the note says.
+// (tabs.home): the same rows, all of them, ranked by severity then date, with the same period bar and swipe (no
+// filters: the sheet is "Period", bar.buttonPeriod); no second caption (the bar names the period). Rows about the
+// future appear only in the current instance, which the note says.
 
 export function EventsScreen() {
   const t = useT();
@@ -23,11 +24,9 @@ export function EventsScreen() {
   const items = events.data?.items ?? [];
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={t('screen.events')} studentId={studentId} back>
-        <PeriodBar studentId={studentId} />
-      </ScreenHeader>
+      <ScreenHeader title={t('screen.events')} studentId={studentId} back />
       <Body>
-        <PeriodNav studentId={studentId} />
+        <ContextBar studentId={studentId} />
         {events.data ? (
           <ListCard>
             {items.length ? (

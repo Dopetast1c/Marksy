@@ -14,7 +14,8 @@ import { Button } from '../../components/Field';
 import { BackIcon, CheckIcon, PlusIcon } from '../../components/icons';
 import { ListCard, Note, Row, SectionHeader, Stripe } from '../../components/Section';
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { useT } from '../../i18n';
+import { WEEK_START_DAYS } from '@marksy/core';
+import { intlLocale, useT } from '../../i18n';
 import { appPath } from '../../lib/base';
 import { fontFamily, loadFont } from '../../lib/fonts';
 import { subjectStyle } from '../../lib/subject-color';
@@ -22,8 +23,9 @@ import { SubjectColorGrid } from '../subjects/SubjectSettings';
 
 // Appearance (look.title; docs/design.md 5.6a, D46): personal, saved to the person and applied on every device they
 // sign in on. Theme (look.theme) and Background (look.background): a palette (it changes only the page and the accent) or a wallpaper (five notebook patterns or an own
-// picture, with how much it shows between the cards); one of five body fonts, each shown in itself; and the subjects'
-// colours, which are the family's (6.6) and only listed here. Every change applies at once.
+// picture, with how much it shows between the cards); one of five body fonts, each shown in itself; the first day of
+// the week (look.calendar, D66); and the subjects' colours, which are the family's (6.6) and only listed here. Every
+// change applies at once.
 
 type Appearance = Schemas['Appearance'];
 type Look = Omit<Appearance, 'hasOwnWallpaper'>;
@@ -323,12 +325,74 @@ export function LookScreen() {
               </button>
             ))}
           </div>
+          <WeekStart />
           <ScheduleView appearance={a} save={save} />
           <SubjectColors />
           <Note>{t('look.note')}</Note>
         </main>
       )}
     </Frame>
+  );
+}
+
+type WeekStartPref = Schemas['Me']['user']['weekStart'];
+
+/**
+ * Calendar (look.calendar; 5.6a, D66): the first day of the week, the person's own. "As at school"
+ * (look.weekStart.school) follows the child's diary (and the person's locale where the diary does not say); Monday,
+ * Sunday or Saturday by their short names from Intl. The note says what "As at school" means right now. It moves only
+ * where weeks start in periods, calendars and the timetable; the school days and the weekend stay the school's. Every
+ * period on every screen is cut again from the server, so all of them are read again.
+ */
+function WeekStart() {
+  const t = useT();
+  const me = useMe();
+  const queries = useQueryClient();
+  const childId = useContinueChild();
+  const [error, setError] = useState(false);
+  const user = me.data?.user;
+  const kids = me.data?.students ?? [];
+  if (!user) return null;
+  const child = kids.find((s) => s.id === childId) ?? kids[0];
+  const short = new Intl.DateTimeFormat(intlLocale(), { timeZone: 'UTC', weekday: 'short' });
+  // 2026-10-11 is a Sunday: day d of the week is d days after it
+  const dayName = (d: number) => short.format(new Date(Date.UTC(2026, 9, 11 + d, 12)));
+  const save = async (weekStart: WeekStartPref) => {
+    setError(false);
+    queries.setQueryData(meKey, (old: typeof me.data) => (old ? { ...old, user: { ...old.user, weekStart } } : old));
+    try {
+      await data(api.PATCH('/api/me/settings', { body: { weekStart } }));
+    } catch {
+      setError(true);
+    }
+    // every period, week and calendar is the server's: read them again
+    await queries.invalidateQueries();
+  };
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-surface px-4 py-3.5 shadow-card">
+      <span className="text-label text-ink3 uppercase">{t('look.calendar')}</span>
+      <Field label={t('look.weekStart')}>
+        <SegmentedControl
+          label={t('look.weekStart')}
+          value={String(user.weekStart)}
+          onChange={(v) => void save(v === 'school' ? 'school' : (Number(v) as Exclude<WeekStartPref, 'school'>))}
+          options={[
+            { value: 'school', label: t('look.weekStart.school') },
+            ...WEEK_START_DAYS.map((d) => ({ value: String(d), label: dayName(d) })),
+          ]}
+        />
+      </Field>
+      <span className="text-small text-ink3">
+        {[child ? t(`look.weekStart.schoolIs.${child.schoolWeekStart}`) : null, t('look.weekStart.note')]
+          .filter(Boolean)
+          .join(' ')}
+      </span>
+      {error && (
+        <p role="alert" className="m-0 text-small font-semibold text-band-critical-fg">
+          {t('look.error')}
+        </p>
+      )}
+    </div>
   );
 }
 

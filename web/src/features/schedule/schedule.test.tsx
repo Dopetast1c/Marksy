@@ -176,18 +176,57 @@ describe('Timetable', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
-  it('the navigator steps over days without lessons and goes forward; Week lists every day', async () => {
+  it('the bar steps over days without lessons, goes forward as far as lessons are known and comes back', async () => {
     fakeApi({ signedIn: true });
     const user = userEvent.setup();
     render(<App at={tomorrow} />);
     await screen.findByText('Tomorrow');
-    await user.click(screen.getByRole('button', { name: 'Next period' }));
+    // away from today: the dated glyph that comes back
+    expect(screen.getByRole('button', { name: 'Back to today' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Later' }));
     expect(await screen.findByText('Friday')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Next period' }).hasAttribute('disabled')).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Week' }));
-    expect(await screen.findByText('This week')).toBeTruthy();
-    expect(screen.getByText('Today')).toBeTruthy();
-    expect(screen.getAllByText('Friday').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Later' }).hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Back to today' }));
+    expect(await screen.findByRole('button', { name: /^Day and week: Today/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
+    // the first day with lessons: nothing earlier
+    expect(screen.getByRole('button', { name: 'Earlier' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('the sheet picks a day with lessons or a week; its presets and dots come from the diary', async () => {
+    fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/schedule`} />);
+    await user.click(await screen.findByRole('button', { name: /^Day and week: Today/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Day and week' });
+    for (const name of ['Today', 'Tomorrow', 'This week', 'Next week'])
+      expect(within(sheet).getByRole('button', { name })).toBeTruthy();
+    // Day: only days with lessons can be picked; the test tag's dot has its legend
+    expect(within(sheet).getByRole('button', { name: '22 October' }).hasAttribute('disabled')).toBe(false);
+    expect(within(sheet).getByRole('button', { name: '24 October' }).hasAttribute('disabled')).toBe(true);
+    expect(within(sheet).getByText('test')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: '23 October' }));
+    expect(await screen.findByRole('button', { name: /^Day and week: Friday/ })).toBeTruthy();
+    // Week: a row is a week; the holiday week ahead is reachable, a week with nothing is not
+    await user.click(within(sheet).getByRole('button', { name: 'Week' }));
+    expect(within(sheet).getByRole('button', { name: 'Week 19–25 Oct', pressed: true })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Week 12–18 Oct' }).hasAttribute('disabled')).toBe(true);
+    await user.click(within(sheet).getByRole('button', { name: 'Week 26 Oct – 1 Nov' }));
+    expect(await screen.findByRole('button', { name: /^Day and week: Next week/ })).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'This week' }));
+    expect(await screen.findByRole('button', { name: /^Day and week: This week/ })).toBeTruthy();
+  });
+
+  it('a Sunday-first person: the week is 18–24 Oct, the calendar starts on Sunday, the list still on Monday', async () => {
+    fakeApi({ signedIn: true, weekStart: 0 });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/schedule`} />);
+    await user.click(await screen.findByRole('button', { name: /^Day and week: Today/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Day and week' });
+    await user.click(within(sheet).getByRole('button', { name: 'Week' }));
+    expect(within(sheet).getByRole('button', { name: 'Week 18–24 Oct', pressed: true })).toBeTruthy();
+    expect(within(sheet).getAllByText(/^(Sun|Mon)$/)[0]!.textContent).toBe('Sun');
+    expect(await screen.findByRole('button', { name: 'Day and week: This week, 18–24 Oct' })).toBeTruthy();
   });
 
   it('on a day without lessons Day opens on the next day with lessons', async () => {
@@ -204,7 +243,7 @@ describe('Timetable', () => {
     expect(await screen.findByText('This diary has no timetable')).toBeTruthy();
     // the title only: no Day / Week and no navigator with dead arrows
     expect(screen.queryByRole('button', { name: 'Day' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Next period' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Timetable' })).toBeTruthy();
   });
 });
