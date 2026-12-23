@@ -472,6 +472,8 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
         await page.keyboard.press('Escape');
         // the panel takes its history entry back as it closes: let that land before leaving the screen
         await page.locator('[data-panel]').waitFor({ state: 'detached' });
+        // the entry goes back a tick after the panel unmounts (BottomSheet): a navigation before that is aborted
+        await page.waitForFunction(() => !window.history.state?.marksyPanel);
         await page.waitForLoadState('networkidle');
         await page.goto(`${base}/s/${kid.id}/events`);
         await page.getByRole('button', { name: await say(page, 'bar.buttonPeriod'), exact: true }).click();
@@ -482,6 +484,7 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
         await footerAtBottom('period-sheet-year');
         await page.getByRole('button', { name: await say(page, 'period.week'), exact: true }).click();
         await page.getByRole('button', { name: await say(page, 'bar.close'), exact: true }).click();
+        await page.waitForFunction(() => !window.history.state?.marksyPanel);
       }
       // Finals (finals.screen) of the first child with marks (a year without marks has none)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
