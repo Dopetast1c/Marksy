@@ -67,6 +67,23 @@ function killTree(child) {
   }
 }
 
+/**
+ * How the previous release's container reaches the test database and how this script reaches it. On Linux (CI) the
+ * host network; Docker Desktop (Windows, macOS) does not share it, so there the port is published on 127.0.0.1 and
+ * the database is reached through host.docker.internal.
+ */
+export function dockerNetwork(serverEnv, platform = process.platform) {
+  const env = (e) => Object.entries(e).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+  if (platform === 'linux') return ['--network', 'host', ...env(serverEnv)];
+  const db = new URL(serverEnv.DATABASE_URL);
+  if (db.hostname === 'localhost' || db.hostname === '127.0.0.1') db.hostname = 'host.docker.internal';
+  return [
+    '-p',
+    `127.0.0.1:${serverEnv.PORT}:${serverEnv.PORT}`,
+    ...env({ ...serverEnv, DATABASE_URL: db.toString(), HOST: '0.0.0.0' }),
+  ];
+}
+
 async function waitHealthy(base, ms) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -167,9 +184,7 @@ async function main() {
         '--rm',
         '--name',
         container,
-        '--network',
-        'host',
-        ...Object.entries(serverEnv).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
+        ...dockerNetwork(serverEnv),
         `${IMAGE}:${prev.version}`,
       ]);
     } else {

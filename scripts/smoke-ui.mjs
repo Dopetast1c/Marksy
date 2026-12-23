@@ -67,18 +67,83 @@ export const PROTOTYPE_STATES = [
   ['avatar', 'avatarEdit', 'k', { avatarFor: 'm' }],
   ['school-bells', 'school', 'k', { schoolTab: 'bells' }],
   ['school-year', 'school', 'k', { schoolTab: 'year' }],
+  // Home (design.md 5.2) with the first quarter's finals posted (the prototype's finals toggle)
+  ['home-posted', 'home', 'k', { finals: true }],
   // Tags (tags.title), the editor of the first tag, and the period and filters sheet (bar.button, design.md 5.0) of
-  // Marks, of Home on Month and of the timetable on Week
+  // Marks, of Attention on Month (Home has no period, D68) and of the timetable on Week
   ['tags', 'tags', 'k'],
   ['tag-edit', 'tagEdit', 'k', { editFirstTag: true }],
   ['period-sheet', 'marks', 'k', { openCtxSheet: true }],
-  ['period-sheet-month', 'home', 'k', { period: 'month', openCtxSheet: true }],
+  ['period-sheet-month', 'events', 'k', { period: 'month', openCtxSheet: true }],
   ['schedule-sheet', 'lessons', 'k', { lkind: 'week', openCtxSheet: true }],
   // last: they leave the prototype in student mode
   // the seed's student has picked a wallpaper
   ['student-home', 'home', 'k', { role: 'student', uiMode: 'full', look: STUDENT_LOOK }],
   ['student-simple-home', 'home', 'k', { role: 'student', uiMode: 'simple', look: STUDENT_LOOK }],
 ];
+
+const LEVELS = ['critical', 'low', 'good', 'top'];
+const levelsOf = (fn) => Object.fromEntries(LEVELS.map((r) => [r, fn(r)]));
+const sum = (c) => LEVELS.reduce((n, r) => n + (c[r] ?? 0), 0);
+
+/**
+ * Home's states that a day of the seed may not have (design.md 5.2), made from its own /home answer in this browser
+ * only: about half the finals posted with the first edge row posted lower than it came out; all posted; a term with
+ * too few marks to judge. Nothing on the server changes.
+ */
+export const HOME_STATES = {
+  posting: (home) => {
+    const card = home.finals?.card;
+    if (!card) return home;
+    const nowPosted = levelsOf((r) => Math.ceil((card.now[r] ?? 0) / 2));
+    const first = card.down[0];
+    const differs = first ? [{ subject: first.subject, expected: first.from, posted: first.final }] : [];
+    const postedCount = sum(nowPosted);
+    return {
+      ...home,
+      finals: {
+        ...home.finals,
+        card: {
+          ...card,
+          phase: 'posting',
+          postedCount,
+          nowPosted,
+          nowProjected: levelsOf((r) => (card.now[r] ?? 0) - nowPosted[r]),
+          differs,
+          asExpected: Math.max(0, postedCount - differs.length),
+          hasExpected: true,
+          down: card.down.slice(1),
+        },
+      },
+    };
+  },
+  posted: (home) => {
+    const card = home.finals?.card;
+    if (!card) return home;
+    const first = card.down[0];
+    const differs = first ? [{ subject: first.subject, expected: first.from, posted: first.final }] : [];
+    return {
+      ...home,
+      term: home.term && { ...home.term, finalsPosted: true },
+      finals: {
+        ...home.finals,
+        card: {
+          ...card,
+          phase: 'posted',
+          postedCount: card.count,
+          nowPosted: card.now,
+          nowProjected: levelsOf(() => 0),
+          differs,
+          asExpected: card.count - differs.length,
+          hasExpected: true,
+          down: [],
+          up: [],
+        },
+      },
+    };
+  },
+  early: (home) => (home.term ? { ...home, term: { ...home.term, early: true, count: 5, verdict: null } } : home),
+};
 
 /** The demo's student login (server/src/seed/seed.ts), for student mode and simple mode */
 const SEED_STUDENT = { login: 'student@example.com', password: 'marksy-demo' };
@@ -367,16 +432,33 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
           await shot('tag-edit');
         }
       }
+      // Home (screen.home, design.md 5.2) of the first child with marks in the states its today may not have: finals
+      // being posted, all posted, too early to judge (homeStates)
+      if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
+        for (const [state, change] of Object.entries(HOME_STATES)) {
+          await page.route(`**/api/students/${kid.id}/home`, async (route) => {
+            const response = await route.fetch();
+            if (!response.ok()) return route.fulfill({ response });
+            return route.fulfill({ response, json: change(await response.json()) });
+          });
+          await page.goto(`${base}/s/${kid.id}`);
+          await shot(`home-${state}`);
+          await page.unroute(`**/api/students/${kid.id}/home`);
+        }
+      }
       // the period and filters panel (bar.button, design.md 5.0) of the first child with marks: on Marks with its
-      // filters, then on Home with Month (period.month) for the month tiles and Year (period.year), the shortest
-      // content, whose footer must still sit on the bottom edge; closed by × (bar.close)
+      // filters, then on Attention (bar.buttonPeriod, no filters) with Month (period.month) for the month tiles and
+      // Year (period.year), the shortest content, whose footer must still sit on the bottom edge; closed by × (bar.close)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
         await page.goto(`${base}/s/${kid.id}/marks`);
         await page.getByRole('button', { name: await say(page, 'bar.button'), exact: true }).click();
         await shot('period-sheet');
         await footerAtBottom('period-sheet');
         await page.keyboard.press('Escape');
-        await page.goto(`${base}/s/${kid.id}`);
+        // the panel takes its history entry back as it closes: let that land before leaving the screen
+        await page.locator('[data-panel]').waitFor({ state: 'detached' });
+        await page.waitForLoadState('networkidle');
+        await page.goto(`${base}/s/${kid.id}/events`);
         await page.getByRole('button', { name: await say(page, 'bar.buttonPeriod'), exact: true }).click();
         await page.getByRole('button', { name: await say(page, 'period.month'), exact: true }).click();
         await shot('period-sheet-month');
@@ -455,6 +537,7 @@ async function shootPrototype(browser, device, dir, log) {
           state.loginMode = 'login';
           state.demoSchools = 'same';
           state.period = 'week';
+          state.finals = false;
           if (k) state.student = k;
           const { editFirstTag, openCtxSheet: sheet, ...rest } = more ?? {};
           if (editFirstTag) state.editTag = JSON.parse(JSON.stringify(TAGS[0]));
