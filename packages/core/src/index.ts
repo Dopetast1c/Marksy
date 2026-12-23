@@ -22,6 +22,7 @@ export * from './marks/periods';
 export * from './marks/week-start';
 export * from './marks/stats';
 export * from './marks/lesson-time';
+export * from './home/home';
 export * from './guidance/guidance';
 export * from './http/allow-list';
 export * from './http/throttled-client';
