@@ -63,6 +63,16 @@
   }
 }
 
+/* A projection on Home's finals bars (design.md 5.2): the level's own fill under light stripes, so a part still
+   forecast reads apart from a posted one without a colour of its own */
+.bg-forecast {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--surface) 55%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+}
+
 /* The wallpaper of Appearance (look.title; design.md 5.6a): a fixed layer behind the app, the picture at the chosen opacity; cards stay
    solid so data is never on the pattern, and the sticky navigator gets a translucent, blurred background instead of
    the solid one (the subject screen's tinted navigator keeps its tint). Patterns tile, an own picture covers. */

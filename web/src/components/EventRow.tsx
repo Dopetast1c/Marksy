@@ -4,7 +4,6 @@ import { useScale } from '../hooks/useStudent';
 import { dateStyle, useT } from '../i18n';
 import { eventText } from '../lib/events';
 import type { Kind } from '../lib/period';
-import { usePeriod } from '../state/store';
 import { TagNoteIcon } from './LessonRow';
 import { Row, Stripe } from './Section';
 
@@ -12,11 +11,25 @@ import { Row, Stripe } from './Section';
 // severity stripe, the fact in two lines, and a tap to where it belongs (the subject, the day in Timetable
 // (screen.schedule), School (more.school)). A "sent to Telegram" line joins the row with the inbox (M9).
 
-export function EventRow({ studentId, event, termWord }: { studentId: string; event: ChildEvent; termWord: string }) {
+export function EventRow({
+  studentId,
+  event,
+  termWord,
+  window,
+}: {
+  studentId: string;
+  event: ChildEvent;
+  termWord: string;
+  /**
+   * What an average row's "over the …" refers to: the period of the Attention screen, the last month on Home, which
+   * has no period of its own (D68) and never reads the shared one
+   */
+  window: Kind;
+}) {
   const t = useT();
   const navigate = useNavigate();
   const scale = useScale(studentId);
-  const kind = usePeriod((s) => s.kind) as Kind;
+  const kind = window;
   const { title, sub } = eventText(t, event, { scale, ds: dateStyle(), kind, termWord });
   // a lesson with a tag (6.3) carries the tag's icon, as under the lesson
   const tag = event.kind === 'tag' ? (event.facts.tag as { icon: string | null } | undefined) : undefined;

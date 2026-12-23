@@ -1,34 +1,32 @@
 import { shortDate } from '@marksy/core';
 import { useNavigate, useParams } from 'react-router';
-import { useMe, usePeriods, useOverview, useTrend } from '../../api/queries';
+import { useHome, useMe } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
-import { DistCard } from '../../components/DistCard';
 import { EmptyState } from '../../components/EmptyState';
 import { EventRow } from '../../components/EventRow';
 import { MarkChip } from '../../components/MarkChip';
 import { NowCard } from '../../components/NowCard';
-import { ContextBar } from '../../components/ContextBar';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, MoreButton, Row, SectionHeader, Stripe } from '../../components/Section';
-import { BandCard, LessonTiles, StatTiles } from '../../components/StatBlock';
+import { LessonTiles } from '../../components/StatBlock';
 import { SyncFooter } from '../../components/SyncFooter';
-import { TrendCard } from '../../components/TrendCard';
 import { useCapabilities, useScale, useSchoolTz } from '../../hooks/useStudent';
+import { useSimpleMode } from '../../hooks/useSimpleMode';
 import { dateStyle, useT } from '../../i18n';
 import { subjectStyle } from '../../lib/subject-color';
 import { todayIn } from '../../lib/time';
-import { usePeriod } from '../../state/store';
-import { useSimpleMode } from '../../hooks/useSimpleMode';
+import { FinalsCard, MonthCard, TermCard } from './HomeCards';
 import { HomeSimple } from './HomeSimple';
 import { NearGoals } from './NearGoals';
 import { NextDay } from './NextDay';
 
-// Home (tabs.home; docs/design.md 5.2, ux-principles D30, D31, D52): the "Now" card (nowCard.*) above the period bar
-// during the school day; the brief row (average and count, or lessons and homework in a class without marks, D49);
-// the last school day's marks (five, then "All marks", home.allMarks); Attention (screen.events; five, then "Show
-// all", home.showAll); the next school day in brief; Statistics (home.stats: bands, Distribution, Trend) at the
-// bottom; the sync line. A student gets "Close to the goal" (home.nearGoal.*) after Attention (5.7). Today's study
-// sessions come with M7.
+// Home (tabs.home; docs/design.md 5.2, ux-principles D52, D68, which replaced D30 and D31): how things are now, with no period of its
+// own. The "Now" card (nowCard.*) during the school day; the term card (the term against the term before, the last
+// month against the one before); the last school day's marks; Attention over its own last seven days and what is
+// ahead; the finals card (forecast, then as posted, and in the last term the annual marks); "What changed this month";
+// the next school day. Each list shows five rows at most and ends with the button to the screen that owns it. Nothing
+// here reads or changes the period of the mark screens. A class without marks (D49) keeps its tiles, for this week.
+// Today's study sessions come with M7.
 
 const FIVE = 5;
 
@@ -44,30 +42,22 @@ function HomeFull({ studentId }: { studentId: string }) {
   const scale = useScale(studentId);
   const caps = useCapabilities(studentId);
   const tz = useSchoolTz(studentId);
-  const { kind, offset } = usePeriod();
-  const q = { period: kind, offset };
-  const overview = useOverview(studentId, q);
-  const trend = useTrend(studentId, q);
-  const periods = usePeriods(studentId);
-  const termKind = periods.data?.instances.term?.[0]?.termKind ?? 'other';
-  const termWord = t(`term.${termKind}`);
-  const o = overview.data;
+  const home = useHome(studentId);
+  const h = home.data;
   const ds = dateStyle();
   const student = useMe().data?.family?.role === 'student';
 
   let body: React.ReactNode;
-  if (!o) body = <EmptyState title={overview.isError ? t('app.error') : t('app.loading')} />;
+  if (!h) body = <EmptyState title={home.isError ? t('app.error') : t('app.loading')} />;
   else {
-    const last = o.lastDay;
+    const last = h.lastDay;
     const lastRows = last ? [...last.marks].reverse().slice(0, FIVE) : [];
     const lastIsToday = last?.date === todayIn(tz);
     body = (
       <>
-        {scale ? (
-          <StatTiles scale={scale} comparison={o.comparison} count={o.marksCount} prevCount={o.prevMarksCount} />
-        ) : (
-          o.lessonTiles && <LessonTiles tiles={o.lessonTiles} />
-        )}
+        {scale
+          ? h.term && <TermCard scale={scale} term={h.term} />
+          : h.lessonTiles && <LessonTiles tiles={h.lessonTiles} />}
 
         {scale && last && (
           <>
@@ -93,58 +83,48 @@ function HomeFull({ studentId }: { studentId: string }) {
                 />
               ))}
             </ListCard>
-            {last.marks.length > FIVE && (
-              <MoreButton onClick={() => navigate(`/s/${studentId}/marks`)}>
-                {t('home.allMarks', { count: last.marks.length })}
-              </MoreButton>
-            )}
+            <MoreButton onClick={() => navigate(`/s/${studentId}/marks`)}>{t('home.toMarks')}</MoreButton>
           </>
         )}
 
         <SectionHeader
           title={t('screen.events')}
           note={
-            o.attentionTotal > FIVE
-              ? t('home.fiveOf', { count: o.attentionTotal })
-              : o.attentionTotal
-                ? t('events.count', { count: o.attentionTotal })
+            h.attentionTotal > FIVE
+              ? t('home.fiveOf', { count: h.attentionTotal })
+              : h.attentionTotal
+                ? t('events.count', { count: h.attentionTotal })
                 : ''
           }
         />
         <ListCard>
-          {o.attention.length ? (
-            o.attention.map((e, i) => (
-              <EventRow key={`${e.kind}-${e.date}-${i}`} studentId={studentId} event={e} termWord={termWord} />
+          {h.attention.length ? (
+            h.attention.map((e, i) => (
+              <EventRow
+                key={`${e.kind}-${e.date}-${i}`}
+                studentId={studentId}
+                event={e}
+                termWord={t(`term.${h.term?.term?.kind ?? 'other'}`)}
+                window="month"
+              />
             ))
           ) : (
             <EmptyState title={t('events.calm')} />
           )}
         </ListCard>
-        {o.attentionTotal > FIVE && (
+        {h.attentionTotal > 0 && (
           <MoreButton onClick={() => navigate(`/s/${studentId}/events`)}>
-            {t('home.showAll', { count: o.attentionTotal })}
+            {t('home.showAll', { count: h.attentionTotal })}
           </MoreButton>
         )}
 
-        {student && scale && o.nearGoals && <NearGoals studentId={studentId} rows={o.nearGoals} scale={scale} />}
+        {scale && h.finals && <FinalsCard studentId={studentId} scale={scale} finals={h.finals} />}
+        {h.month && <MonthCard studentId={studentId} month={h.month} />}
 
-        {o.nextDay && caps?.lessons && caps.futureTimetable && (
-          <NextDay studentId={studentId} day={o.nextDay} tz={tz} />
-        )}
+        {student && scale && h.nearGoals && <NearGoals studentId={studentId} rows={h.nearGoals} scale={scale} />}
 
-        {scale && (
-          <>
-            <SectionHeader title={t('home.stats')} />
-            <BandCard
-              scale={scale}
-              bands={o.bands}
-              comparison={o.comparison}
-              absences={o.absences}
-              prevAbsences={o.prevAbsences}
-            />
-            <DistCard scale={scale} buckets={o.distribution} />
-            {trend.data && <TrendCard scale={scale} kind={kind} buckets={trend.data.buckets} termKind={termKind} />}
-          </>
+        {h.nextDay && caps?.lessons && caps.futureTimetable && (
+          <NextDay studentId={studentId} day={h.nextDay} tz={tz} />
         )}
         <SyncFooter studentId={studentId} />
       </>
@@ -155,10 +135,8 @@ function HomeFull({ studentId }: { studentId: string }) {
     <Frame studentId={studentId}>
       <ScreenHeader title={t('screen.home')} studentId={studentId} />
       <Body>
-        {o?.now && <NowCard studentId={studentId} now={o.now} tz={tz} />}
-        <ContextBar studentId={studentId} compare />
-        {/* the previous period stays on screen while the next one loads, dimmed so it is not read as the new one */}
-        <div className={`flex flex-col gap-3.5 transition-opacity ${overview.isPlaceholderData ? 'opacity-50' : ''}`}>
+        {h?.now && <NowCard studentId={studentId} now={h.now} tz={tz} />}
+        <div className={`flex flex-col gap-3.5 transition-opacity ${home.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}
         </div>
       </Body>

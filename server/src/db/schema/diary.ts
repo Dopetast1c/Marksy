@@ -268,6 +268,11 @@ export const finalMarks = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
     /** When Marksy first saw this final with this value: "posted on 15 October" (finals.posted) when the diary sends no date */
     firstSeenAt: ts('first_seen_at'),
+    /**
+     * "As it came out" (Home's finals card, design.md 5.2): the final the term's marks pointed to on the day this final
+     * was first seen, kept so it does not move when marks change later; null when it could not be computed
+     */
+    expected: doublePrecision('expected'),
   },
   (t) => [
     unique('final_marks_student_year_subject_period_key')

@@ -49,6 +49,8 @@ export interface FakeState {
   role?: 'admin' | 'parent' | 'student';
   /** fields laid over every child's /overview answer */
   overview?: Record<string, unknown>;
+  /** fields laid over every child's /home answer */
+  home?: Record<string, unknown>;
   /** the signed-in person's simple mode (5.7); the student member's in Family follows PUT …/ui-mode */
   uiMode?: 'full' | 'simple';
   /** the school's today for Timetable's days (a weekend, to see where Day opens) */
@@ -406,6 +408,87 @@ export const OVERVIEW: Record<string, unknown> = {
     attentionTotal: 0,
     nextDay: null,
     now: { state: 'done', at: '11:45', next: { date: '2026-10-26', at: '08:30' } },
+  },
+};
+const HOME_Q1 = { kind: 'quarter', index: 1, label: 'I четверть', shortLabel: null };
+const HOME_Q4_LAST = { kind: 'quarter', index: 4, label: 'IV четверть', shortLabel: null };
+const levels = (critical: number, low: number, good: number, top: number) => ({ critical, low, good, top });
+const none = levels(0, 0, 0, 0);
+/** Home (design.md 5.2, D68) for the fake school's today, Wednesday 21 October, the last week of Quarter I */
+export const HOME: Record<string, Record<string, unknown>> = {
+  'kid-milena': {
+    hasMarks: true,
+    now: (OVERVIEW['kid-milena'] as { now: unknown }).now,
+    lastDay: (OVERVIEW['kid-milena'] as { lastDay: unknown }).lastDay,
+    lessonTiles: null,
+    term: {
+      kind: 'term',
+      term: HOME_Q1,
+      yearLabel: '2026/2027',
+      from: '2026-09-01',
+      to: '2026-10-25',
+      week: 8,
+      weeks: 8,
+      daysLeft: 3,
+      ended: false,
+      finalsPosted: false,
+      average: 7.6,
+      count: 46,
+      early: false,
+      prev: { term: HOME_Q4_LAST, lastYear: true, yearLabel: '2025/2026', average: 8 },
+      verdict: { tone: 'worse', arrow: 'down', slight: true },
+      month: { average: 7.4, count: 20, before: 7.9, verdict: { tone: 'worse', arrow: 'down', slight: true } },
+    },
+    finals: {
+      term: HOME_Q1,
+      prev: { term: HOME_Q4_LAST, lastYear: true, yearLabel: '2025/2026' },
+      card: {
+        phase: 'forecast',
+        count: 12,
+        postedCount: 0,
+        now: levels(0, 3, 6, 3),
+        nowPosted: none,
+        nowProjected: levels(0, 3, 6, 3),
+        prev: levels(0, 2, 6, 4),
+        verdict: { tone: 'worse', arrow: 'down', slight: true },
+        shift: { top: -1, low: 1 },
+        differs: [],
+        asExpected: 0,
+        hasExpected: false,
+        down: [{ subject: { id: 'sub-ph', name: 'Физика', color: null }, from: 7, when: 6, final: 6 }],
+        up: [{ subject: { id: 'sub-al', name: 'Алгебра', color: 'blue' }, from: 8, when: 10, final: 9 }],
+      },
+      annual: null,
+    },
+    month: {
+      down: [
+        {
+          subject: { id: 'sub-ph', name: 'Физика', color: null },
+          average: 4,
+          before: 6,
+          verdict: { tone: 'worse', arrow: 'down', slight: false },
+          marks: [chip('m8', '5', 'low'), chip('m9', '3', 'critical')],
+        },
+      ],
+      up: [],
+    },
+    attention: EVENTS.slice(0, 5),
+    attentionTotal: EVENTS.length,
+    nextDay: (OVERVIEW['kid-milena'] as { nextDay: unknown }).nextDay,
+    nearGoals: null,
+  },
+  'kid-mark': {
+    hasMarks: false,
+    now: (OVERVIEW['kid-mark'] as { now: unknown }).now,
+    lastDay: null,
+    lessonTiles: { lessons: 15, homework: 9, prevLessons: 16, prevHomework: 7 },
+    term: null,
+    finals: null,
+    month: null,
+    attention: [],
+    attentionTotal: 0,
+    nextDay: null,
+    nearGoals: null,
   },
 };
 const TREND = {
@@ -1296,10 +1379,11 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         hits: words.includes('стих') ? [{ ...TAG_HITS[1]!, tag: { ...TAG_HITS[1]!.tag, id: 'draft', name: '' } }] : [],
       });
     }
-    const kid = route.match(/^GET \/api\/students\/([^/]+)\/(overview|trend|events|school)$/);
+    const kid = route.match(/^GET \/api\/students\/([^/]+)\/(overview|home|trend|events|school)$/);
     if (kid) {
       const [, id, what] = kid;
       if (what === 'overview') return json({ nearGoals: null, ...(OVERVIEW[id!] as object), ...state.overview });
+      if (what === 'home') return json({ ...HOME[id!], ...state.home });
       if (what === 'trend') return json(id === 'kid-milena' ? TREND : { period: PERIOD, buckets: [] });
       if (what === 'events')
         return json(

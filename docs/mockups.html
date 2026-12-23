@@ -176,6 +176,50 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
    filters on; middle: the selected period, which says how far back it is («3 недели назад») and opens the same sheet;
    then, only when away from now, the calendar glyph with today's date that comes back; right: the two arrows together in
    one capsule, far from where «Назад» lives, so stepping a period never looks like going back a screen. */
+
+/* Главная without a period (design.md 5.2, D-home): the current term first, then the day's news, then the term's
+   finals and the month's changes. One fact per line; colour only on marks and on the sign of a verdict. */
+.hterm .t1 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hterm .t1 b { font-size: 16px; } .hterm .t1 span { font-size: 12.5px; color: var(--ink3); font-weight: 700; }
+.hterm .tprog { position: relative; height: 6px; border-radius: 3px; background: var(--surface2); margin: 8px 0 4px; overflow: hidden; }
+.hterm .tprog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--ink3); }
+.hterm .tleft { font-size: 12.5px; color: var(--ink3); font-weight: 600; }
+.met2 { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; border-top: 1px solid var(--line); } .met2.one { grid-template-columns: 1fr; }
+.met2 > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 0 0; }
+.met2 > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+.met2 .ml { font-size: 12.5px; color: var(--ink3); font-weight: 700; }
+.met2 .mv { font: 600 34px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.met2 .mc { font-size: 12.5px; color: var(--ink3); font-weight: 600; } .met2 .mc b { color: var(--ink2); }
+.hearly { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); font-size: 14px; color: var(--ink2); font-weight: 600; } .hearly b { color: var(--ink); }
+.vbadge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 13.5px; font-weight: 800; padding: 3px 10px 3px 6px; border-radius: 999px; }
+.vbadge svg, .verd2 i svg, .hchg h4 i svg { width: 16px; height: 16px; }
+.vbadge.worse, .verd2 i.worse, .hchg h4 i.worse { background: var(--band-critical-bg); color: var(--band-critical-fg); }
+.vbadge.better, .verd2 i.better, .hchg h4 i.better { background: var(--band-good-bg); color: var(--band-good-fg); }
+.vbadge.same, .verd2 i.same { background: var(--band-ok-bg); color: var(--band-ok-fg); }
+.hsub2 { display: block; font-size: 12.5px; color: var(--ink3); font-weight: 600; margin: -2px 0 12px; }
+.sbars { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 0 0 4px; }
+.sbars .lb { font-size: 12.5px; font-weight: 700; color: var(--ink2); white-space: nowrap; }
+.sbars .bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; gap: 2px; }
+.sbars .bar i { display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; min-width: 0; overflow: hidden; }
+.sbars .bar i.critical { background: var(--band-critical-bg); color: var(--band-critical-fg); } .sbars .bar i.low { background: var(--band-low-bg); color: var(--band-low-fg); }
+.sbars .bar i.good { background: var(--band-good-bg); color: var(--band-good-fg); } .sbars .bar i.top { background: var(--band-top-bg); color: var(--band-top-fg); } .sbars .bar i.ok { background: var(--band-ok-bg); color: var(--band-ok-fg); }
+.sbars .bar i.proj { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
+.hkey { display: flex; gap: 12px; font-size: 11.5px; color: var(--ink3); font-weight: 700; margin: 6px 0 0; }
+.hkey i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; background: var(--band-good-fg); }
+.hkey i.p { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.6) 0 3px, transparent 3px 6px); }
+.verd2 { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.verd2 i { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; }
+.verd2 b { display: block; font-size: 14.5px; line-height: 1.3; color: var(--ink); } .verd2 > span > span { font-size: 12.5px; color: var(--ink3); font-weight: 600; }
+.hedge h4, .hchg h4 { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 13px; font-weight: 800; color: var(--ink2); }
+.hchg h4 i { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; }
+.hrow { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); text-align: left; width: 100%; }
+h4 + .hrow { border-top: 0; }
+.hrow b { font-size: 14.5px; line-height: 1.25; }
+.hrow .fin { display: inline-flex; align-items: center; gap: 5px; } .hrow .fin svg { width: 15px; height: 15px; color: var(--ink3); }
+.hrow .cs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 60vw; }
+.hrow .cond { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink3); font-weight: 600; }
+.hrest { font-size: 12.5px; color: var(--ink3); font-weight: 600; padding: 8px 0 0; border-top: 1px solid var(--line); margin: 0; }
+.hcard .btn.ghost { margin-top: 10px; }
 .pnav.cbar { gap: 8px; }
 .cbar .cbf { position: relative; flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); display: grid; place-items: center; color: var(--ink); }
 .cbar .cbf svg { width: 21px; height: 21px; }
@@ -1953,6 +1997,108 @@ function renderHomeSimple() {
     <div class="sync-foot"><span>Обновлено сегодня в 12:17</span></div>
   </div>`;
 }
+
+/* ---------- Главная (design.md 5.2, D-home): no period bar. It answers "how is the child doing now": the current term
+   against the previous one, the last 4 weeks against the 4 before, the finals the term is heading to (posted ones as
+   facts), what is on the edge, what moved this month. The day's news stay. Comparing chosen periods is Оценки's job. */
+const HOME_ARROW = { down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>', up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>', flat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>', right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' };
+// the words of a level come from the scale (i18n per scale); the by-10 demo
+const BAND_WORDS = { critical: 'низких', low: 'средних', good: 'хороших', top: 'отличных' };
+// the term before the first one of the year: the last term of last year (demo values; no marks of last year in the demo)
+const LAST_YEAR_TERM = { k: { label: 'в IV четверти прошлого года', short: 'IV четв. 25/26', avg: 8.0, finals: { critical: 0, low: 2, good: 8, top: 5 } } };
+const chipV = v => `<span class="chip sm ${band(v) || 'ok'}">${fmtVal(v)}</span>`;
+// a verdict on a difference: the arrow says where the number went, the colour and the word whether that is good
+function verdictOf(a, b, tolUnits = .3) {
+  if (a == null || b == null) return null;
+  const d = (a - b) * (SCALE.higher ? 1 : -1), u = unit();
+  if (Math.abs(d) < tolUnits * u) return { cls: 'same', arrow: 'flat', word: 'как было', soft: 'как' };
+  const good = d > 0, big = Math.abs(d) >= .6 * u, arrow = (a - b) > 0 ? 'up' : 'down';
+  return { cls: good ? 'better' : 'worse', arrow, word: (big ? '' : 'чуть ') + (good ? 'лучше' : 'хуже'), soft: (big ? '' : 'чуть ') + (good ? 'лучше' : 'хуже') };
+}
+const vbadge = v => v ? `<span class="vbadge ${v.cls}">${HOME_ARROW[v.arrow]}${v.word}</span>` : '';
+function homeTerm() {
+  const terms = calendarOf(cur().id).filter(x => x.kind !== 'holiday');
+  const i = terms.findIndex(t => TODAY >= t.from && TODAY <= t.to), t = terms[i];
+  if (!t) return null;
+  const weeks = Math.ceil((daysBetween(t.from, t.to) + 1) / 7), week = Math.floor(daysBetween(t.from, TODAY) / 7) + 1;
+  let left = 0; for (let x = addDays(TODAY, 1); x <= t.to; x = addDays(x, 1)) if (!isWeekend(x) && !holidayOn(cur().id, x)) left++;
+  return { t, i, weeks, week, left, last: i === terms.length - 1 };
+}
+// subjects' term figures: marks of the term so far, the projected final, the posted final if any
+function termSubjects(t) {
+  const d = data();
+  return d.subjects.map(sub => { const ms = d.marks.filter(m => m.subjectId === sub.id && m.values.length && m.date >= t.from && m.date <= TODAY), vals = valuesOf(ms), a = avg(vals);
+    return { sub, n: vals.length, sum: vals.reduce((x, y) => x + y, 0), avg: a, proj: vals.length >= 3 ? projectedFinal(a) : null, posted: finalOf(sub) }; }).filter(x => x.n);
+}
+// on the edge: the next mark that moves the rounded final, when it is a mark that can realistically come
+function edgeOf(x) {
+  if (x.proj == null || x.posted) return null;
+  const vs = scaleValues(), fin = v => projectedFinal((x.sum + v) / (x.n + 1));
+  const worse = vs.filter(v => fin(v) !== x.proj && !better(fin(v), x.proj)), up = vs.filter(v => fin(v) !== x.proj && better(fin(v), x.proj));
+  const realistic = v => !isCritical(v);
+  const w = worse.length ? (SCALE.higher ? Math.max(...worse) : Math.min(...worse)) : null, u = up.length ? (SCALE.higher ? Math.min(...up) : Math.max(...up)) : null;
+  return { down: w != null && realistic(w) ? { v: w, to: fin(w) } : null, upv: u != null ? { v: u, to: fin(u) } : null };
+}
+function levelCounts(vals) { const c = {}; BAND_ROLES.forEach(r => { c[r] = vals.filter(v => band(v) === r).length; }); return c; }
+function levelBar(counts, proj = null) { return `<span class="bar">${BAND_ROLES.filter(r => SCALE.bands[r][0] <= SCALE.bands[r][1]).slice().reverse().map(r => { const a = counts[r] || 0, p = proj ? proj[r] || 0 : 0; return (a ? `<i class="${r}" style="flex:${a}">${a}</i>` : '') + (p ? `<i class="${r} proj" style="flex:${p}">${p}</i>` : ''); }).join('')}</span>`; }
+function levelShift(now, prev) {
+  const top = BAND_ROLES[BAND_ROLES.length - 1], lowR = BAND_ROLES.slice(0, 2), parts = [];
+  const dt = (now[top] || 0) - (prev[top] || 0); if (dt) parts.push(`на ${Math.abs(dt)} ${plural(Math.abs(dt), 'предмет', 'предмета', 'предметов')} ${dt < 0 ? 'меньше' : 'больше'} с ${bandLabel(top)}`);
+  const dl = lowR.reduce((a, r) => a + (now[r] || 0) - (prev[r] || 0), 0); if (dl) parts.push(`на ${Math.abs(dl)} ${dl < 0 ? 'меньше' : 'больше'} ниже ${SCALE.bands.good[0]}`);
+  return parts.join(', ') || 'столько же по каждому уровню';
+}
+function homeTermCard(T, subs) {
+  const termVals = subs.flatMap(x => Array(x.n).fill(x.avg)), all = data().marks.filter(m => m.values.length && m.date >= T.t.from && m.date <= TODAY);
+  const termAvg = avg(valuesOf(all)), n = valuesOf(all).length;
+  const prev = T.i > 0 ? null : LAST_YEAR_TERM[cur().id];   // the demo year is in its first term
+  const recent = data().marks.filter(m => m.values.length && m.date > addDays(TODAY, -28) && m.date <= TODAY), before = data().marks.filter(m => m.values.length && m.date > addDays(TODAY, -56) && m.date <= addDays(TODAY, -28));
+  const ra = avg(valuesOf(recent)), ba = avg(valuesOf(before));
+  const tile = (label, v, cmpV, cap) => `<div><span class="ml">${label}</span><span class="mv">${fmtAvg(v)}</span>${vbadge(verdictOf(v, cmpV))}<span class="mc">${cap}</span></div>`;
+  const monthTile = tile('Последний месяц', ra, ba, ba != null ? `до этого <b>${fmtAvg(ba)}</b>` : 'до этого оценок не было');
+  const early = n < 8;
+  return `<div class="card hterm"><div class="t1"><b>${esc(T.t.name)}</b><span>${T.week}-я неделя из ${T.weeks}</span></div><div class="tprog"><i style="width:${Math.min(100, T.week / T.weeks * 100)}%"></i></div><span class="tleft">${T.left ? `осталось ${T.left} ${plural(T.left, 'учебный день', 'учебных дня', 'учебных дней')}` : 'последний учебный день'}${state.finals && cur().id === 'k' ? ' · итоги выставлены' : ''}</span>
+    ${early ? `<div class="hearly">Пока <b>${n} ${plural(n, 'оценка', 'оценки', 'оценок')}</b>, рано судить.${prev ? ` ${prev.label[0].toUpperCase() + prev.label.slice(1)} средняя <b>${fmtAvg(prev.avg)}</b>.` : ''}</div><div class="met2 one">${monthTile}</div>`
+      : `<div class="met2">${tile(`Средняя за ${termWords().one}`, termAvg, prev ? prev.avg : null, prev ? `${prev.label} <b>${fmtAvg(prev.avg)}</b>` : 'сравнить не с чем')}${monthTile}</div>`}</div>`;
+}
+function homeFinalsCard(T, subs) {
+  const prev = LAST_YEAR_TERM[cur().id], prevC = prev ? prev.finals : null;
+  const withProj = subs.filter(x => x.proj != null || x.posted), posted = withProj.filter(x => x.posted);
+  if (!withProj.length) return '';
+  const solid = levelCounts(posted.map(x => x.posted.v)), striped = levelCounts(withProj.filter(x => !x.posted).map(x => x.proj));
+  const now = {}; BAND_ROLES.forEach(r => { now[r] = (solid[r] || 0) + (striped[r] || 0); });
+  const allPosted = posted.length === withProj.length, anyPosted = posted.length > 0;
+  const meanNow = avg(withProj.map(x => x.posted ? x.posted.v : x.proj)), meanPrev = prevC ? (BAND_ROLES.reduce((a, r) => a + (prevC[r] || 0) * ((SCALE.bands[r][0] + SCALE.bands[r][1]) / 2), 0) / BAND_ROLES.reduce((a, r) => a + (prevC[r] || 0), 0)) : null;
+  const v = verdictOf(meanNow, meanPrev, .15);
+  const title = anyPosted ? `Итоги ${T.t.name.replace('четверть', 'четверти')}` : 'Прогноз итогов';
+  const right = anyPosted ? (allPosted ? 'все выставлены' : `выставлено ${posted.length} из ${withProj.length}`) : `${withProj.length} ${plural(withProj.length, 'предмет', 'предмета', 'предметов')}`;
+  const verdictTitle = v ? `${allPosted ? '' : 'Пока '}${v.cls === 'same' ? 'как' : v.soft}${v.cls === 'same' ? '' : ','} ${prev ? prev.label.replace(/^в /, 'чем в ') : ''}`.replace(/^Пока как, /, 'Пока как ').replace(/^как, /, 'Как ') : '';
+  const vt = v ? (v.cls === 'same' ? `${allPosted ? 'Как' : 'Пока как'} ${prev.label}` : `${allPosted ? v.soft.charAt(0).toUpperCase() + v.soft.slice(1) : 'Пока ' + v.soft}, чем ${prev.label}`) : '';
+  const diff = posted.filter(x => x.posted.v !== projectedFinal(x.posted.avg));
+  const edges = withProj.map(x => ({ x, e: edgeOf(x) })).filter(y => y.e);
+  const downs = edges.filter(y => y.e.down).slice(0, 3), ups = edges.filter(y => y.e.upv).sort((a, b) => Math.abs(a.x.avg - (a.x.proj + .5)) - Math.abs(b.x.avg - (b.x.proj + .5))).slice(0, 2);
+  const row = (sub, from, to, cond, faded = false) => `<button class="hrow" data-subject="${sub.id}"><b>${esc(sub.name)}</b><span class="fin">${faded ? `<span style="opacity:.45">${chipV(from)}</span>` : chipV(from)}${HOME_ARROW.right}${chipV(to)}</span><span class="cond">${cond}</span></button>`;
+  const worseWord = SCALE.higher ? 'или ниже' : 'или выше', betterWord = SCALE.higher ? 'или выше' : 'или ниже';
+  let body = '';
+  if (anyPosted) body += `<div class="hedge"><h4>${allPosted ? 'Не так, как выходило' : 'Выставлены не так, как выходило'}</h4>${diff.map(x => row(x.sub, projectedFinal(x.posted.avg), x.posted.v, `выставили ${better(x.posted.v, projectedFinal(x.posted.avg)) ? 'выше' : 'ниже'}, чем выходило`, true)).join('') || '<p class="hrest">Все как выходило.</p>'}${diff.length && posted.length > diff.length ? `<p class="hrest">${allPosted ? 'Остальные' : 'Ещё'} ${posted.length - diff.length} ${allPosted ? 'выставлены' : 'выставлены'}, как выходило.</p>` : ''}</div>`;
+  if (!allPosted && (downs.length || ups.length)) body += `<div class="hedge">${anyPosted ? '<h4>Ещё не выставлены · могут сдвинуться</h4>' : ''}${downs.length ? `<h4>Может стать хуже</h4>${downs.map(y => row(y.x.sub, y.x.proj, y.e.down.to, `если следующая ${fmtVal(y.e.down.v)} ${worseWord}`)).join('')}` : ''}${ups.length ? `<h4>Может стать лучше</h4>${ups.map(y => row(y.x.sub, y.x.proj, y.e.upv.to, `если следующая ${fmtVal(y.e.upv.v)} ${betterWord}`)).join('')}` : ''}</div>`;
+  return `<div class="card hcard"><div class="sect" style="margin:0"><h2>${title}</h2><span class="muted small">${right}</span></div>${anyPosted ? '' : '<span class="hsub2">если всё останется как сейчас</span>'}
+    <div class="sbars" style="margin-top:${anyPosted ? 10 : 0}px"><span class="lb">${anyPosted ? esc(T.t.short) + ' четв.' : 'Сейчас'}</span>${levelBar(anyPosted ? solid : now, anyPosted ? striped : null)}${prevC ? `<span class="lb">${esc(prev.short)}</span>${levelBar(prevC)}` : ''}</div>
+    ${anyPosted && !allPosted ? '<div class="hkey"><span><i></i>выставлено</span><span><i class="p"></i>пока прогноз</span></div>' : ''}
+    ${v ? `<div class="verd2"><i class="${v.cls}">${HOME_ARROW[v.arrow]}</i><span><b>${vt}</b><span>${levelShift(now, prevC)}</span></span></div>` : ''}
+    ${body}
+    <button class="btn ghost" data-go="finals">Все итоги</button></div>`;
+}
+function homeMonthCard() {
+  const d = data(), from = addDays(TODAY, -28), from2 = addDays(TODAY, -56);
+  const moved = d.subjects.map(sub => { const r = d.marks.filter(m => m.subjectId === sub.id && m.values.length && m.date > from && m.date <= TODAY), b = d.marks.filter(m => m.subjectId === sub.id && m.values.length && m.date > from2 && m.date <= from);
+    const ra = avg(valuesOf(r)), ba = avg(valuesOf(b)); return { sub, r, v: r.length >= 2 ? verdictOf(ra, ba, .5) : null, d: ra != null && ba != null ? (ra - ba) * (SCALE.higher ? 1 : -1) : 0 }; }).filter(x => x.v && x.v.cls !== 'same');
+  const down = moved.filter(x => x.v.cls === 'worse').sort((a, b) => a.d - b.d).slice(0, 3), up = moved.filter(x => x.v.cls === 'better').sort((a, b) => b.d - a.d).slice(0, 3);
+  if (!down.length && !up.length) return '';
+  const row = x => `<button class="hrow" data-subject="${x.sub.id}"><b>${esc(x.sub.name)}</b><span class="cs">${x.r.sort((a, b) => a.date - b.date).slice(-5).map(m => chip(m, true)).join('')}</span></button>`;
+  return `<div class="card hchg"><div class="sect" style="margin:0"><h2>Что изменилось за месяц</h2></div>${down.length ? `<h4><i class="worse">${HOME_ARROW.down}</i>Просели</h4>${down.map(row).join('')}` : ''}${up.length ? `<h4 style="margin-top:12px"><i class="better">${HOME_ARROW.up}</i>Подросли</h4>${up.map(row).join('')}` : ''}</div>`;
+}
+// Главная has no period of its own: the blocks that used state.period read this week instead, whatever Оценки was left on
+function withHomePeriod(fn) { const p = state.period, o = state.offset; state.period = 'week'; state.offset = 0; try { return fn(); } finally { state.period = p; state.offset = o; } }
 function renderHome() {
   const s = cur(); const d = data();
   if (state.role === 'student' && state.uiMode === 'simple') return renderHomeSimple();
@@ -1969,28 +2115,26 @@ function renderHome() {
   const nextLessons = nextDate ? d.lessons.filter(l => sameDay(l.date, nextDate)).sort((x, y) => x.number - y.number) : [];
   const nextTests = nextLessons.filter(l => hasTag(l, 'test') || l.lessonType === 'LABORATORY_WORK');
   const nextHw = nextLessons.filter(l => l.homework).length;
-  const att = attentionItems();
+  const att = withHomePeriod(attentionItems);
   att.sort((x, y) => HINT_RANK[x.cls] - HINT_RANK[y.cls]);
-  return `${screenHeader('Главная', periodSeg())}
+  const T = !noMarks && CAPS.terms ? homeTerm() : null, subs = T ? termSubjects(T.t) : [];
+  return `${screenHeader('Главная')}
   <div class="body">
     ${nowCard()}
-    ${periodNav(true)}
-    ${noMarks ? lessonTiles() : statBlock(inP, prevP, { hint: periodHint(state.period), prevLabel: prevLabelOf(state.period), noPrev: noPrevReason(state.period), tilesOnly: true })}
+    ${noMarks ? withHomePeriod(() => lessonTiles()) : T ? homeTermCard(T, subs) : ''}
     ${lastMarks.length ? `<div class="sect"><h2>${sameDay(lastDate, TODAY) ? 'Оценки сегодня' : 'Последние оценки'}</h2><span class="muted small">${lastMarks.length > 5 ? `5 из ${lastMarks.length} · ` : ''}${sameDay(lastDate, TODAY) ? fmtDayShort(TODAY) : fmtDayShort(lastDate)}</span></div>
     <div class="list-card rows">${lastMarks.slice(-5).reverse().map(m => `<button class="row" data-subject="${m.subjectId}"><span class="stripe subj" style="${hueStyle(m.subject)}"></span>${chip(m)}<span class="main"><span class="t">${esc(m.subject)}</span><span class="s">${esc(WORK[m.workType] || WORK.null)}${m.comment ? ' · ' + esc(m.comment) : ''}</span></span><span class="chev">${ICONS.chev}</span></button>`).join('')}</div>
-    ${lastMarks.length > 5 ? `<button class="btn ghost" data-go="marks" style="margin-top:-4px">Все оценки · ${lastMarks.length}</button>` : ''}` : ''}
+    <button class="btn ghost" data-go="marks" style="margin-top:-4px">Все оценки</button>` : ''}
     ${studyTodayCard()}
     <div class="sect"><h2>Внимание</h2><span class="muted small">${att.length > 5 ? `5 из ${att.length}` : att.length ? `${att.length} ${plural(att.length, 'событие', 'события', 'событий')}` : ''}</span></div>
     <div class="list-card rows">${att.length ? att.slice(0, 5).map(eventRow).join('') : '<div class="empty"><b>Всё спокойно</b></div>'}</div>
-    ${att.length > 5 ? `<button class="btn ghost" data-go="events" style="margin-top:-4px">Показать все · ${att.length}</button>` : ''}
+    ${att.length ? `<button class="btn ghost" data-go="events" style="margin-top:-4px">Показать все · ${att.length}</button>` : ''}
+    ${T ? homeFinalsCard(T, subs) : ''}
+    ${!noMarks ? homeMonthCard() : ''}
     ${state.role === 'student' && state.guidance && !noMarks ? renderCalcCard() : ''}
     ${nextLessons.length && CAPS.lessons && CAPS.futureTimetable ? `<div class="sect"><h2>${dayLabel(nextDate)}, ${fmtDayShort(nextDate)}</h2><span class="muted small">${(() => { const n = nextLessons.filter(x => !isCancelled(x)).length; return `${n} ${plural(n, 'урок', 'урока', 'уроков')}`; })()}${(() => { const f = nextLessons.find(x => !isCancelled(x)); return f && f.number > 1 ? ` · <b style="color:var(--accent)">ко ${f.number}-му, к ${f.time}</b>` : ''; })()}</span></div>
     ${briefLessons(nextLessons)}
     <button class="btn ghost" data-go="lessons" data-lnext style="margin-top:-4px">Всё расписание</button>` : ''}
-    ${noMarks ? '' : `<div class="sect"><h2>Статистика</h2></div>
-    ${statBlock(inP, prevP, { hint: periodHint(state.period), prevLabel: prevLabelOf(state.period), noPrev: noPrevReason(state.period), bandsOnly: true })}
-    ${distCard(valuesOf(inP))}
-    ${trendCard(() => true)}`}
     ${syncFoot(true)}
   </div>`;
 }

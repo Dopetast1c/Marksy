@@ -169,10 +169,10 @@ describe('the period bar', () => {
   it('the footer comes last and is pushed to the bottom even when the content is short', async () => {
     fakeApi({ signedIn: true });
     const user = userEvent.setup();
-    render(<App at={`/s/${milena.id}`} />);
+    render(<App at={`/s/${milena.id}/events`} />);
     await user.click(await screen.findByRole('button', { name: /^Period: / }));
     const panel = await screen.findByRole('dialog', { name: 'Period' });
-    // Year is the shortest picture; Home has no filters, so no Reset
+    // Year is the shortest picture; Attention has no filters, so no Reset
     await user.click(within(panel).getByRole('button', { name: 'Year' }));
     const footer = panel.querySelector<HTMLElement>('[data-panel-footer]')!;
     expect(within(footer).queryByRole('button', { name: 'Reset' })).toBeNull();
@@ -206,7 +206,7 @@ describe('the period bar', () => {
   it('a Sunday-first person gets other weeks from the same data, and a calendar that starts on Sunday', async () => {
     fakeApi({ signedIn: true, weekStart: 0 });
     const user = userEvent.setup();
-    render(<App at={`/s/${milena.id}`} />);
+    render(<App at={`/s/${milena.id}/events`} />);
     await user.click(await screen.findByRole('button', { name: 'Period: This week, 18–24 Oct' }));
     const sheet = await screen.findByRole('dialog', { name: 'Period' });
     expect(within(sheet).getByRole('button', { name: 'Week 18–24 Oct', pressed: true })).toBeTruthy();

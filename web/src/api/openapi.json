@@ -2826,6 +2826,323 @@
           }
         ]
       },
+      "HomeFinalsCard": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "forecast",
+              "posting",
+              "posted"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "postedCount": {
+            "type": "number"
+          },
+          "now": {
+            "type": "object",
+            "properties": {
+              "critical": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "good": {
+                "type": "number"
+              },
+              "top": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "critical",
+              "low",
+              "good",
+              "top"
+            ]
+          },
+          "nowPosted": {
+            "type": "object",
+            "properties": {
+              "critical": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "good": {
+                "type": "number"
+              },
+              "top": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "critical",
+              "low",
+              "good",
+              "top"
+            ]
+          },
+          "nowProjected": {
+            "type": "object",
+            "properties": {
+              "critical": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "good": {
+                "type": "number"
+              },
+              "top": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "critical",
+              "low",
+              "good",
+              "top"
+            ]
+          },
+          "prev": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "critical": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              },
+              "good": {
+                "type": "number"
+              },
+              "top": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "critical",
+              "low",
+              "good",
+              "top"
+            ]
+          },
+          "verdict": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "better",
+                  "worse",
+                  "same"
+                ]
+              },
+              "arrow": {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down",
+                  "flat"
+                ]
+              },
+              "slight": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "tone",
+              "arrow",
+              "slight"
+            ]
+          },
+          "shift": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "top": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "top",
+              "low"
+            ]
+          },
+          "differs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color"
+                  ]
+                },
+                "expected": {
+                  "type": "number"
+                },
+                "posted": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "subject",
+                "expected",
+                "posted"
+              ]
+            }
+          },
+          "asExpected": {
+            "type": "number"
+          },
+          "hasExpected": {
+            "type": "boolean"
+          },
+          "down": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color"
+                  ]
+                },
+                "from": {
+                  "type": "number"
+                },
+                "when": {
+                  "type": "number"
+                },
+                "final": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "subject",
+                "from",
+                "when",
+                "final"
+              ]
+            }
+          },
+          "up": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "color"
+                  ]
+                },
+                "from": {
+                  "type": "number"
+                },
+                "when": {
+                  "type": "number"
+                },
+                "final": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "subject",
+                "from",
+                "when",
+                "final"
+              ]
+            }
+          }
+        },
+        "required": [
+          "phase",
+          "count",
+          "postedCount",
+          "now",
+          "nowPosted",
+          "nowProjected",
+          "prev",
+          "verdict",
+          "shift",
+          "differs",
+          "asExpected",
+          "hasExpected",
+          "down",
+          "up"
+        ]
+      },
       "Trend": {
         "type": "object",
         "properties": {
@@ -6990,6 +7307,834 @@
           },
           "404": {
             "description": "No such child or period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/students/{id}/home": {
+      "get": {
+        "summary": "Home (screen.home, design.md 5.2, D68): the term against the previous one, the last month, the finals and their edge, what changed this month, Attention over its own week; no period",
+        "tags": [
+          "students"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hasMarks": {
+                      "type": "boolean"
+                    },
+                    "now": {
+                      "$ref": "#/components/schemas/NowLine"
+                    },
+                    "lastDay": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "marks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "subject": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "color": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "color"
+                                ]
+                              },
+                              "mark": {
+                                "$ref": "#/components/schemas/MarkChip"
+                              },
+                              "workType": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "comment": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "subject",
+                              "mark",
+                              "workType",
+                              "comment"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "marks"
+                      ]
+                    },
+                    "lessonTiles": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "lessons": {
+                          "type": "number"
+                        },
+                        "homework": {
+                          "type": "number"
+                        },
+                        "prevLessons": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "prevHomework": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "lessons",
+                        "homework",
+                        "prevLessons",
+                        "prevHomework"
+                      ]
+                    },
+                    "term": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "term",
+                            "year"
+                          ]
+                        },
+                        "term": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "quarter",
+                                "trimester",
+                                "semester",
+                                "other"
+                              ]
+                            },
+                            "index": {
+                              "type": "number"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "shortLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "index",
+                            "label",
+                            "shortLabel"
+                          ]
+                        },
+                        "yearLabel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "week": {
+                          "type": "number"
+                        },
+                        "weeks": {
+                          "type": "number"
+                        },
+                        "daysLeft": {
+                          "type": "number"
+                        },
+                        "ended": {
+                          "type": "boolean"
+                        },
+                        "finalsPosted": {
+                          "type": "boolean"
+                        },
+                        "average": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "early": {
+                          "type": "boolean"
+                        },
+                        "prev": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "term": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "quarter",
+                                    "trimester",
+                                    "semester",
+                                    "other"
+                                  ]
+                                },
+                                "index": {
+                                  "type": "number"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "shortLabel": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "index",
+                                "label",
+                                "shortLabel"
+                              ]
+                            },
+                            "lastYear": {
+                              "type": "boolean"
+                            },
+                            "yearLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "average": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "term",
+                            "lastYear",
+                            "yearLabel",
+                            "average"
+                          ]
+                        },
+                        "verdict": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "better",
+                                "worse",
+                                "same"
+                              ]
+                            },
+                            "arrow": {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "flat"
+                              ]
+                            },
+                            "slight": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "arrow",
+                            "slight"
+                          ]
+                        },
+                        "month": {
+                          "type": "object",
+                          "properties": {
+                            "average": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "before": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "verdict": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "tone": {
+                                  "type": "string",
+                                  "enum": [
+                                    "better",
+                                    "worse",
+                                    "same"
+                                  ]
+                                },
+                                "arrow": {
+                                  "type": "string",
+                                  "enum": [
+                                    "up",
+                                    "down",
+                                    "flat"
+                                  ]
+                                },
+                                "slight": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "tone",
+                                "arrow",
+                                "slight"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "average",
+                            "count",
+                            "before",
+                            "verdict"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "term",
+                        "yearLabel",
+                        "from",
+                        "to",
+                        "week",
+                        "weeks",
+                        "daysLeft",
+                        "ended",
+                        "finalsPosted",
+                        "average",
+                        "count",
+                        "early",
+                        "prev",
+                        "verdict",
+                        "month"
+                      ]
+                    },
+                    "finals": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "term": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "quarter",
+                                "trimester",
+                                "semester",
+                                "other"
+                              ]
+                            },
+                            "index": {
+                              "type": "number"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "shortLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "index",
+                            "label",
+                            "shortLabel"
+                          ]
+                        },
+                        "prev": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "term": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "quarter",
+                                    "trimester",
+                                    "semester",
+                                    "other"
+                                  ]
+                                },
+                                "index": {
+                                  "type": "number"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "shortLabel": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "index",
+                                "label",
+                                "shortLabel"
+                              ]
+                            },
+                            "lastYear": {
+                              "type": "boolean"
+                            },
+                            "yearLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "term",
+                            "lastYear",
+                            "yearLabel"
+                          ]
+                        },
+                        "card": {
+                          "$ref": "#/components/schemas/HomeFinalsCard"
+                        },
+                        "annual": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "card": {
+                              "$ref": "#/components/schemas/HomeFinalsCard"
+                            },
+                            "lastYearLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "card",
+                            "lastYearLabel"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "term",
+                        "prev",
+                        "card",
+                        "annual"
+                      ]
+                    },
+                    "month": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "down": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "subject": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "color": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "color"
+                                ]
+                              },
+                              "average": {
+                                "type": "number"
+                              },
+                              "before": {
+                                "type": "number"
+                              },
+                              "verdict": {
+                                "type": "object",
+                                "properties": {
+                                  "tone": {
+                                    "type": "string",
+                                    "enum": [
+                                      "better",
+                                      "worse",
+                                      "same"
+                                    ]
+                                  },
+                                  "arrow": {
+                                    "type": "string",
+                                    "enum": [
+                                      "up",
+                                      "down",
+                                      "flat"
+                                    ]
+                                  },
+                                  "slight": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "tone",
+                                  "arrow",
+                                  "slight"
+                                ]
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/MarkChip"
+                                }
+                              }
+                            },
+                            "required": [
+                              "subject",
+                              "average",
+                              "before",
+                              "verdict",
+                              "marks"
+                            ]
+                          }
+                        },
+                        "up": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "subject": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "color": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "color"
+                                ]
+                              },
+                              "average": {
+                                "type": "number"
+                              },
+                              "before": {
+                                "type": "number"
+                              },
+                              "verdict": {
+                                "type": "object",
+                                "properties": {
+                                  "tone": {
+                                    "type": "string",
+                                    "enum": [
+                                      "better",
+                                      "worse",
+                                      "same"
+                                    ]
+                                  },
+                                  "arrow": {
+                                    "type": "string",
+                                    "enum": [
+                                      "up",
+                                      "down",
+                                      "flat"
+                                    ]
+                                  },
+                                  "slight": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "tone",
+                                  "arrow",
+                                  "slight"
+                                ]
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/MarkChip"
+                                }
+                              }
+                            },
+                            "required": [
+                              "subject",
+                              "average",
+                              "before",
+                              "verdict",
+                              "marks"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "down",
+                        "up"
+                      ]
+                    },
+                    "attention": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChildEvent"
+                      }
+                    },
+                    "attentionTotal": {
+                      "type": "number"
+                    },
+                    "nextDay": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "lessons": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Lesson"
+                          }
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "lessons"
+                      ]
+                    },
+                    "nearGoals": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "color"
+                            ]
+                          },
+                          "target": {
+                            "type": "number"
+                          },
+                          "average": {
+                            "type": "number"
+                          },
+                          "need": {
+                            "type": "number"
+                          },
+                          "plan": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "count"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "target",
+                          "average",
+                          "need",
+                          "plan"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "hasMarks",
+                    "now",
+                    "lastDay",
+                    "lessonTiles",
+                    "term",
+                    "finals",
+                    "month",
+                    "attention",
+                    "attentionTotal",
+                    "nextDay",
+                    "nearGoals"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such child",
             "content": {
               "application/json": {
                 "schema": {

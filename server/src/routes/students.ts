@@ -38,6 +38,7 @@ import { childEvents, tagsAhead } from '../students/events';
 import { finalsOf, finalsState } from '../students/finals';
 import { nearGoalOut, nearGoals } from '../students/goals';
 import { feedItem, feedItems, lastSeen } from '../students/feed';
+import { homeOf, homeOut } from '../students/home';
 import { nowLine } from '../students/now';
 import { trendOf, trendResponse } from '../students/trend';
 import { localTime } from '../sync/time';
@@ -483,6 +484,22 @@ export function studentRoutes(deps: AppDeps): Router {
         nearGoals: await nearGoals(deps, ctx),
       };
     },
+  );
+
+  route(
+    r,
+    {
+      method: 'get',
+      path: '/api/students/:id/home',
+      summary:
+        'Home (screen.home, design.md 5.2, D68): the term against the previous one, the last month, the finals and their edge, what changed this month, Attention over its own week; no period',
+      tags: ['students'],
+      access: 'member',
+      params: childParams,
+      response: homeOut,
+      errors: { 404: 'No such child' },
+    },
+    async (req, { params }) => homeOf(deps, await child(req, params.id)),
   );
 
   route(

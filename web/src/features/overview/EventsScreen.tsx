@@ -7,6 +7,7 @@ import { ContextBar } from '../../components/ContextBar';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard } from '../../components/Section';
 import { useT } from '../../i18n';
+import type { Kind } from '../../lib/period';
 import { usePeriod } from '../../state/store';
 
 // Attention (screen.events; docs/design.md 5.2a, ux-principles D29), reached from "Show all" (home.showAll) on Home
@@ -31,7 +32,13 @@ export function EventsScreen() {
           <ListCard>
             {items.length ? (
               items.map((e, i) => (
-                <EventRow key={`${e.kind}-${e.date}-${i}`} studentId={studentId} event={e} termWord={termWord} />
+                <EventRow
+                  key={`${e.kind}-${e.date}-${i}`}
+                  studentId={studentId}
+                  event={e}
+                  termWord={termWord}
+                  window={kind as Kind}
+                />
               ))
             ) : (
               <EmptyState title={t('events.calm')} text={t('events.calm.text')} />
