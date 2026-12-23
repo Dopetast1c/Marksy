@@ -171,6 +171,88 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
 .pnav .pbtn:disabled { opacity: .3; }
 .pnav .plabel { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.2; padding: 2px 6px; border-radius: var(--r-md); }
 .pnav .plabel b { font-size: 15px; } .pnav .plabel span { font-size: 12px; color: var(--ink3); }
+/* Period and filters bar (design.md 5.0, D-period): one sticky row as the first line of every period screen, the same on
+   Главная, Внимание, Оценки, Предметы, Предмет, Занятия and Расписание. Left: «Период и фильтры» with the number of
+   filters on; middle: the selected period, which says how far back it is («3 недели назад») and opens the same sheet;
+   then, only when away from now, the calendar glyph with today's date that comes back; right: the two arrows together in
+   one capsule, far from where «Назад» lives, so stepping a period never looks like going back a screen. */
+.pnav.cbar { gap: 8px; }
+.cbar .cbf { position: relative; flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); display: grid; place-items: center; color: var(--ink); }
+.cbar .cbf svg { width: 21px; height: 21px; }
+.cbar .cbn { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.cbar .cbchip { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 10px 0 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); text-align: left; }
+.cbar .cbchip .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.cbar .cbchip .k { font-size: 11px; font-weight: 700; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbar .cbchip .r { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbar .cbchip > svg { flex: none; width: 15px; height: 15px; color: var(--ink3); }
+.cbar .cbtoday { flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; animation: cbpop .18s ease-out; }
+.cbar .cbtoday svg { width: 25px; height: 25px; }
+@keyframes cbpop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.cbar .cbstep { flex: none; display: flex; height: 42px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); overflow: hidden; }
+.cbar .cbstep button { width: 38px; display: grid; place-items: center; color: var(--ink); }
+.cbar .cbstep button + button { border-left: 1px solid var(--line); }
+.cbar .cbstep button:disabled { color: var(--ink3); opacity: .4; }
+.cbar .cbstep svg { width: 18px; height: 18px; } .cbar .cbstep .next svg { transform: rotate(180deg); }
+.cmpline { font-size: 12px; color: var(--ink3); margin: -4px 4px 2px; }
+@media (prefers-reduced-motion: reduce) { .cbar .cbtoday { animation: none; } }
+/* the sheet behind it: quick presets, the kind of period, a calendar that fits the kind, the filters this screen has */
+.cbs { display: flex; flex-direction: column; gap: 8px; }
+.cbs > .label { margin-top: 8px; }
+.cbquick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 2px; }
+.cbquick::-webkit-scrollbar { display: none; }
+.cbquick button, .cbtags button { flex: none; height: 34px; padding: 0 12px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; color: var(--ink2); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.cbquick button[aria-pressed="true"], .cbtags button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.cbtags { display: flex; flex-wrap: wrap; gap: 6px; } .cbtags button svg { width: 14px; height: 14px; } .cbtags small { font-weight: 800; opacity: .7; font-size: 12px; }
+.cbhint { font-size: 12px; color: var(--ink3); }
+.cbcal { border-radius: 16px; background: var(--surface2); padding: 8px; }
+.cbcalh { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 6px; }
+.cbcalh b { font-size: 15px; }
+.cbcalh button { width: 34px; height: 34px; border-radius: 10px; background: var(--surface); display: grid; place-items: center; color: var(--ink); }
+.cbcalh button:disabled { opacity: .35; }
+.cbcalh svg { width: 16px; height: 16px; } .cbcalh .next svg { transform: rotate(180deg); }
+.cbdow, .cbwk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.cbdow span { font-size: 11px; font-weight: 700; color: var(--ink3); padding: 2px 0; }
+.cbwk { width: 100%; padding: 3px 0; border-radius: 12px; margin: 1px 0; }
+button.cbwk:disabled { cursor: default; }
+.cbwk[aria-pressed="true"] { background: var(--accent); }
+.cbd { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--ink); border-radius: 10px; padding: 1px 0; }
+.cbd > * { position: relative; }
+.cbd.we, .cbd.fut, button.cbd:disabled { color: var(--ink3); }
+.cbd.out { opacity: .45; }
+.cbd.hol::before { content: ""; position: absolute; inset: 0 3px; border-radius: 8px; background: var(--holiday-bg); }
+.cbwk[aria-pressed="true"] .cbd, button.cbd[aria-pressed="true"] { color: var(--accent-ink); }
+button.cbd[aria-pressed="true"] { background: var(--accent); }
+.cbwk[aria-pressed="true"] .cbd.hol::before, button.cbd[aria-pressed="true"].hol::before { display: none; }
+.cbd.today > span:first-child { box-shadow: 0 0 0 2px var(--accent); border-radius: 999px; padding: 0 5px; }
+.cbwk[aria-pressed="true"] .cbd.today > span:first-child, button.cbd[aria-pressed="true"].today > span:first-child { box-shadow: 0 0 0 2px var(--accent-ink); }
+.cbdots { display: flex; gap: 2px; height: 5px; }
+.cbdots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink3); }
+.cbdots i.critical { background: var(--band-critical-fg); } .cbdots i.low, .cbdots i.test { background: var(--band-low-fg); } .cbdots i.ok { background: var(--band-ok-fg); } .cbdots i.good { background: var(--band-good-fg); } .cbdots i.top { background: var(--band-top-bg); } .cbdots i.tag { background: var(--accent); }
+.cbwk[aria-pressed="true"] .cbdots i, button.cbd[aria-pressed="true"] .cbdots i { background: var(--accent-ink); }
+.cblegend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--ink3); margin-top: 6px; padding: 0 4px; }
+.cblegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.cbmonths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cbmt { border-radius: 14px; padding: 9px 8px; text-align: left; display: flex; flex-direction: column; gap: 6px; min-height: 96px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.cbmt b { font-size: 13.5px; white-space: nowrap; }
+.cbmt .avg { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 11px; color: var(--ink3); font-weight: 600; }
+.cbmt[aria-pressed="true"], .cbtl[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.cbmt:disabled, .cbtl:disabled { opacity: .45; }
+.cbys { display: flex; gap: 2px; height: 34px; position: relative; margin: 6px 0 2px; }
+.cbys > span, .cbys > button { border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--ink2); background: var(--surface2); }
+.cbys .h { background: var(--holiday-fill); opacity: .7; }
+.cbys button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.cbys button:disabled { opacity: .5; }
+.cbys .nowmk { position: absolute; top: -6px; bottom: -6px; width: 2px; border-radius: 2px; background: var(--band-critical-fg); }
+.cbylab { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink3); font-weight: 700; }
+.cbtl { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 10px 12px; text-align: left; box-shadow: inset 0 0 0 1px var(--line); }
+.cbtl .s { flex: 1; display: flex; flex-direction: column; line-height: 1.25; } .cbtl .s b { font-size: 14.5px; } .cbtl .s span { font-size: 12px; color: var(--ink3); font-weight: 600; } .cbtl .nowt { color: var(--accent); font-weight: 800; }
+.cbsw { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; font-weight: 700; font-size: 14.5px; width: 100%; text-align: left; }
+.cbsw i { flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--line); position: relative; }
+.cbsw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+.cbsw[aria-pressed="true"] i { background: var(--accent); } .cbsw[aria-pressed="true"] i::after { left: 21px; }
+.cbfoot { position: sticky; bottom: -28px; display: flex; gap: 8px; margin: 8px -20px -28px; padding: 10px 20px 22px; background: var(--surface); border-top: 1px solid var(--line); }
+.cbfoot .btn.ghost { width: auto; flex: none; padding: 0 16px; }
+
 .entry { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-card); width: 100%; text-align: left; }
 .entry .ic { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
 .entry .main { flex: 1; min-width: 0; } .entry .main b { display: block; font-size: 14px; } .entry .main span { font-size: 12.5px; color: var(--ink3); }
@@ -1167,7 +1249,13 @@ const PERIODS = new Proxy(PERIODS_ALL, { ownKeys: t => Object.keys(t).filter(k =
 // Calendar conventions come from the provider manifest (or the locale), never from code: first day of the week and the weekend.
 const CALS = { 'mon-satsun': { weekStart: 1, weekend: [6, 0], name: 'Пн · выходные сб-вс' }, 'sun-frisat': { weekStart: 0, weekend: [5, 6], name: 'Вс · выходные пт-сб' } };
 let CAL = CALS['mon-satsun'];
-function mondayOf(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() - CAL.weekStart + 7) % 7)); x.setHours(0, 0, 0, 0); return x; }  // "weekStartOf": first day of the week per CAL
+/* First day of the week: a personal setting (Ещё -> Оформление -> Календарь, users.settings.weekStart). "Как в школе" (the
+   default) follows the diary's calendar (manifest.calendar.weekStart), and a diary that says nothing follows the person's
+   locale. It moves where weeks begin in periods, calendars and the schedule for that person only. Which days are school
+   days and which are the weekend stays the school's (CAL.weekend), whatever the setting. */
+const WEEK_START_NAMES = { 1: 'понедельника', 0: 'воскресенья', 6: 'субботы' };
+function weekStartDay() { return state.weekStartPref === 'school' ? CAL.weekStart : Number(state.weekStartPref); }
+function mondayOf(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() - weekStartDay() + 7) % 7)); x.setHours(0, 0, 0, 0); return x; }  // "weekStartOf": first day of the week for this person
 function isWeekend(d) { return CAL.weekend.includes(d.getDay()); }
 function periodRange(p, offset = 0) {
   const tomorrow = addDays(TODAY, 1);
@@ -1251,7 +1339,7 @@ function reachedAverage(a, need) { return SCALE.higher ? a >= need : a <= need; 
 function keepMark(need, sum, count) { const raw = need * (count + 1) - sum; const v = SCALE.higher ? Math.ceil(raw / SCALE.step) * SCALE.step : Math.floor(raw / SCALE.step) * SCALE.step; return Math.max(SCALE.min, Math.min(SCALE.max, Math.round(v * 100) / 100)); }
 
 /* ---------- App state ---------- */
-const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, demoPeriod: 'none', lastOrder: 'new', lastScope: 'year', avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
+const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, demoPeriod: 'none', cbMonth: null, weekStartPref: 'school', lastOrder: 'new', lastScope: 'year', avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
 const SCREENS = [
   ['login', 'Вход'], ['connectMatch', 'Подключение: ребёнок уже в Marksy'], ['pick', 'С кого начнём'], ['home', 'Главная', 'tab'], ['marks', 'Оценки', 'tab'], ['events', 'Внимание'], ['inbox', 'Уведомления'], ['finals', 'Итоговые отметки'], ['subjects', 'Предметы', 'tab'], ['subject', 'Предмет'], ['lessons', 'Расписание', 'tab'], ['school', 'Школа'],
   ['more', 'Ещё', 'tab'], ['notifications', 'Настройки уведомлений'], ['alertEdit', 'Правило уведомления'], ['tags', 'Теги'], ['tagEdit', 'Тег'], ['look', 'Оформление'], ['study', 'Занятия'], ['family', 'Семья'], ['avatarEdit', 'Аватар'], ['sync', 'Синхронизация'],
@@ -1443,9 +1531,8 @@ function screenHeader(title, extra = '') {
   return `<div class="hdr"><div class="hdr-row"><div class="htitle"><h1>${title}</h1>${sub}</div><div class="hright">${studentBar()}${bellBtn()}</div></div>${extra}${freshnessBanner()}</div>`;
 }
 function whoHeader() { return screenHeader('Главная'); }
-function periodSeg() {
-  return `<div class="seg" id="periodSeg">${Object.entries(PERIODS).map(([k, v]) => `<button data-period="${k}" aria-pressed="${state.period === k}">${v.label}</button>`).join('')}</div>`;
-}
+// the kind of period is chosen in the bar's sheet now (ctxBar); headers carry no segmented control of their own
+function periodSeg() { return ''; }
 /* ---------- Appearance (design.md 5.6a): theme, background (palette colour or wallpaper), font, subject colours ----------
    Personal: stored per user (users.settings.appearance) and applied on every device they sign in on. Subject colours are the
    family's (6.6) and only listed here. Meaning colours (bands, severity) never change with the palette. */
@@ -1504,6 +1591,11 @@ function renderLook() {
     </div>
     <div class="card"><span class="label">Шрифт</span>${FONTS.map(([id, name, stack, note]) => `<button class="fontopt" data-font="${id}"><span class="fs" style="font-family:${stack.replace(/"/g, "'")}">Аа</span><span class="main"><b style="font-family:${stack.replace(/"/g, "'")}">${name}</b><span>${note}</span></span>${L.font === id ? `<span class="check">${ICONS.check}</span>` : ''}</button>`).join('')}</div>
     <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <span class="label">Календарь</span>
+      <div class="field"><label>Неделя начинается с</label>${seg('lweekstart', [['school', 'Как в школе'], ['1', 'Пн'], ['0', 'Вс'], ['6', 'Сб']], String(state.weekStartPref))}</div>
+      <span class="small muted">«Как в школе» сейчас значит с ${WEEK_START_NAMES[CAL.weekStart]}: так ведёт календарь дневник. Настройка меняет только, с какого дня начинаются недели в периодах, календарях и расписании. Учебные и выходные дни задаёт школа.</span>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
       <span class="label">Расписание</span>
       <div class="field"><label>Последние оценки под уроком</label>${seg('lscope', [['year', 'За учебный год'], ['term', periodAt().k.only]], state.lastScope)}</div>
       <div class="field"><label>Порядок оценок</label>${seg('lorder', [['old', 'Сначала старые'], ['new', 'Сначала новые']], state.lastOrder)}</div>
@@ -1511,7 +1603,7 @@ function renderLook() {
     </div>
     <div class="sect"><h2>Цвета предметов</h2><span class="muted small">${esc(cur().name)} · видят все в семье</span></div>
     <div class="list-card rows">${subs.map(x => `<button class="row" data-pick-color="${esc(x.name)}" style="${hueStyle(x.name)}"><span class="stripe subj"></span><span class="main"><span class="t">${esc(x.name)}</span><span class="s">${colorNameOf(x.name)}</span></span><span class="chev">${ICONS.chev}</span></button>`).join('')}</div>
-    <div class="note">Тема, фон, шрифт и вид расписания — ваши личные настройки: у ребёнка и у родителей они могут быть разными. Цвета предметов общие для семьи.</div>
+    <div class="note">Тема, фон, шрифт, начало недели и вид расписания — ваши личные настройки: у ребёнка и у родителей они могут быть разными. Цвета предметов общие для семьи.</div>
   </div>`;
 }
 
@@ -1619,12 +1711,163 @@ function openStudyStart(subjectId = null) {
   sheet.scrollTop = 0;
   document.getElementById('sheetBg').classList.add('open');
 }
-/* Instance navigator: the first line of the body on every period screen. ‹ › step to the previous / next instance of the
-   selected kind; the label opens the picker with every instance that has data. It is content, not a third control strip. */
+/* Period and filters bar (design.md 5.0): the first line of the body on every period screen, sticky under the header. It
+   replaces the segmented Неделя / Месяц / Четверть / Год, the navigator with its ‹ › at the screen edges and the row of
+   filter chips: all three used to be in different places, and two of them scrolled away. */
+const ICON_SLIDERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+const todayGlyph = d => `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="20" height="18" rx="4"/><path d="M3 10h20M8.5 2.5v4M17.5 2.5v4" stroke-linecap="round"/><text x="13" y="20.2" text-anchor="middle" font-size="9.5" font-weight="800" font-family="Manrope,sans-serif" fill="currentColor" stroke="none">${d}</text></svg>`;
+// which bar a screen has: the mark screens get the mark filters, Занятия its own, Расписание days and weeks
+function ctxMode() {
+  if (state.screen === 'lessons') return 'lessons';
+  if (state.screen === 'study') return 'study';
+  if (['marks', 'subjects', 'subject'].includes(state.screen) && cur().level > 2) return 'marks';
+  return 'period';
+}
+function ctxCount(mode) {
+  if (mode === 'marks') return state.filterTags.length + (state.filterType !== 'all' ? 1 : 0) + (state.filterBelow ? 1 : 0);
+  if (mode === 'study') return state.study.onlyTimer ? 1 : 0;
+  return 0;
+}
+// the term's own word, never a hard-coded «четверть» (D-period): from the calendar's term kind
+const TERM_WORDS = { quarter: { one: 'четверть', this: 'Эта четверть', last: 'Прошлая четверть', ago: ['четверть', 'четверти', 'четвертей'], back: 'к этой четверти' } };
+const termWords = () => TERM_WORDS[(calendarOf(cur().id).find(x => x.kind !== 'holiday') || {}).kind] || TERM_WORDS.quarter;
+function agoText(p, o) {
+  if (p === 'week') return o === 1 ? 'Прошлая неделя' : `${o} ${plural(o, 'неделю', 'недели', 'недель')} назад`;
+  if (p === 'month') return o === 1 ? 'Прошлый месяц' : `${o} ${plural(o, 'месяц', 'месяца', 'месяцев')} назад`;
+  if (p === 'quarter') { const w = termWords(); return o === 1 ? w.last : `${o} ${plural(o, ...w.ago)} назад`; }
+  return o === 1 ? 'Прошлый учебный год' : `${o} ${plural(o, 'год', 'года', 'лет')} назад`;
+}
+function periodChip(p, o) {
+  const L = instanceLabel(p, o), [a] = periodRange(p, o);
+  const k = o === 0 ? { week: 'Эта неделя', month: 'Этот месяц', quarter: termWords().this, year: 'Этот учебный год' }[p] : agoText(p, o);
+  const r = p === 'week' ? L.s : p === 'month' ? MONTHS_N[a.getMonth()].charAt(0).toUpperCase() + MONTHS_N[a.getMonth()].slice(1) : L.t;
+  return { k, r };
+}
+function ctxBar(mode = ctxMode()) {
+  const n = ctxCount(mode);
+  let k, r, away, prevOk, nextOk, prev, next, back;
+  if (mode === 'lessons') {
+    const day = state.lkind === 'day', c = curLday(), days = lessonDays();
+    k = day ? dayTitle(c) : weekTitle(state.lweek); r = day ? `${c.getDate()} ${MONTHS_G[c.getMonth()]}` : weekSub(state.lweek);
+    away = day ? !sameDay(c, TODAY) : state.lweek !== 0;
+    prevOk = day ? days.some(x => x < c && !sameDay(x, c)) : data().lessons.some(l => l.date < weekStart(state.lweek));
+    nextOk = day ? days.some(x => x > c && !sameDay(x, c)) : data().lessons.some(l => l.date >= weekStart(state.lweek + 1)) || !!holidayOn(cur().id, weekStart(state.lweek + 1));
+    prev = 'data-loff="-1"'; next = 'data-loff="1"'; back = day ? 'к сегодня' : 'к этой неделе';
+  } else {
+    const p = state.period, o = state.offset; ({ k, r } = periodChip(p, o)); away = o > 0;
+    prevOk = hasInstance(p, o + 1); nextOk = o > 0; prev = 'data-poff="1"'; next = 'data-poff="-1"';
+    back = { week: 'к этой неделе', month: 'к этому месяцу', quarter: termWords().back, year: 'к этому учебному году' }[p];
+  }
+  const what = mode === 'lessons' ? 'День и неделя' : mode === 'period' ? 'Период' : 'Период и фильтры';
+  return `<div class="pnav cbar"><button class="cbf" data-cbopen aria-label="${what}${n ? `, фильтров включено: ${n}` : ''}">${ICON_SLIDERS}${n ? `<span class="cbn">${n}</span>` : ''}</button><button class="cbchip" data-cbopen aria-label="${what}: ${k}, ${r}"><span class="t"><span class="k">${k}</span><span class="r">${r}</span></span>${away ? '' : ICONS.down}</button>${away ? `<button class="cbtoday" data-cbnow aria-label="Вернуться ${back}" title="Вернуться ${back}">${todayGlyph(TODAY.getDate())}</button>` : ''}<span class="cbstep"><button ${prev} ${prevOk ? '' : 'disabled'} aria-label="Раньше">${ICONS.back}</button><button class="next" ${next} ${nextOk ? '' : 'disabled'} aria-label="Позже">${ICONS.back}</button></span></div>`;
+}
+// What "было" compares with, said once under the bar on the screens that show "было" (Главная, Предметы, Предмет)
 function periodNav(withCmp = false) {
-  const p = state.period, { t, s } = instanceLabel(p, state.offset);
-  const prevOk = hasInstance(p, state.offset + 1), nextOk = state.offset > 0;
-  return `<div class="pnav"><button class="pbtn" data-poff="1" ${prevOk ? '' : 'disabled'} aria-label="Предыдущий период">${ICONS.back}</button><button class="plabel" data-ppick><b>${t}</b><span>${s}${withCmp ? ` · ${cmpText(p)}` : ''}</span></button><button class="pbtn next" data-poff="-1" ${nextOk ? '' : 'disabled'} aria-label="Следующий период">${ICONS.back}</button></div>`;
+  const p = state.period;
+  return ctxBar() + (withCmp ? `<div class="cmpline">${noPrevReason(p) ? 'сравнить не с чем' : `было: ${prevLabelOf(p)}`}</div>` : '');
+}
+function lessonsNav() { return ctxBar('lessons'); }
+
+// ---- the sheet ----
+const DOW_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+function cbMonthHead(m0, minM, maxM) {
+  const pm = new Date(m0.getFullYear(), m0.getMonth() - 1, 1), nm = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);
+  const name = MONTHS_N[m0.getMonth()].charAt(0).toUpperCase() + MONTHS_N[m0.getMonth()].slice(1);
+  return `<div class="cbcalh"><button data-cbcal="${+pm}" aria-label="Предыдущий месяц"${pm < minM ? ' disabled' : ''}>${ICONS.back}</button><b>${name} ${m0.getFullYear()}</b><button class="next" data-cbcal="${+nm}" aria-label="Следующий месяц"${nm > maxM ? ' disabled' : ''}>${ICONS.back}</button></div>
+    <div class="cbdow">${Array.from({ length: 7 }, (_, i) => `<span>${DOW_SHORT[(weekStartDay() + i) % 7]}</span>`).join('')}</div>`;
+}
+function cbDayCell(d, m0, dots, tag = 'span', attrs = '') {
+  const cls = ['cbd', d.getMonth() !== m0.getMonth() && 'out', d > TODAY && 'fut', isWeekend(d) && 'we', holidayOn(cur().id, d) && 'hol', sameDay(d, TODAY) && 'today'].filter(Boolean).join(' ');
+  return `<${tag} class="${cls}"${attrs}><span>${d.getDate()}</span><span class="cbdots">${dots}</span></${tag}>`;
+}
+// Неделя: the month as a grid, a week is one row; a dot under a day per mark, in the mark's band colour
+function cbWeekCal() {
+  const sel = periodRange('week', state.offset)[0] || TODAY;
+  const m0 = state.cbMonth ? new Date(state.cbMonth) : new Date(sel.getFullYear(), sel.getMonth(), 1);
+  const last = new Date(m0.getFullYear(), m0.getMonth() + 1, 0), by = {};
+  for (const m of data().marks) if (m.values.length) (by[dayOnly(m.date).getTime()] ||= []).push(m.values[0]);
+  let rows = '';
+  for (let w = mondayOf(m0); w <= last; w = addDays(w, 7)) {
+    const o = Math.round((mondayOf(TODAY) - w) / 6048e5), dis = o < 0 || !hasInstance('week', o);
+    const cells = Array.from({ length: 7 }, (_, i) => { const d = addDays(w, i); return cbDayCell(d, m0, (by[dayOnly(d).getTime()] || []).slice(0, 3).map(v => `<i class="${band(v) || 'ok'}"></i>`).join('')); }).join('');
+    rows += `<button class="cbwk" data-cbweek="${o}" aria-pressed="${state.period === 'week' && o === state.offset}"${dis ? ' disabled' : ''} aria-label="Неделя ${rangeText(w, addDays(w, 7))}">${cells}</button>`;
+  }
+  return `<div class="cbcal">${cbMonthHead(m0, new Date(Q1_START.getFullYear(), Q1_START.getMonth(), 1), new Date(TODAY.getFullYear(), TODAY.getMonth(), 1))}${rows}
+    <div class="cblegend"><span><i style="background:var(--band-good-fg)"></i>оценка дня</span><span><i style="background:var(--holiday-bg)"></i>каникулы</span></div></div>`;
+}
+// Месяц: the school year's months as tiles: how many marks, the average
+function cbMonths() {
+  let h = '';
+  for (let i = 0; i < 9; i++) {
+    const a = new Date(Q1_START.getFullYear(), Q1_START.getMonth() + i, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+    const o = (TODAY.getFullYear() - a.getFullYear()) * 12 + TODAY.getMonth() - a.getMonth(), dis = o < 0 || !hasInstance('month', o);
+    const ms = data().marks.filter(m => m.values.length && m.date >= a && m.date < b), av = avg(valuesOf(ms));
+    h += `<button class="cbmt" data-cbmonth="${o}" aria-pressed="${state.period === 'month' && o === state.offset}"${dis ? ' disabled' : ''}><b>${MONTHS_N[a.getMonth()].charAt(0).toUpperCase() + MONTHS_N[a.getMonth()].slice(1)}</b><span class="avg">${av != null ? `<span class="chip sm ${band(av) || 'ok'}">${fmtAvg(av)}</span>` : ''}<span>${ms.length ? `${ms.length} ${plural(ms.length, 'оценка', 'оценки', 'оценок')}` : o < 0 ? 'впереди' : 'нет оценок'}</span></span></button>`;
+  }
+  return `<div class="cbmonths">${h}</div>`;
+}
+// Четверть (the school's own terms): the school year as a strip with its holidays and today, then the terms as rows
+function cbTerms() {
+  const cal = calendarOf(cur().id).filter(x => x.kind !== 'holiday' || x.to < new Date(2027, 5, 1));
+  const terms = cal.filter(x => x.kind !== 'holiday'), y0 = terms[0].from, y1 = terms[terms.length - 1].to, total = y1 - y0;
+  const curI = terms.findIndex(t => TODAY >= t.from && TODAY <= t.to), w = termWords();
+  const offOf = i => curI - i;
+  const strip = cal.filter(x => x.kind !== 'holiday' || !x.levels).sort((p, q) => p.from - q.from).map(x => {
+    const flex = Math.round((x.to - x.from) / 864e5) + 1;
+    if (x.kind === 'holiday') return `<span class="h" style="flex:${flex}" title="${esc(x.name)}"></span>`;
+    const i = terms.indexOf(x), o = offOf(i);
+    return `<button style="flex:${flex}" data-cbterm="${o}" aria-pressed="${state.period === 'quarter' && o === state.offset}"${o < 0 || !hasInstance('quarter', o) ? ' disabled' : ''} aria-label="${esc(x.name)}">${x.short}</button>`;
+  }).join('');
+  const rows = terms.map((t, i) => { const o = offOf(i), ms = data().marks.filter(m => m.values.length && m.date >= t.from && m.date <= t.to), av = avg(valuesOf(ms));
+    return `<button class="cbtl" data-cbterm="${o}" aria-pressed="${state.period === 'quarter' && o === state.offset}"${o < 0 || !hasInstance('quarter', o) ? ' disabled' : ''}><span class="s"><b>${esc(t.name)}</b><span>${rangeShort(t.from, t.to)}${o === 0 ? ' · <span class="nowt">идёт сейчас</span>' : o < 0 ? ' · впереди' : ''}</span></span>${av != null ? `<span class="chip sm ${band(av) || 'ok'}">${fmtAvg(av)}</span>` : ''}</button>`; }).join('');
+  return `<div class="cbys">${strip}<span class="nowmk" style="left:${(TODAY - y0) / total * 100}%" aria-hidden="true"></span></div><div class="cbylab"><span>${MONTHS_N[y0.getMonth()].slice(0, 3)}</span><span>${MONTHS_N[y1.getMonth()].slice(0, 3)}</span></div>${rows}`;
+}
+function cbYears() {
+  return [0, 1].map(o => { const L = instanceLabel('year', o); return `<button class="cbtl" data-cbyear="${o}" aria-pressed="${state.period === 'year' && o === state.offset}"${hasInstance('year', o) ? '' : ' disabled'}><span class="s"><b>${L.t}</b><span>${o === 0 ? '7 класс · <span class="nowt">идёт сейчас</span>' : esc(L.s)}</span></span></button>`; }).join('');
+}
+// Расписание: the same month grid; День picks a day (days with lessons), Неделя a row. Dots are the tags of the day's
+// lessons: orange for a test, accent for any other tag, so the month shows where the work is
+function cbLessonCal() {
+  const day = state.lkind === 'day', d = data(), sel = day ? curLday() : weekStart(state.lweek);
+  const m0 = state.cbMonth ? new Date(state.cbMonth) : new Date(sel.getFullYear(), sel.getMonth(), 1);
+  const lastLesson = d.lessons.reduce((x, l) => l.date > x ? l.date : x, TODAY);
+  const by = {}; for (const l of d.lessons) { if (isCancelled(l)) continue; (by[dayOnly(l.date).getTime()] ||= []).push(l); }
+  const dots = x => (by[dayOnly(x).getTime()] || []).flatMap(l => tagsAt(l).map(t => t.id === 'test' ? 'test' : 'tag')).slice(0, 3).map(c => `<i class="${c}"></i>`).join('');
+  const last = new Date(m0.getFullYear(), m0.getMonth() + 1, 0); let rows = '';
+  for (let w = mondayOf(m0); w <= last; w = addDays(w, 7)) {
+    if (day) rows += `<div class="cbwk">${Array.from({ length: 7 }, (_, i) => { const x = addDays(w, i), has = !!by[dayOnly(x).getTime()]; return cbDayCell(x, m0, dots(x), 'button', ` data-cbday="${+dayOnly(x)}" aria-pressed="${sameDay(x, curLday())}"${has ? '' : ' disabled'} aria-label="${x.getDate()} ${MONTHS_G[x.getMonth()]}"`); }).join('')}</div>`;
+    else { const o = Math.round((w - mondayOf(TODAY)) / 6048e5), b = addDays(w, 7), ok = d.lessons.some(l => l.date >= w && l.date < b) || !!holidayOn(cur().id, w);
+      rows += `<button class="cbwk" data-cblweek="${o}" aria-pressed="${o === state.lweek}"${ok ? '' : ' disabled'} aria-label="Неделя ${rangeText(w, b)}">${Array.from({ length: 7 }, (_, i) => cbDayCell(addDays(w, i), m0, dots(addDays(w, i)))).join('')}</button>`; }
+  }
+  return `<div class="cbcal">${cbMonthHead(m0, new Date(Q1_START.getFullYear(), Q1_START.getMonth(), 1), new Date(lastLesson.getFullYear(), lastLesson.getMonth(), 1))}${rows}
+    <div class="cblegend"><span><i style="background:var(--band-low-fg)"></i>контрольная</span><span><i style="background:var(--accent)"></i>другой тег</span><span><i style="background:var(--holiday-bg)"></i>каникулы</span></div></div>`;
+}
+function ctxSheetHtml(mode) {
+  const title = mode === 'lessons' ? 'День и неделя' : mode === 'period' ? 'Период' : 'Период и фильтры';
+  const nsd = nextSchoolDay();
+  const quick = mode === 'lessons'
+    ? [['lday', +TODAY, 'Сегодня', state.lkind === 'day' && sameDay(curLday(), TODAY)], ['lday', +dayOnly(nsd), dayTitle(nsd), state.lkind === 'day' && sameDay(curLday(), nsd)], ['lweek', 0, 'Эта неделя', state.lkind === 'week' && state.lweek === 0], ['lweek', 1, 'Следующая неделя', state.lkind === 'week' && state.lweek === 1]]
+    : [['week', 0, 'Эта неделя'], ['week', 1, 'Прошлая неделя'], ['month', 0, 'Этот месяц'], ...(CAPS.terms ? [['quarter', 0, termWords().this]] : []), ['year', 0, 'Весь год']].map(([k, v, l]) => [k, v, l, state.period === k && state.offset === v]);
+  let h = `<div class="cbs"><b class="stitle">${title}</b>
+    <span class="label">Быстро</span><div class="cbquick">${quick.map(([k, v, l, on]) => `<button data-cbquick="${k}:${v}" aria-pressed="${on}">${l}</button>`).join('')}</div>
+    <span class="label">${mode === 'lessons' ? 'Показывать' : 'Период'}</span>`;
+  if (mode === 'lessons') h += `<div class="seg">${[['day', 'День'], ['week', 'Неделя']].map(([k, v]) => `<button data-cblkind="${k}" aria-pressed="${state.lkind === k}">${v}</button>`).join('')}</div>${cbLessonCal()}`;
+  else h += `<div class="seg">${Object.entries(PERIODS).map(([k, v]) => `<button data-cbkind="${k}" aria-pressed="${state.period === k}">${k === 'quarter' ? termWords().one.charAt(0).toUpperCase() + termWords().one.slice(1) : v.label}</button>`).join('')}</div>${state.period === 'week' ? cbWeekCal() : state.period === 'month' ? cbMonths() : state.period === 'quarter' ? cbTerms() : cbYears()}`;
+  if (mode === 'marks') {
+    const base = filterBase(), on = TAGS.filter(t => t.on);
+    h += `<span class="label">Теги</span><div class="cbtags">${on.map(t => { const n = base.filter(m => markTagIds(m).includes(t.id)).length; return `<button data-cbtag="${t.id}" aria-pressed="${state.filterTags.includes(t.id)}">${tagIcon(t)}${esc(t.name)}<small>${n}</small></button>`; }).join('')}</div>`;
+    if (state.filterTags.length > 1) h += `<div class="seg">${[['any', 'Любой из'], ['all', 'Все сразу']].map(([v, l]) => `<button data-cbtmode="${v}" aria-pressed="${state.filterTagMode === v}">${l}</button>`).join('')}</div><span class="cbhint">${state.filterTagMode === 'all' ? 'Только уроки, у которых есть все выбранные теги.' : 'Уроки, у которых есть хотя бы один из выбранных тегов.'}</span>`;
+    if (CAPS.behaviour) h += `<button class="cbsw" data-cbcomments aria-pressed="${state.filterType === 'comments'}">Только комментарии учителя<i></i></button>`;
+  }
+  if (mode === 'study') h += `<span class="label">Какие занятия</span><div class="seg">${[['all', 'Все'], ['timer', 'Только с таймером']].map(([v, l]) => `<button data-cbtimer="${v}" aria-pressed="${(v === 'timer') === state.study.onlyTimer}">${l}</button>`).join('')}</div>`;
+  const shown = mode === 'marks' ? applyFilters(filterBase()).length : 0;
+  const go = mode !== 'marks' ? 'Готово' : state.filterType === 'comments' ? 'Показать комментарии' : `Показать ${shown} ${plural(shown, 'оценку', 'оценки', 'оценок')}`;
+  return h + `<div class="cbfoot">${mode === 'marks' || mode === 'study' ? '<button class="btn ghost" data-cbreset>Сбросить</button>' : ''}<button class="btn" data-cbdone>${go}</button></div></div>`;
+}
+function openCtxSheet() {
+  const sheet = document.getElementById('sheet'), keep = document.getElementById('sheetBg').classList.contains('open') && sheet.querySelector('.cbs') ? sheet.scrollTop : 0;
+  sheet.innerHTML = ctxSheetHtml(ctxMode()); sheet.setAttribute('aria-label', 'Период и фильтры');
+  sheet.scrollTop = keep; document.getElementById('sheetBg').classList.add('open');
 }
 function openPeriodPicker() {
   const sheet = document.getElementById('sheet'); const p = state.period, d = data(); const rows = [];
@@ -1952,10 +2195,8 @@ function markTagIds(m) { const l = data().lessons.find(x => x.id === m.lessonId)
 function tagMatch(ids) { const sel = state.filterTags; return state.filterTagMode === 'all' ? sel.every(id => ids.includes(id)) : sel.some(id => ids.includes(id)); }
 function selTags() { return state.filterTags.map(id => TAGS.find(t => t.id === id)).filter(Boolean); }
 function tagChipText() { const sel = selTags(); if (!sel.length) return 'Теги'; if (sel.length === 1) return esc(sel[0].name); return `${esc(sel[0].name)} +${sel.length - 1}`; }
-function filterChips() {
-  const f = (key, val, label, on) => `<button class="fchip" data-f="${key}" data-v="${val}" aria-pressed="${on}">${label}</button>`;
-  return `<div class="filters">${f('filterType', 'all', 'Все', state.filterType === 'all' && !state.filterTags.length)}<button class="fchip" data-tagfilter aria-pressed="${state.filterTags.length > 0}">${ICONS.tag}${tagChipText()}${ICONS.down}</button>${CAPS.behaviour ? f('filterType', 'comments', 'Комментарии', state.filterType === 'comments') : ''}</div>`;   // Все, Теги and Комментарии (design.md 5.3, D56)
-}
+// the mark filters live in the bar's sheet (ctxBar): «Теги» with any/all and «Только комментарии учителя»
+function filterChips() { return ''; }
 function applyFilters(list) {
   let items = list;
   if (state.filterTags.length) items = items.filter(m => tagMatch(markTagIds(m)));
@@ -2172,7 +2413,7 @@ function renderStudy() {
   const byDay = {}; list.forEach(x => { const k = +new Date(x.date.getFullYear(), x.date.getMonth(), x.date.getDate()); (byDay[k] = byDay[k] || []).push(x); });
   const dayKeys = Object.keys(byDay).map(Number).sort((p, q) => q - p);
   const f = (v, label) => `<button class="fchip" data-sf="${v}" aria-pressed="${state.study.onlyTimer === (v === 'timer')}">${label}</button>`;
-  return `${screenHeader('Занятия', periodSeg() + `<div class="filters">${f('all', 'Все')}${f('timer', 'Только таймер')}</div>`)}
+  return `${screenHeader('Занятия')}
   <div class="body">
     ${periodNav(true)}
     ${studyRunning() ? '' : `<button class="entry" data-study-start><span class="ic">${ICONS.play}</span><span class="main"><b>Заниматься</b><span>к уроку, по предмету или просто так</span></span><span class="chev">${ICONS.chev}</span></button>`}
@@ -2681,16 +2922,9 @@ function lessonsStep(delta) {
   if (state.lkind === 'day') { const days = lessonDays(), cur = curLday(); const nd = delta > 0 ? days.find(x => x > cur && !sameDay(x, cur)) : [...days].reverse().find(x => x < cur && !sameDay(x, cur)); if (!nd) return false; state.lday = nd; return true; }
   const w = state.lweek + delta, a = weekStart(w), b = addDays(a, 7); if (!data().lessons.some(l => l.date >= a && l.date < b) && !holidayOn(cur().id, a) && !holidayOn(cur().id, addDays(a, 4))) return false; state.lweek = w; return true;
 }
-function lessonsSeg() { return `<div class="seg" id="lkindSeg">${[['day', 'День'], ['week', 'Неделя']].map(([k, v]) => `<button data-lkind="${k}" aria-pressed="${state.lkind === k}">${v}</button>`).join('')}</div>`; }
+function lessonsSeg() { return ''; }   // День / Неделя live in the bar's sheet (ctxBar)
 function weekTitle(off) { return off === 0 ? 'Эта неделя' : off === 1 ? 'Следующая неделя' : off === -1 ? 'Прошлая неделя' : `${off > 0 ? 'Через' : ''}${off > 0 ? ` ${off} ${plural(off, 'неделю', 'недели', 'недель')}` : `${-off} ${plural(-off, 'неделю', 'недели', 'недель')} назад`}`; }
 function weekSub(off) { const a = weekStart(off), b = addDays(a, 6); return `${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ' ' + MONTHS_G[a.getMonth()].slice(0, 3)}–${b.getDate()} ${MONTHS_G[b.getMonth()].slice(0, 3)}`; }
-function lessonsNav() {
-  const day = state.lkind === 'day', cur = curLday(), days = lessonDays();
-  const prevOk = day ? days.some(x => x < cur && !sameDay(x, cur)) : data().lessons.some(l => l.date < weekStart(state.lweek));
-  const nextOk = day ? days.some(x => x > cur && !sameDay(x, cur)) : data().lessons.some(l => l.date >= weekStart(state.lweek + 1)) || !!holidayOn(cur().id, weekStart(state.lweek + 1));
-  const t = day ? dayTitle(cur) : weekTitle(state.lweek), sub = day ? `${cur.getDate()} ${MONTHS_G[cur.getMonth()]}` : weekSub(state.lweek);
-  return `<div class="pnav"><button class="pbtn" data-loff="-1" ${prevOk ? '' : 'disabled'} aria-label="Раньше">${ICONS.back}</button><button class="plabel" data-lpick><b>${t}</b><span>${sub}</span></button><button class="pbtn next" data-loff="1" ${nextOk ? '' : 'disabled'} aria-label="Позже">${ICONS.back}</button></div>`;
-}
 function openLessonsPicker() {
   const sheet = document.getElementById('sheet'), d = data(); let rows = '';
   if (state.lkind === 'day') rows = lessonDays().filter(x => x >= addDays(TODAY, -7) && x <= addDays(TODAY, 14)).map(x => { const n = d.lessons.filter(l => sameDay(l.date, x)).length; return `<button class="opt small" data-lpickday="${+x}"><span class="main"><b>${dayTitle(x)}</b><span>${x.getDate()} ${MONTHS_G[x.getMonth()]}</span></span><span class="muted small tnum">${n} ${plural(n, 'урок', 'урока', 'уроков')}</span>${sameDay(x, curLday()) ? `<span class="check">${ICONS.check}</span>` : ''}</button>`; }).join('');
@@ -2968,7 +3202,7 @@ function renderAlertEdit() {
   } else if (r.event === 'average') {
     cond = `<div class="field"><label>Направление</label>${seg('adir', [['down', 'Упал'], ['up', 'Вырос'], ['any', 'Изменился']], r.cond.dir)}</div>
       <div class="field"><label for="astep">Больше чем на</label>${opt('astep', [0.3, 0.5, 1, 1.5, 2], r.cond.step, v => fmtNum(v * unit()))}</div>
-      <div class="field"><label>Период и с чем сравнивать</label>${seg('aperiod', Object.keys(PERIODS).map(k => [k, PERIODS_ALL[k].label]), r.cond.period)}<span class="small muted">${PERIOD_CMP[r.cond.period]}. Периоды календарные: неделя с ${CAL.weekStart === 1 ? 'понедельника' : 'воскресенья'}, месяц с 1-го числа.</span></div>
+      <div class="field"><label>Период и с чем сравнивать</label>${seg('aperiod', Object.keys(PERIODS).map(k => [k, PERIODS_ALL[k].label]), r.cond.period)}<span class="small muted">${PERIOD_CMP[r.cond.period]}. Периоды календарные: неделя с ${WEEK_START_NAMES[weekStartDay()]}, месяц с 1-го числа.</span></div>
       <div class="field"><label for="amin">Минимум оценок в периоде</label>${opt('amin', [1, 2, 3, 5], r.cond.minMarks, v => String(v))}</div>`;
   } else if (r.event === 'study_long') {
     cond = `<div class="field"><label for="ahours">Дольше скольких часов</label>${opt('ahours', [1, 1.5, 2, 3], r.cond.hours, v => `${v} ч`)}</div>`;
@@ -3289,6 +3523,8 @@ document.getElementById('view').addEventListener('click', e => {
   const stt = t.closest('[data-start]'); if (stt) { state.student = stt.dataset.start; state.unpicked = false; state.stack = []; go('home', false); return; }
   const ss = t.closest('[data-stu-switch]'); if (ss) { switchStudent(ss.dataset.stuSwitch); return; }
   const p = t.closest('[data-period]'); if (p) { state.period = p.dataset.period; state.offset = 0; render(); return; }
+  if (t.closest('[data-cbopen]')) { state.cbMonth = null; openCtxSheet(); return; }
+  if (t.closest('[data-cbnow]')) { if (state.screen === 'lessons') { state.lday = null; state.lweek = 0; } else state.offset = 0; render(); return; }
   const po = t.closest('[data-poff]'); if (po) { state.offset = Math.max(0, state.offset + Number(po.dataset.poff)); render(); return; }
   if (t.closest('[data-ppick]')) { openPeriodPicker(); return; }
   if (t.closest('[data-sort-open]')) { openSortSheet(); return; }
@@ -3299,6 +3535,7 @@ document.getElementById('view').addEventListener('click', e => {
   const pc = t.closest('[data-pick-color]'); if (pc) { openColorSheet(pc.dataset.pickColor); return; }
   if (state.screen === 'look') {
     const lt = t.closest('[data-ltheme]'); if (lt) { setTheme(lt.dataset.ltheme); applyLook(); render(); return; }
+    const lw = t.closest('[data-lweekstart]'); if (lw) { state.weekStartPref = lw.dataset.lweekstart; render(); return; }
     const ls = t.closest('[data-lscope]'); if (ls) { state.lastScope = ls.dataset.lscope; render(); return; }
     const lo = t.closest('[data-lorder]'); if (lo) { state.lastOrder = lo.dataset.lorder; render(); return; }
     const lb = t.closest('[data-lbg]'); if (lb) { state.look.bg = lb.dataset.lbg; applyLook(); render(); return; }
@@ -3384,6 +3621,29 @@ function openSheet() {
 document.getElementById('studybar').addEventListener('click', e => { const b = e.target.closest('[data-sb]'); if (!b) return; if (b.dataset.sb === 'pause') pauseStudy(); else { stopStudy(); render(); } });
 document.getElementById('view').addEventListener('click', e => { const b = e.target.closest('[data-sb="stop"]'); if (b) { stopStudy(); render(); } }, true);
 document.getElementById('sheetBg').addEventListener('click', e => {
+  const cb = e.target.closest('[data-cbquick],[data-cbkind],[data-cblkind],[data-cbweek],[data-cbmonth],[data-cbterm],[data-cbyear],[data-cbcal],[data-cbtag],[data-cbtmode],[data-cbcomments],[data-cbtimer],[data-cbday],[data-cblweek],[data-cbreset]');
+  if (cb) {
+    if (cb.disabled) return;
+    const ds = cb.dataset;
+    if (ds.cbquick) { const [k, v] = ds.cbquick.split(':'); if (k === 'lday') { state.lkind = 'day'; state.lday = sameDay(new Date(+v), TODAY) ? null : new Date(+v); } else if (k === 'lweek') { state.lkind = 'week'; state.lweek = +v; } else { state.period = k; state.offset = +v; } state.cbMonth = null; }
+    else if (ds.cbkind) { state.period = ds.cbkind; state.offset = 0; state.cbMonth = null; }
+    else if (ds.cblkind) { state.lkind = ds.cblkind; state.cbMonth = null; }
+    else if (ds.cbweek != null) { state.period = 'week'; state.offset = +ds.cbweek; }
+    else if (ds.cbmonth != null) { state.period = 'month'; state.offset = +ds.cbmonth; }
+    else if (ds.cbterm != null) { state.period = 'quarter'; state.offset = +ds.cbterm; }
+    else if (ds.cbyear != null) { state.period = 'year'; state.offset = +ds.cbyear; }
+    else if (ds.cbcal) state.cbMonth = +ds.cbcal;
+    else if (ds.cbtag) { const id = ds.cbtag; state.filterTags = state.filterTags.includes(id) ? state.filterTags.filter(x => x !== id) : [...state.filterTags, id]; if (state.filterType === 'comments') state.filterType = 'all'; }
+    else if (ds.cbtmode) state.filterTagMode = ds.cbtmode;
+    else if (ds.cbcomments != null) { state.filterType = state.filterType === 'comments' ? 'all' : 'comments'; if (state.filterType === 'comments') state.filterTags = []; }
+    else if (ds.cbtimer) state.study.onlyTimer = ds.cbtimer === 'timer';
+    else if (ds.cbday) { state.lkind = 'day'; state.lday = sameDay(new Date(+ds.cbday), TODAY) ? null : new Date(+ds.cbday); }
+    else if (ds.cblweek != null) { state.lkind = 'week'; state.lweek = +ds.cblweek; }
+    else if (ds.cbreset != null) { state.filterTags = []; state.filterType = 'all'; state.filterBelow = null; state.filterTagMode = 'any'; state.study.onlyTimer = false; state.period = 'week'; state.offset = 0; state.cbMonth = null; }
+    render(); openCtxSheet(); return;   // the sheet stays open; the screen behind it updates live
+  }
+  if (e.target.closest('[data-cbdone]')) { document.getElementById('sheetBg').classList.remove('open'); render(); return; }
+  if (e.target.closest('.cbs')) return;   // a tap on the sheet's own text or padding does not close it
   const sgo = e.target.closest('[data-sgoal]'), sco = e.target.closest('[data-scolor]');
   if (sgo || sco) {
     const sb = data().subjects.find(x => x.id === document.getElementById('sheet').dataset.sub); if (!sb) return; const k = `${cur().id}:${sb.name}`;
@@ -3441,7 +3701,7 @@ document.getElementById('sheetBg').addEventListener('click', e => {
 (() => {
   const view = document.getElementById('view'); let sx = 0, sy = 0, tracking = false, swiped = false;
   const SWIPE_SCREENS = new Set(['home', 'events', 'marks', 'subjects', 'subject', 'lessons', 'study']);
-  const start = (x, y, target) => { tracking = SWIPE_SCREENS.has(state.screen) && !target.closest('.filters, .seg, .sheet, input') && !document.getElementById('sheetBg').classList.contains('open'); sx = x; sy = y; swiped = false; };
+  const start = (x, y, target) => { tracking = SWIPE_SCREENS.has(state.screen) && !target.closest('.filters, .seg, .sheet, input, .cbar') && !document.getElementById('sheetBg').classList.contains('open'); sx = x; sy = y; swiped = false; };
   const end = (x, y) => {
     if (!tracking) return; tracking = false;
     const dx = x - sx, dy = y - sy;
