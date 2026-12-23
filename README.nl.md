@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · **Nederlands** · [Română](README.ro.md)
 
 > Deze pagina is een machinevertaling van de Engelse README; de Engelse tekst is bindend. Verbeteringen zijn welkom via het formulier [Vertaling van de documentatie](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy is een gezinsapp voor schoolcijfers, met beschikbare broncode en gratis v
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Status: 1.0, de eerste release.** Cijfers, eindcijfers, vakken, het rooster met huiswerk, het gezin en de weergave van de app werken en worden elke dag gebruikt, thuis op een computer die zichzelf bijwerkt. Labels, leertijd, de installeerbare app met offlinemodus en meldingen volgen, in deze volgorde ([`docs/build-plan.md`](docs/build-plan.md)). De onderdelen hieronder beschrijven het hele product.
+> **Status: dagelijks in gebruik.** Cijfers, eindcijfers, vakken, het rooster met huiswerk, labels, leertijd, het gezin en de weergave van de app werken en worden elke dag gebruikt, thuis op een computer die zichzelf bijwerkt; de app is op een telefoon te installeren en opent offline. Meldingen volgen hierna ([`docs/build-plan.md`](docs/build-plan.md)). De onderdelen hieronder beschrijven het hele product.
 
 ## Het idee
 
@@ -163,7 +163,9 @@ Met een account bij een schoolportaal richt `pnpm dev:connect` je eigen gezin in
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite toont een `Network:`-adres zoals `http://192.168.1.20:5173`; open dat op een telefoon op hetzelfde wifinetwerk. Alles loopt via die ene poort: de appserver stuurt `/api` door naar de API, die zelf alleen op `127.0.0.1` luistert, dus inloggen werkt zonder extra instellingen. Sta op Windows Node.js toe op **particuliere** netwerken als de firewall erom vraagt en controleer of het wifiprofiel op Particulier staat. Installeren van de app, offlinemodus en Web Push hebben op een telefoon HTTPS nodig; dat komt met de PWA-mijlpaal (`docs/build-plan.md` M8).
+Vite toont een `Network:`-adres zoals `http://192.168.1.20:5173`; open dat op een telefoon op hetzelfde wifinetwerk. Alles loopt via die ene poort: de appserver stuurt `/api` door naar de API, die zelf alleen op `127.0.0.1` luistert, dus inloggen werkt zonder extra instellingen. Sta op Windows Node.js toe op **particuliere** netwerken als de firewall erom vraagt en controleer of het wifiprofiel op Particulier staat.
+
+Installeren van de app en de offlinemodus hebben op een telefoon HTTPS en de gebouwde app nodig, niet de ontwikkelserver. Maak één keer met [mkcert](https://github.com/FiloSottile/mkcert) een certificaat voor het adres van deze computer (`mkcert -install`, daarna `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) en installeer het rootcertificaat van mkcert op de telefoon; daarna bouwt `pnpm dev:lan:https` de app en serveert die op `https://<address>:4173` naast de API. `pnpm smoke:offline` controleert de offlinemodus van die build in een headless browser, ingelogd als de demo-ouder (`--url` kiest een ander adres).
 
 `pnpm smoke:lan` controleert de API zoals een telefoon die ziet, zonder telefoon: terwijl `pnpm dev:lan` draait, zoekt het het thuisnetwerkadres van deze computer, logt in op `http://<address>:5173/api` met `MARKSY_DEV_EMAIL` en `MARKSY_DEV_PASSWORD` uit `.env` en leest de gegevens van elk kind. Het toont statussen, aantallen en de vorm van elk antwoord (sleutels en typen, geen waarden) en faalt als een antwoord een wachtwoord of het sessietoken bevat, of als de sessiecookie niet over gewoon http zou werken. Met `--host <ip>` kies je het adres zelf.
 
@@ -236,12 +238,12 @@ Gereed:
 4. Accounts, gezinnen, uitnodigingen en de lees-API.
 5. De app: Start, Aandacht, cijfers, eindcijfers, vakken, vakpagina, rooster, instellingen, weergave; daarna vertalingen in de andere tien talen.
 6. Thuis draaien (1.0): productie-images, back-ups, toegang op afstand, ondertekende automatische updates.
-
-Hierna:
-
 7. Labels.
 8. Leertijd.
 9. Installeerbare PWA met offlinemodus.
+
+Hierna:
+
 10. Meldingen: inbox, regels, Web Push, Telegram.
 
 ## Bijdragen

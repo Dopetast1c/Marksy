@@ -104,6 +104,8 @@
   "app.error": "Something went wrong. Try again in a minute.",
   "app.update.available": "Marksy {{version}} is available",
   "app.update.reload": "Update",
+  "app.install": "Install the app",
+  "app.install.sub": "an icon on the home screen, opens without the browser and offline",
   "app.updating": "Marksy is updating. The page will open by itself in a moment.",
 
   "app.back": "Back",

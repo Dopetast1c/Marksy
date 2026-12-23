@@ -103,6 +103,8 @@
   "app.error": "Un problème est survenu. Réessayez dans une minute.",
   "app.update.available": "Marksy {{version}} est disponible",
   "app.update.reload": "Mettre à jour",
+  "app.install": "Installer l’application",
+  "app.install.sub": "une icône sur l’écran d’accueil, s’ouvre sans navigateur et hors ligne",
   "app.updating": "Marksy se met à jour. La page s’ouvrira d’elle-même dans un instant.",
 
   "app.back": "Retour",

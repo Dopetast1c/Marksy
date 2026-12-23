@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holderFrom, verdict } from './dev-start.mjs';
+import { holderFrom, portsOf, verdict } from './dev-start.mjs';
 
 const closed = { web: false, api: false };
 const none = { web: null, api: null };
@@ -40,6 +40,12 @@ describe('verdict', () => {
       holders: { web: '7', api: null },
     });
     expect(both.message).toBe('dev cannot start: port 5173 is held by process 7; port 3000 is held by another program');
+  });
+
+  it('dev:lan:https uses the preview port 4173', () => {
+    const v = verdict({ mode: 'dev:lan:https', open: { web: true, api: false }, ours: false, holders: none });
+    expect(v.message).toBe('dev:lan:https cannot start: port 4173 is held by another program');
+    expect(portsOf('dev:lan:https')).toEqual({ web: 4173, api: 3000 });
   });
 });
 

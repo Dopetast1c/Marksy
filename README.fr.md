@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · **Français** · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Cette page est une traduction automatique du README anglais, qui reste le texte de référence. Les corrections sont les bienvenues via le formulaire [Traduction de la documentation](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy est une application familiale pour les notes scolaires, au code source co
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Statut : 1.0, la première version.** Les notes, les notes finales, les matières, le planning avec les devoirs, la famille et l’apparence de l’application fonctionnent et servent tous les jours, à la maison, sur un ordinateur qui se met à jour tout seul. Les étiquettes, le temps d’étude, l’application installable avec mode hors ligne et les notifications arrivent ensuite, dans cet ordre ([`docs/build-plan.md`](docs/build-plan.md)). Les sections ci-dessous décrivent le produit complet.
+> **Statut : en usage quotidien.** Les notes, les notes finales, les matières, le planning avec les devoirs, les étiquettes, le temps d’étude, la famille et l’apparence de l’application fonctionnent et servent tous les jours, à la maison, sur un ordinateur qui se met à jour tout seul. L’application s’installe sur un téléphone et s’ouvre hors ligne. Les notifications arrivent ensuite ([`docs/build-plan.md`](docs/build-plan.md)). Les sections ci-dessous décrivent le produit complet.
 
 ## L’idée
 
@@ -163,7 +163,9 @@ Avec un compte de carnet, `pnpm dev:connect` met en place votre propre famille d
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite affiche une adresse `Network:` comme `http://192.168.1.20:5173` ; ouvrez-la sur un téléphone connecté au même Wi-Fi. Tout passe par ce seul port : le serveur de l’application transmet `/api` à l’API, qui elle-même n’écoute que sur `127.0.0.1`, donc la connexion fonctionne sans réglage supplémentaire. Sous Windows, autorisez Node.js sur les réseaux **privés** quand le pare-feu le demande et vérifiez que le profil Wi-Fi est Privé. L’installation de l’application, le mode hors ligne et Web Push exigent HTTPS sur un téléphone ; cela arrive avec le jalon PWA (`docs/build-plan.md` M8).
+Vite affiche une adresse `Network:` comme `http://192.168.1.20:5173` ; ouvrez-la sur un téléphone connecté au même Wi-Fi. Tout passe par ce seul port : le serveur de l’application transmet `/api` à l’API, qui elle-même n’écoute que sur `127.0.0.1`, donc la connexion fonctionne sans réglage supplémentaire. Sous Windows, autorisez Node.js sur les réseaux **privés** quand le pare-feu le demande et vérifiez que le profil Wi-Fi est Privé.
+
+L’installation de l’application et le mode hors ligne exigent HTTPS sur le téléphone et l’application compilée, pas le serveur de développement. Créez une fois un certificat pour l’adresse de cet ordinateur avec [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install`, puis `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) et installez le certificat racine de mkcert sur le téléphone ; ensuite, `pnpm dev:lan:https` compile l’application et la sert sur `https://<address>:4173` à côté de l’API. `pnpm smoke:offline` vérifie le mode hors ligne de cette compilation dans un navigateur sans interface, connecté avec le parent de démonstration (`--url` choisit une autre adresse).
 
 `pnpm smoke:lan` vérifie l’API telle qu’un téléphone la voit, sans téléphone : pendant que `pnpm dev:lan` tourne, il trouve l’adresse de cet ordinateur sur le réseau domestique, se connecte sur `http://<address>:5173/api` avec `MARKSY_DEV_EMAIL` et `MARKSY_DEV_PASSWORD` de `.env`, et lit les données de chaque enfant. Il affiche les statuts, les nombres et la forme de chaque réponse (clés et types, sans valeurs) et échoue quand une réponse contient un mot de passe ou le jeton de session, ou quand le cookie de session ne fonctionnerait pas en http simple. `--host <ip>` permet de choisir l’adresse soi-même.
 
@@ -236,12 +238,12 @@ Terminé :
 4. Comptes, familles, invitations et API de lecture.
 5. L’application : accueil, Attention, notes, notes finales, matières, page d’une matière, planning, réglages, apparence ; puis les traductions dans les dix autres langues.
 6. Le fonctionnement à la maison (1.0) : images de production, sauvegardes, accès à distance, mises à jour automatiques signées.
-
-À venir :
-
 7. Étiquettes.
 8. Temps d’étude.
 9. PWA installable avec mode hors ligne.
+
+À venir :
+
 10. Notifications : boîte de réception, règles, Web Push, Telegram.
 
 ## Contribuer

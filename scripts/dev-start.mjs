@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { lanAddress } from './smoke-lan.mjs';
@@ -10,16 +11,32 @@ import { lanAddress } from './smoke-lan.mjs';
 
 export const PORTS = { web: 5173, api: 3000 };
 
+// `pnpm dev:lan:https` (build-plan M8): a production build of the PWA over https on the home network, so a phone can
+// install it and open it offline; `vite preview` on 4173 with a certificate made by mkcert into data/certs/
+export const HTTPS_PORT = 4173;
+const CERTS = new URL('../data/certs/', import.meta.url);
+export const CERT_HELP = [
+  'dev:lan:https needs a certificate the phone trusts, made once with mkcert (https://github.com/FiloSottile/mkcert):',
+  '  mkcert -install',
+  '  mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <this computer’s address> localhost',
+  'then install mkcert’s root certificate on the phone (mkcert -CAROOT shows where it is); README, "On a phone".',
+].join('\n');
+
+/** The ports a mode uses */
+export const portsOf = (mode) => (mode === 'dev:lan:https' ? { web: HTTPS_PORT, api: PORTS.api } : PORTS);
+
 /**
  * What to do from what the ports answer: `open` per port, `ours` when the app answers /api/health through 5173,
  * `holders` the process id per open port (or null when unknown). Pure, for the tests.
  */
 export function verdict({ mode, open, ours, holders, address }) {
+  const ports = portsOf(mode);
   if (ours) {
-    const where = mode === 'dev:lan' && address ? address : 'localhost';
-    return { start: false, code: 0, message: `${mode} is already running: http://${where}:${PORTS.web}` };
+    const where = mode !== 'dev' && address ? address : 'localhost';
+    const scheme = mode === 'dev:lan:https' ? 'https' : 'http';
+    return { start: false, code: 0, message: `${mode} is already running: ${scheme}://${where}:${ports.web}` };
   }
-  const held = Object.entries(PORTS).filter(([name]) => open[name]);
+  const held = Object.entries(ports).filter(([name]) => open[name]);
   if (!held.length) return { start: true, code: 0, message: null };
   const lines = held.map(([name, port]) => {
     const pid = holders[name];
@@ -80,12 +97,18 @@ function holder(port) {
 }
 
 async function main() {
-  const mode = process.argv[2] === 'dev:lan' ? 'dev:lan' : 'dev';
-  const open = { web: await isOpen(PORTS.web), api: await isOpen(PORTS.api) };
-  const ours = open.web && (await answersHealth());
+  const mode = ['dev:lan', 'dev:lan:https'].includes(process.argv[2]) ? process.argv[2] : 'dev';
+  if (mode === 'dev:lan:https' && !['lan.pem', 'lan-key.pem'].every((f) => existsSync(new URL(f, CERTS)))) {
+    console.error(CERT_HELP);
+    process.exit(1);
+  }
+  const ports = portsOf(mode);
+  const open = { web: await isOpen(ports.web), api: await isOpen(ports.api) };
+  // the https preview is not asked: Node does not trust the mkcert root; an open port is reported as held
+  const ours = mode !== 'dev:lan:https' && open.web && (await answersHealth());
   const holders = {
-    web: open.web && !ours ? holder(PORTS.web) : null,
-    api: open.api && !ours ? holder(PORTS.api) : null,
+    web: open.web && !ours ? holder(ports.web) : null,
+    api: open.api && !ours ? holder(ports.api) : null,
   };
   const next = verdict({ mode, open, ours, holders, address: lanAddress() });
   if (!next.start) {

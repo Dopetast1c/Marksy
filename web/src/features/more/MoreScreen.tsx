@@ -9,7 +9,17 @@ import { useContinueChild } from '../../app/guards';
 import { Avatar, defaultTraits } from '../../components/Avatar';
 import { ChildAvatar } from '../../components/ChildAvatar';
 import { BottomSheet, SheetOption } from '../../components/BottomSheet';
-import { BulbIcon, OutIcon, PaletteIcon, SchoolIcon, SyncIcon, TagIcon, UsersIcon } from '../../components/icons';
+import {
+  BulbIcon,
+  InstallIcon,
+  OutIcon,
+  PaletteIcon,
+  SchoolIcon,
+  SyncIcon,
+  TagIcon,
+  UsersIcon,
+} from '../../components/icons';
+import { forgetOfflineData, useInstall } from '../../lib/pwa';
 import { LanguagePicker } from '../../components/LanguagePicker';
 import { MenuCard, MenuRow } from '../../components/MenuRow';
 import { Switch } from '../../components/Switch';
@@ -22,7 +32,8 @@ import { useDevice } from '../../state/store';
 // signed in; what the app does for the family (Family family.title, School more.school, Tags tags.title, Sync
 // sync.title; the notification settings with M9); how the app looks and behaves (Appearance look.title, Simple mode
 // more.simple, Tips more.guidance, Always start with the last one pick.alwaysLast, Language lang.title, Switch family
-// more.switchFamily); last and apart, Sign out (more.signOut). While nobody is picked it starts with "No student
+// more.switchFamily, and Install the app app.install while the browser offers it, build-plan M8); last and apart, Sign
+// out (more.signOut). While nobody is picked it starts with "No student
 // chosen" (more.unpicked), which leads back to the choice (design 4).
 
 const SYNC_TONE = { low: 'font-semibold text-band-low-fg', critical: 'font-semibold text-band-critical-fg' } as const;
@@ -34,6 +45,8 @@ export function MoreScreen() {
   const me = useMe();
   const alwaysLast = useDevice((s) => s.alwaysLast);
   const setAlwaysLast = useDevice((s) => s.setAlwaysLast);
+  const installOffer = useInstall((s) => s.offer);
+  const install = useInstall((s) => s.install);
   const [families, setFamilies] = useState(false);
   // the child this device continues with under the 12-hour rule: an old pick does not open from a tab (D7)
   const continueWith = useContinueChild();
@@ -69,7 +82,10 @@ export function MoreScreen() {
         })
       : t('more.tags.none');
   const signOut = async () => {
-    await api.POST('/api/auth/logout');
+    // the data stored on this device goes first, whatever the server answers (an update restarting it, no network)
+    await queries.cancelQueries();
+    await forgetOfflineData();
+    await api.POST('/api/auth/logout').catch(() => null);
     queries.clear();
     navigate('/login', { replace: true });
   };
@@ -211,6 +227,15 @@ export function MoreScreen() {
               await queries.invalidateQueries({ queryKey: meKey });
             }}
           />
+          {/* only while the browser offers to install the app: never in the installed app or a browser without it */}
+          {installOffer && (
+            <MenuRow
+              icon={<InstallIcon />}
+              title={t('app.install')}
+              sub={t('app.install.sub')}
+              onClick={() => void install()}
+            />
+          )}
           {(me.data?.memberships.length ?? 0) > 1 && (
             <MenuRow
               icon={<UsersIcon />}

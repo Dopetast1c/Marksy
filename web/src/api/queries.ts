@@ -113,6 +113,9 @@ export const useServerHealth = () =>
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     retry: false,
+    // asked even when the device says it is offline: its failure is how the app knows the server is away (the worker
+    // never answers it from the device, sw-rules.ts)
+    networkMode: 'always',
   });
 
 export type FeedItem = Schemas['FeedItem'];

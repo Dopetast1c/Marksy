@@ -3,6 +3,7 @@ import { useMe, useServerHealth, useSyncStatus } from '../api/queries';
 import { useSchoolTz } from '../hooks/useStudent';
 import { useT } from '../i18n';
 import { freshnessOf } from '../lib/freshness';
+import { useOffline } from '../lib/pwa';
 import type { Freshness } from '../lib/freshness';
 import { whenText } from '../lib/when';
 import { ChevIcon } from './icons';
@@ -10,7 +11,8 @@ import { ChevIcon } from './icons';
 // One banner under the header of every student screen when the data is not fresh (ux-principles D22). For the admin
 // and parents it opens Sync (sync.title), which says what happened and what the next run will take; a student has no
 // such screen, so for them it stays a plain line without a chevron. When the server does not answer (an update
-// restarts it, the host is off), the data already on screen stays and the banner says how old it is.
+// restarts it, the host is off, the device is offline), the data already on screen stays, or comes from the device
+// (sw.ts), and the banner says how old it is.
 
 export function FreshnessBanner({ studentId }: { studentId: string }) {
   const t = useT();
@@ -19,8 +21,13 @@ export function FreshnessBanner({ studentId }: { studentId: string }) {
   const status = useSyncStatus();
   const health = useServerHealth();
   const tz = useSchoolTz(studentId);
+  // offline, the data on screen may come from the device (sw.ts): its age is when the oldest of it was stored
+  const storedAt = useOffline((s) => s.storedAt);
   const f: Freshness | null = health.isError
-    ? { kind: 'unreachable', since: status.dataUpdatedAt ? new Date(status.dataUpdatedAt).toISOString() : null }
+    ? {
+        kind: 'unreachable',
+        since: storedAt ?? (status.dataUpdatedAt ? new Date(status.dataUpdatedAt).toISOString() : null),
+      }
     : freshnessOf(status.data, studentId);
   if (!f) return null;
   const when = f.since ? whenText(t, f.since, tz) : null;

@@ -11,7 +11,7 @@ Marksy is a family app for school marks, source-available and free for personal 
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Status: 1.0, the first release.** Marks, final marks, subjects, the timetable with homework, the family and the look of the app work and are used every day, at home on a computer that updates itself. Tags, study time, the installable app with offline mode and notifications come next, in this order ([`docs/build-plan.md`](docs/build-plan.md)). The sections below describe the whole product.
+> **Status: in daily use.** Marks, final marks, subjects, the timetable with homework, tags, study time, the family and the look of the app work and are used every day, at home on a computer that updates itself; the app installs on a phone and opens offline. Notifications come next ([`docs/build-plan.md`](docs/build-plan.md)). The sections below describe the whole product.
 
 ## The idea
 
@@ -160,7 +160,9 @@ With a diary account, `pnpm dev:connect` sets up your own family from the comman
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite prints a `Network:` address such as `http://192.168.1.20:5173`; open it on a phone on the same Wi-Fi. Everything goes through that one port: the app server forwards `/api` to the API, which itself listens only on `127.0.0.1`, so sign-in works without extra setup. On Windows, allow Node.js on **private** networks when the firewall asks and make sure the Wi-Fi profile is Private. Installing the app, offline mode and Web Push need HTTPS on a phone; that comes with the PWA milestone (`docs/build-plan.md` M8).
+Vite prints a `Network:` address such as `http://192.168.1.20:5173`; open it on a phone on the same Wi-Fi. Everything goes through that one port: the app server forwards `/api` to the API, which itself listens only on `127.0.0.1`, so sign-in works without extra setup. On Windows, allow Node.js on **private** networks when the firewall asks and make sure the Wi-Fi profile is Private.
+
+Installing the app and offline mode need HTTPS on a phone and the built app, not the development server. Make a certificate for this computer's address once with [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install`, then `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) and install mkcert's root certificate on the phone; then `pnpm dev:lan:https` builds the app and serves it at `https://<address>:4173` next to the API. `pnpm smoke:offline` checks offline mode in a headless browser, signed in as the demo parent, against that build (`--url` picks another address).
 
 `pnpm smoke:lan` checks the API the way a phone sees it, without a phone: while `pnpm dev:lan` runs, it finds this computer's home-network address, signs in at `http://<address>:5173/api` with `MARKSY_DEV_EMAIL` and `MARKSY_DEV_PASSWORD` from `.env`, and reads every child's data. It prints statuses, counts and the shape of each response (keys and types, no values) and fails when a response carries a password or the session token, or when the session cookie would not work over plain http. `--host <ip>` picks the address yourself.
 
@@ -233,12 +235,12 @@ Done:
 4. Accounts, families, invites and the read API.
 5. The app: home, attention, marks, finals, subjects, subject page, timetable, settings, appearance; then translations into the other ten languages.
 6. Running at home (1.0): production images, backups, remote access, signed automatic updates.
-
-Next:
-
 7. Tags.
 8. Study time.
 9. Installable PWA with offline mode.
+
+Next:
+
 10. Notifications: inbox, rules, Web Push, Telegram.
 
 ## Contributing

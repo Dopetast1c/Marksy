@@ -38,6 +38,13 @@ function filled(paths: ReactNode) {
 export const BackIcon = line(<path d="M15 5l-7 7 7 7" />, { width: 2.2 });
 export const ChevIcon = line(<path d="M9 5l7 7-7 7" />, { width: 2.2 });
 export const DownIcon = line(<path d="M6 9l6 6 6-6" />, { width: 2.4 });
+/** Install the app (app.install): a phone with an arrow into it */
+export const InstallIcon = line(
+  <>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3" />
+  </>,
+);
 export const CheckIcon = line(<path d="M5 12l5 5L20 7" />, { width: 2.4 });
 export const CloseIcon = line(<path d="M6 6l12 12M18 6L6 18" />, { width: 2.2 });
 export const PlusIcon = line(<path d="M12 5v14M5 12h14" />, { width: 2.2 });

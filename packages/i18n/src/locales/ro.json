@@ -103,6 +103,8 @@
   "app.error": "Ceva n-a mers. Încearcă din nou peste un minut.",
   "app.update.available": "Marksy {{version}} este disponibil",
   "app.update.reload": "Actualizează",
+  "app.install": "Instalează aplicația",
+  "app.install.sub": "o pictogramă pe ecranul principal, se deschide fără browser și offline",
   "app.updating": "Marksy se actualizează. Pagina se deschide singură într-o clipă.",
 
   "app.back": "Înapoi",

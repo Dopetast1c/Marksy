@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:732369165e03 · machine -->
+<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · **Română**
 
 > Această pagină este o traducere automată a README-ului în engleză, care rămâne textul ce face fe. Corecturile sunt binevenite prin formularul [Traducerea documentației](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy este o aplicație de familie pentru notele școlare, cu cod sursă dispon
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stare: 1.0, prima versiune.** Notele, notele finale, materiile, orarul cu temele, familia și aspectul aplicației funcționează și sunt folosite zilnic, acasă, pe un calculator care se actualizează singur. Urmează etichetele, timpul de studiu, aplicația instalabilă cu mod offline și notificările, în această ordine ([`docs/build-plan.md`](docs/build-plan.md)). Secțiunile de mai jos descriu produsul întreg.
+> **Stare: în uz zilnic.** Notele, notele finale, materiile, orarul cu temele, etichetele, timpul de studiu, familia și aspectul aplicației funcționează și sunt folosite zilnic, acasă, pe un calculator care se actualizează singur; aplicația se instalează pe telefon și se deschide offline. Urmează notificările ([`docs/build-plan.md`](docs/build-plan.md)). Secțiunile de mai jos descriu produsul întreg.
 
 ## Ideea
 
@@ -163,7 +163,9 @@ Cu un cont de catalog, `pnpm dev:connect` configurează propria familie din lini
 pnpm dev:lan                    # like pnpm dev, and the app also listens on the local network
 ```
 
-Vite afișează o adresă `Network:`, de exemplu `http://192.168.1.20:5173`; deschideți-o pe un telefon conectat la aceeași rețea Wi-Fi. Totul trece prin acest singur port: serverul aplicației trimite `/api` mai departe către API, care ascultă doar pe `127.0.0.1`, așa că autentificarea funcționează fără configurări suplimentare. Pe Windows, permiteți Node.js în rețelele **private** când întreabă firewallul și asigurați-vă că profilul Wi-Fi este Privat. Instalarea aplicației, modul offline și Web Push au nevoie de HTTPS pe telefon; acestea vin odată cu etapa PWA (`docs/build-plan.md` M8).
+Vite afișează o adresă `Network:`, de exemplu `http://192.168.1.20:5173`; deschideți-o pe un telefon conectat la aceeași rețea Wi-Fi. Totul trece prin acest singur port: serverul aplicației trimite `/api` mai departe către API, care ascultă doar pe `127.0.0.1`, așa că autentificarea funcționează fără configurări suplimentare. Pe Windows, permiteți Node.js în rețelele **private** când întreabă firewallul și asigurați-vă că profilul Wi-Fi este Privat.
+
+Instalarea aplicației și modul offline au nevoie pe telefon de HTTPS și de aplicația construită, nu de serverul de dezvoltare. Creați o singură dată un certificat pentru adresa acestui calculator cu [mkcert](https://github.com/FiloSottile/mkcert) (`mkcert -install`, apoi `mkcert -cert-file data/certs/lan.pem -key-file data/certs/lan-key.pem <address>`) și instalați certificatul rădăcină al mkcert pe telefon; apoi `pnpm dev:lan:https` construiește aplicația și o servește la `https://<address>:4173`, alături de API. `pnpm smoke:offline` verifică modul offline al acestei versiuni construite într-un browser fără interfață, autentificat drept părintele demonstrativ (`--url` alege altă adresă).
 
 `pnpm smoke:lan` verifică API-ul așa cum îl vede un telefon, fără telefon: cât timp rulează `pnpm dev:lan`, găsește adresa acestui calculator în rețeaua de acasă, se autentifică la `http://<address>:5173/api` cu `MARKSY_DEV_EMAIL` și `MARKSY_DEV_PASSWORD` din `.env` și citește datele fiecărui copil. Afișează stările, numerele și forma fiecărui răspuns (chei și tipuri, fără valori) și eșuează când un răspuns conține o parolă sau tokenul sesiunii, ori când cookie-ul de sesiune nu ar funcționa prin http simplu. Cu `--host <ip>` alegeți singuri adresa.
 
@@ -236,12 +238,12 @@ Gata:
 4. Conturile, familiile, invitațiile și API-ul de citire.
 5. Aplicația: Acasă, Atenție, Note, Note finale, Materii, pagina materiei, Orar, setări, Aspect; apoi traducerile în celelalte zece limbi.
 6. Rularea acasă (1.0): imagini de producție, copii de rezervă, acces de la distanță, actualizări automate semnate.
-
-Urmează:
-
 7. Etichete.
 8. Timp de studiu.
 9. PWA instalabilă cu mod offline.
+
+Urmează:
+
 10. Notificări: căsuța de mesaje, reguli, Web Push, Telegram.
 
 ## Contribuții

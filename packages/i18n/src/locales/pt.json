@@ -103,6 +103,8 @@
   "app.error": "Algo correu mal. Tente de novo daqui a um minuto.",
   "app.update.available": "O Marksy {{version}} está disponível",
   "app.update.reload": "Atualizar",
+  "app.install": "Instalar a aplicação",
+  "app.install.sub": "um ícone no ecrã principal, abre sem navegador e sem rede",
   "app.updating": "O Marksy está a ser atualizado. A página abre sozinha daqui a pouco.",
 
   "app.back": "Voltar",
