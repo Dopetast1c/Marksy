@@ -11,7 +11,7 @@ Marksy is a family app for school marks, source-available and free for personal 
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Status: in daily use.** Marks, final marks, subjects, the timetable with homework, tags, study time, the family and the look of the app work and are used every day, at home on a computer that updates itself; the app installs on a phone and opens offline. Notifications come next ([`docs/build-plan.md`](docs/build-plan.md)). The sections below describe the whole product.
+> **Status: in daily use.** Marks, final marks, subjects, the timetable with homework, tags, study time, the family and the look of the app work and are used every day, at home on a computer that updates itself; the app installs on a phone and opens offline. Notifications work too: an inbox in the app and push on the phone, by rules each person sets; Telegram and the digests come next ([`docs/build-plan.md`](docs/build-plan.md)). The sections below describe the whole product.
 
 ## The idea
 

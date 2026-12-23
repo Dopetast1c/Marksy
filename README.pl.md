@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · **Polski** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Ta strona jest tłumaczeniem maszynowym angielskiego README; wiążący jest tekst angielski. Poprawki są mile widziane przez formularz [„Tłumaczenie dokumentacji”](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy to rodzinna aplikacja do ocen szkolnych, z dostępnym kodem źródłowym,
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stan: w codziennym użyciu.** Oceny, oceny końcowe, przedmioty, plan lekcji z zadaniami domowymi, tagi, czas nauki, rodzina i wygląd aplikacji działają i są używane na co dzień, w domu, na komputerze, który sam się aktualizuje; aplikację można zainstalować na telefonie i otworzyć w trybie offline. Następne są powiadomienia ([`docs/build-plan.md`](docs/build-plan.md)). Poniższe sekcje opisują cały produkt.
+> **Stan: w codziennym użyciu.** Oceny, oceny końcowe, przedmioty, plan lekcji z zadaniami domowymi, tagi, czas nauki, rodzina i wygląd aplikacji działają i są używane na co dzień, w domu, na komputerze, który sam się aktualizuje; aplikację można zainstalować na telefonie i otworzyć w trybie offline. Powiadomienia też działają: skrzynka w aplikacji i push na telefonie, według reguł, które każdy ustawia sobie sam; następne są Telegram i podsumowania ([`docs/build-plan.md`](docs/build-plan.md)). Poniższe sekcje opisują cały produkt.
 
 ## Pomysł
 

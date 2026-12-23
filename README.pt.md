@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Português** · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Esta página é uma tradução automática do README em inglês, que é o texto que faz fé. As correções são bem-vindas através do formulário [Tradução da documentação](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ O Marksy é uma aplicação familiar para as notas escolares, de código dispon�
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Estado: em uso diário.** As notas, as notas finais, as disciplinas, o horário com os trabalhos de casa, as etiquetas, o tempo de estudo, a família e o aspeto da aplicação funcionam e são usados todos os dias, em casa, num computador que se atualiza sozinho; a aplicação instala-se num telemóvel e abre em modo offline. As notificações vêm a seguir ([`docs/build-plan.md`](docs/build-plan.md)). As secções abaixo descrevem o produto completo.
+> **Estado: em uso diário.** As notas, as notas finais, as disciplinas, o horário com os trabalhos de casa, as etiquetas, o tempo de estudo, a família e o aspeto da aplicação funcionam e são usados todos os dias, em casa, num computador que se atualiza sozinho; a aplicação instala-se num telemóvel e abre em modo offline. As notificações também funcionam: uma caixa de entrada na aplicação e push no telemóvel, segundo regras que cada pessoa define; a seguir vêm o Telegram e os resumos ([`docs/build-plan.md`](docs/build-plan.md)). As secções abaixo descrevem o produto completo.
 
 ## A ideia
 

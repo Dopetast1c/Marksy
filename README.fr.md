@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · **Français** · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Cette page est une traduction automatique du README anglais, qui reste le texte de référence. Les corrections sont les bienvenues via le formulaire [Traduction de la documentation](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy est une application familiale pour les notes scolaires, au code source co
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Statut : en usage quotidien.** Les notes, les notes finales, les matières, le planning avec les devoirs, les étiquettes, le temps d’étude, la famille et l’apparence de l’application fonctionnent et servent tous les jours, à la maison, sur un ordinateur qui se met à jour tout seul. L’application s’installe sur un téléphone et s’ouvre hors ligne. Les notifications arrivent ensuite ([`docs/build-plan.md`](docs/build-plan.md)). Les sections ci-dessous décrivent le produit complet.
+> **Statut : en usage quotidien.** Les notes, les notes finales, les matières, le planning avec les devoirs, les étiquettes, le temps d’étude, la famille et l’apparence de l’application fonctionnent et servent tous les jours, à la maison, sur un ordinateur qui se met à jour tout seul. L’application s’installe sur un téléphone et s’ouvre hors ligne. Les notifications fonctionnent aussi : une boîte de réception dans l’application et le push sur le téléphone, selon des règles que chacun fixe pour soi ; Telegram et les récapitulatifs arrivent ensuite ([`docs/build-plan.md`](docs/build-plan.md)). Les sections ci-dessous décrivent le produit complet.
 
 ## L’idée
 

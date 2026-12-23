@@ -1,4 +1,4 @@
-<!-- source: README.md sha256:b4c1015ddbb1 · machine -->
+<!-- source: README.md sha256:89141a3df7c5 · machine -->
 [English](README.md) · [Русский](README.ru.md) · [Беларуская](README.be.md) · [Українська](README.uk.md) · [Қазақша](README.kk.md) · [Polski](README.pl.md) · **Deutsch** · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Nederlands](README.nl.md) · [Română](README.ro.md)
 
 > Diese Seite ist eine maschinelle Übersetzung des englischen README; maßgeblich ist der englische Text. Korrekturen sind willkommen über das Formular [„Übersetzung der Dokumentation“](https://github.com/Dopetast1c/Marksy/issues/new?template=docs-translation.yml).
@@ -14,7 +14,7 @@ Marksy ist eine Familien-App für Schulnoten, mit einsehbarem Quellcode und kost
 ![PWA](https://img.shields.io/badge/app-PWA-5a0fc8.svg)
 ![Self-hosted](https://img.shields.io/badge/data-self--hosted-2f7a4a.svg)
 
-> **Stand: im täglichen Einsatz.** Noten, Endnoten, Fächer, der Stundenplan mit Hausaufgaben, Labels, Lernzeit, die Familie und das Aussehen der App funktionieren und werden jeden Tag genutzt, zu Hause auf einem Computer, der sich selbst aktualisiert; die App lässt sich auf einem Handy installieren und öffnet sich offline. Als Nächstes folgen Benachrichtigungen ([`docs/build-plan.md`](docs/build-plan.md)). Die folgenden Abschnitte beschreiben das ganze Produkt.
+> **Stand: im täglichen Einsatz.** Noten, Endnoten, Fächer, der Stundenplan mit Hausaufgaben, Labels, Lernzeit, die Familie und das Aussehen der App funktionieren und werden jeden Tag genutzt, zu Hause auf einem Computer, der sich selbst aktualisiert; die App lässt sich auf einem Handy installieren und öffnet sich offline. Auch Benachrichtigungen funktionieren: ein Posteingang in der App und Push auf dem Handy, nach Regeln, die jede Person selbst festlegt; als Nächstes folgen Telegram und die Zusammenfassungen ([`docs/build-plan.md`](docs/build-plan.md)). Die folgenden Abschnitte beschreiben das ganze Produkt.
 
 ## Die Idee
 
