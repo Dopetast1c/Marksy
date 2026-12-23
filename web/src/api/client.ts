@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import { BASE } from '../lib/base';
-import { forgetOfflineData, noteAnswer } from '../lib/pwa';
+import { checkOfflineOwner, forgetOfflineData, noteAnswer } from '../lib/pwa';
+import { STORED_AT } from '../sw-rules';
 import type { components, paths } from './schema';
 
 // The typed client (docs/design.md 13) over the types generated from the server's OpenAPI document. The browser only
@@ -57,6 +58,13 @@ api.use({
     const path = new URL(request.url).pathname;
     const signing = request.method === 'POST' && /\/api\/(auth\/[a-z]+|invites\/[^/]+\/accept)$/.test(path);
     if ((signing && response.ok) || response.status === 401) void forgetOfflineData();
+    // a fresh answer of who is signed in (not the device's copy): another person or family, or a child no longer seen
+    if (request.method === 'GET' && /\/api\/auth\/me$/.test(path) && response.ok && !response.headers.has(STORED_AT))
+      void response
+        .clone()
+        .json()
+        .then((me: Parameters<typeof checkOfflineOwner>[0]) => checkOfflineOwner(me))
+        .catch(() => {});
     // a 401 from anything but the login itself means the session is gone
     if (response.status === 401 && !request.url.includes('/api/auth/')) onSignedOut();
     return response;

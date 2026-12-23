@@ -19,7 +19,7 @@ import {
   TagIcon,
   UsersIcon,
 } from '../../components/icons';
-import { useInstall } from '../../lib/pwa';
+import { forgetOfflineData, useInstall } from '../../lib/pwa';
 import { LanguagePicker } from '../../components/LanguagePicker';
 import { MenuCard, MenuRow } from '../../components/MenuRow';
 import { Switch } from '../../components/Switch';
@@ -82,7 +82,10 @@ export function MoreScreen() {
         })
       : t('more.tags.none');
   const signOut = async () => {
-    await api.POST('/api/auth/logout');
+    // the data stored on this device goes first, whatever the server answers (an update restarting it, no network)
+    await queries.cancelQueries();
+    await forgetOfflineData();
+    await api.POST('/api/auth/logout').catch(() => null);
     queries.clear();
     navigate('/login', { replace: true });
   };

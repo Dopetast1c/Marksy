@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { API_CACHE, STORED_AT } from '../sw-rules';
+import { API_CACHE, STORED_AT, strangers } from '../sw-rules';
 import { BASE } from './base';
 
 // The installed app (build-plan M8, docs/design.md 14 "Offline"): the service worker (sw.ts) in a production build,
@@ -22,8 +22,49 @@ export function registerServiceWorker() {
  */
 export async function forgetOfflineData() {
   useOffline.getState().online();
+  remember(null);
   if (typeof caches === 'undefined') return;
   await caches.delete(API_CACHE).catch(() => false);
+}
+
+/** Whose answers the device holds: the person and the family they were read in */
+const OWNER_KEY = 'marksy.offline.owner';
+
+function remember(owner: string | null) {
+  try {
+    if (owner) localStorage.setItem(OWNER_KEY, owner);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // no storage (a private window): the sign-in and sign-out rules alone keep the device clean
+  }
+}
+
+/**
+ * Keeps the stored answers in step with a fresh `/api/auth/me` from the server: another person or family empties them
+ * all (a member moved to another family keeps the session), and the answers about a child no longer listed go (a link
+ * stopped, a child's data deleted)
+ */
+export async function checkOfflineOwner(me: {
+  user: { id: string };
+  family: { id: string } | null;
+  students: readonly { id: string }[];
+}) {
+  const owner = `${me.user.id}:${me.family?.id ?? ''}`;
+  let held: string | null;
+  try {
+    held = localStorage.getItem(OWNER_KEY);
+  } catch {
+    held = owner;
+  }
+  if (held !== owner) {
+    await forgetOfflineData();
+    remember(owner);
+    return;
+  }
+  if (typeof caches === 'undefined' || !(await caches.has(API_CACHE))) return;
+  const cache = await caches.open(API_CACHE);
+  const urls = (await cache.keys()).map((req) => req.url);
+  for (const url of strangers(urls, new Set(me.students.map((s) => s.id)))) await cache.delete(url);
 }
 
 interface OfflineState {

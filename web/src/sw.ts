@@ -1,4 +1,4 @@
-import { cacheNames, routeOf, staleCaches, STORED_AT } from './sw-rules';
+import { cacheNames, routeOf, staleCaches, STORED_AT, tooOld } from './sw-rules';
 import type { Route } from './sw-rules';
 
 // The service worker (docs/design.md 13, 14 "Offline"; build-plan M8): the app opens without a network, with the last
@@ -8,7 +8,8 @@ import type { Route } from './sw-rules';
 // alive by the worker, and the update prompt (UpdatePrompt) still names the version and reloads.
 //
 // Stored answers of the API belong to whoever was signed in: the page empties them when anyone signs in or out and
-// when the session ends (api/client.ts).
+// when the session ends, and drops a child's when the person no longer sees the child (api/client.ts, lib/pwa.ts);
+// none is shown offline once older than a session lasts.
 
 // the worker's own types, kept here: the DOM types of the app and the worker's own do not mix in one program
 interface SwEvent extends Event {
@@ -67,6 +68,11 @@ async function answer(req: Request, route: Exclude<Route, 'none'>): Promise<Resp
     return res;
   } catch (err) {
     const hit = await caches.match(key, { cacheName });
+    // a child's data is never shown from the device longer than the session that read it could have lasted
+    if (hit && route === 'api' && tooOld(hit.headers.get(STORED_AT), Date.now())) {
+      await (await caches.open(cacheName)).delete(key);
+      throw err;
+    }
     if (hit) return hit;
     throw err;
   }
