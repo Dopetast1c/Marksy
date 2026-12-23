@@ -1,11 +1,21 @@
-import { manifestScale } from '@marksy/core';
-import type { AccountInfo, Calendar, FinalMark, ProviderManifest, StudentRef, Subject } from '@marksy/core';
-import { and, asc, desc, eq, lte } from 'drizzle-orm';
+import { average, getScale, manifestScale, projectedAnnual, projectedOf } from '@marksy/core';
+import type {
+  AccountInfo,
+  Calendar,
+  FinalMark,
+  GradingScale,
+  ProviderManifest,
+  StudentRef,
+  Subject,
+} from '@marksy/core';
+import { getProvider } from '@marksy/registry';
+import { and, asc, desc, eq, gte, isNull, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import {
   finalMarks,
   finalMarksRaw,
   holidays,
+  marks,
   MANIFEST_SCALE,
   schoolYears,
   studentIdentities,
@@ -381,6 +391,7 @@ export async function writeFinals(
       periodId: finalMarks.periodId,
       raw: finalMarks.raw,
       firstSeenAt: finalMarks.firstSeenAt,
+      expected: finalMarks.expected,
     })
     .from(finalMarks)
     .where(
@@ -392,6 +403,17 @@ export async function writeFinals(
     );
   const seenAt = (subjectName: string, periodId: string | null, raw: string) =>
     before.find((b) => b.subjectName === subjectName && b.periodId === periodId && b.raw === raw)?.firstSeenAt ?? now;
+  // "as it came out" stays what it was the first time the subject's final for that period was seen, whatever the
+  // teacher changed since; a final seen for the first time gets it from the marks Marksy has now
+  const keptExpected = (subjectName: string, periodId: string | null): number | null | undefined => {
+    const seen = before.filter((b) => b.subjectName === subjectName && b.periodId === periodId);
+    return seen.length ? (seen.find((b) => b.expected != null)?.expected ?? null) : undefined;
+  };
+  const fresh = list.filter((f) => {
+    const periodId = (f.termExternalId && calendar.termIds.get(f.termExternalId)) || null;
+    return keptExpected(f.subjectName, periodId) === undefined;
+  });
+  const expectedOf = fresh.length ? await expectations(tx, studentId, calendar, subjectIds, list) : () => null;
   await tx
     .delete(finalMarks)
     .where(
@@ -420,8 +442,86 @@ export async function writeFinals(
       source: 'api' as const,
       updatedAt: now,
       firstSeenAt: seenAt(f.subjectName, periodId, f.raw),
+      expected: (() => {
+        const kept = keptExpected(f.subjectName, periodId);
+        return kept === undefined ? expectedOf(f.subjectExternalId, periodId) : kept;
+      })(),
     };
   });
   // a manual row for the same subject and period wins; the API row is dropped
   if (rows.length) await tx.insert(finalMarks).values(rows).onConflictDoNothing();
+}
+
+/**
+ * "As it came out" for finals seen for the first time (Home's finals card, design.md 5.2): a term final's projection
+ * from the term's marks (PROJECT_MIN_MARKS or more, projectedOf), a year final's from the year's term finals with the
+ * terms still open projected (projectedAnnual). null on a year without marks or a final rule that is not a calculation.
+ */
+async function expectations(
+  tx: Tx,
+  studentId: string,
+  calendar: StoredCalendar,
+  subjectIds: Map<string, string>,
+  list: readonly FinalMark[],
+): Promise<(subjectExternalId: string | null | undefined, periodId: string | null) => number | null> {
+  const scale = await yearScale(tx, studentId, calendar.schoolYearId);
+  if (!scale) return () => null;
+  const termRows = await tx
+    .select({ id: terms.id, start: terms.startDate, end: terms.endDate })
+    .from(terms)
+    .where(eq(terms.schoolYearId, calendar.schoolYearId))
+    .orderBy(asc(terms.index));
+  const [year] = await tx
+    .select({ start: schoolYears.startDate, end: schoolYears.endDate })
+    .from(schoolYears)
+    .where(eq(schoolYears.id, calendar.schoolYearId));
+  if (!year) return () => null;
+  const rows = await tx
+    .select({ subjectId: marks.subjectId, date: marks.date, values: marks.values, weight: marks.weight })
+    .from(marks)
+    .where(
+      and(
+        eq(marks.studentId, studentId),
+        isNull(marks.removedAt),
+        gte(marks.date, year.start),
+        lte(marks.date, year.end),
+      ),
+    );
+  const weighted = (r: (typeof rows)[number]) => ({ values: r.values, ...(r.weight != null && { weight: r.weight }) });
+  const termMarks = (subjectId: string, t: { start: string; end: string }) =>
+    rows.filter((r) => r.subjectId === subjectId && r.date >= t.start && r.date <= t.end).map(weighted);
+  const termIdOf = new Map([...calendar.termIds].map(([ext, id]) => [id, ext]));
+  return (subjectExternalId, periodId) => {
+    const subjectId = subjectExternalId ? subjectIds.get(subjectExternalId) : undefined;
+    if (!subjectId) return null;
+    if (periodId) {
+      const t = termRows.find((x) => x.id === periodId);
+      return t ? projectedOf(scale, termMarks(subjectId, t)) : null;
+    }
+    // the year: each term as posted in this list, else as its marks point to
+    const own = list.filter((f) => f.subjectExternalId === subjectExternalId);
+    return projectedAnnual(
+      scale,
+      termRows.map((t) => {
+        const ext = termIdOf.get(t.id);
+        const posted = own.find((f) => f.termExternalId === ext)?.value ?? null;
+        const ms = termMarks(subjectId, t);
+        return { posted, average: posted == null && ms.length ? average(scale, ms) : null };
+      }),
+      rows.filter((r) => r.subjectId === subjectId).map(weighted),
+    );
+  };
+}
+
+/** The grading scale of one school year as the collector stored it (studentScale, for that year) */
+async function yearScale(tx: Tx, studentId: string, schoolYearId: string): Promise<GradingScale | null> {
+  const [row] = await tx
+    .select({ scaleId: studentYears.gradingScaleId, providerId: students.providerId })
+    .from(studentYears)
+    .innerJoin(students, eq(students.id, studentYears.studentId))
+    .where(and(eq(studentYears.studentId, studentId), eq(studentYears.schoolYearId, schoolYearId)));
+  if (!row || row.scaleId === null) return null;
+  if (row.scaleId !== MANIFEST_SCALE) return getScale(row.scaleId);
+  const provider = getProvider(row.providerId);
+  return provider ? manifestScale(provider.manifest) : null;
 }

@@ -90,6 +90,7 @@ describe('no route returns or logs a credential (docs/build-plan.md M4)', () => 
       '/api/invites/{code}/accept',
       '/api/students',
       '/api/students/{id}/overview',
+      '/api/students/{id}/home',
       '/api/students/{id}/marks',
       '/api/students/{id}/subjects/{subjectId}',
       '/api/students/{id}/schedule',

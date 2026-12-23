@@ -123,7 +123,30 @@ export async function tagsAhead(db: Db, ctx: ChildContext, days = MAX_PREP_DAYS 
     .sort((a, b) => a.date.localeCompare(b.date) || (a.slot ?? 0) - (b.slot ?? 0));
 }
 
-export async function childEvents(db: Db, ctx: ChildContext, p: ResolvedPeriod): Promise<ChildEvent[]> {
+/** A subject whose average moved, as an average_down / average_up row says it */
+export interface AverageMove {
+  subjectId: string;
+  trend: 'up' | 'down';
+  average: number;
+  prevAverage: number;
+  delta: number;
+  count: number;
+}
+
+export interface EventOptions {
+  /**
+   * Home (design.md 5.2, D68) has no period: its "average falling / rising" rows come from the month comparison it
+   * shows ("What changed this month", home.month.*), not from the instance before
+   */
+  averages?: readonly AverageMove[];
+}
+
+export async function childEvents(
+  db: Db,
+  ctx: ChildContext,
+  p: ResolvedPeriod,
+  opts: EventOptions = {},
+): Promise<ChildEvent[]> {
   const range = { from: p.from, to: p.to };
   const out: ChildEvent[] = [];
   const subj = (id: string | null, name: string | null) => refOrNull(ctx, id, name);
@@ -144,29 +167,44 @@ export async function childEvents(db: Db, ctx: ChildContext, p: ResolvedPeriod):
         link: { screen: 'subject', subjectId: m.subjectId },
       });
     }
-    // an average that moved against the previous instance by the family's step, on enough marks (6.1, 6.4)
-    if (p.instance) {
-      const all = await marksIn(db, ctx.student.id);
+    // an average that moved against the previous instance by the family's step, on enough marks (6.1, 6.4); on Home,
+    // the subjects its month comparison found, which the family's step and count still have to let through
+    if (p.instance || opts.averages) {
       const subjectRows = await subjectsOf(db, ctx);
-      const before = previousInstance(ctx.period, p.instance);
-      const rows = compareSubjects(
-        scale,
-        all.map(factOf),
-        subjectRows.map((s) => s.id),
-        range,
-        before ? { from: before.from, to: before.to } : null,
-      );
+      let moved: AverageMove[];
+      if (opts.averages)
+        moved = opts.averages.filter((r) => Math.abs(r.delta) >= rules.dropStep && r.count >= rules.dropMinMarks);
+      else {
+        const all = await marksIn(db, ctx.student.id);
+        const before = previousInstance(ctx.period, p.instance!);
+        const rows = compareSubjects(
+          scale,
+          all.map(factOf),
+          subjectRows.map((s) => s.id),
+          range,
+          before ? { from: before.from, to: before.to } : null,
+        );
+        moved = rows
+          .filter((r) => r.delta != null && (r.trend === 'up' || r.trend === 'down'))
+          .filter((r) => Math.abs(r.delta!) >= rules.dropStep && r.count >= rules.dropMinMarks)
+          .sort((a, b) => Math.abs(b.delta!) - Math.abs(a.delta!))
+          .map((r) => ({
+            subjectId: r.subjectId,
+            trend: r.trend as 'up' | 'down',
+            average: r.average!,
+            prevAverage: r.prevAverage!,
+            delta: r.delta!,
+            count: r.count,
+          }));
+      }
       // at most three drops, the biggest first, and the one biggest rise, so the list is not only bad news (6.1)
-      const moved = rows
-        .filter((r) => r.delta != null && (r.trend === 'up' || r.trend === 'down'))
-        .filter((r) => Math.abs(r.delta!) >= rules.dropStep && r.count >= rules.dropMinMarks)
-        .sort((a, b) => Math.abs(b.delta!) - Math.abs(a.delta!));
       const shown = [
         ...moved.filter((r) => r.trend === 'down').slice(0, 3),
         ...moved.filter((r) => r.trend === 'up').slice(0, 1),
       ];
       for (const r of shown) {
-        const s = subjectRows.find((x) => x.id === r.subjectId)!;
+        const s = subjectRows.find((x) => x.id === r.subjectId);
+        if (!s) continue;
         out.push({
           kind: r.trend === 'down' ? 'average_down' : 'average_up',
           // a drop into the lowest band is critical, any other drop low

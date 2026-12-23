@@ -1,0 +1,1 @@
+ALTER TABLE "final_marks" ADD COLUMN "expected" double precision;
