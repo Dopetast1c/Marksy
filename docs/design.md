@@ -229,6 +229,7 @@ What the app actually sent to this user, as it was sent, so a push swiped away c
 - Then the notifications grouped by day, newest first. Row: the child's avatar (or an app icon for a family-wide message: the evening digest, the weekly summary, "Дневник: нужен новый пароль"), the text as sent, child's name first for parents ("Милена · Физика: 3"), the body in two lines at most; on the right the time and the channel (push, Telegram, both). Unread rows are bold with an accent dot; "Прочитать все" sits in the first day header while anything is unread. The bell shows the unread count.
 - A tap opens what the push opened (the subject, tomorrow's timetable, Главная, Синхронизация) and marks the row read. If the row is about a child, that child becomes the selected one, which also counts as the choice on "С кого начнём?".
 - A note: the list keeps what was sent for 180 days; what matters now for each child is Внимание on Главная.
+- Built (M9): `GET /api/notifications` (pages back with `before`), `GET /api/notifications/unread` (the bell, asked every minute), `POST …/:id/read`, `POST …/read-all`. The inbox is the person's in their current family, and a row about a child they no longer see is not listed. With nothing yet the list says «Пока ничего не приходило» (`notify.inbox.empty`). A moment in a message (a pause's end) is written in the reader's language and time zone.
 
 ### 5.3 Marks feed (`#marks`)
 
