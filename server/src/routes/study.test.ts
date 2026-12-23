@@ -237,6 +237,49 @@ describe('study time (design.md 6.7, 9)', () => {
     expect(body.lessons.some((l: { subjectId: string }) => l.subjectId === subjects[0]!.subject.id)).toBe(true);
   });
 
+  it('a parent’s tick carries no app open: the estimate is the child’s, and other families see it', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent, at(-30));
+    await mama.get('/api/auth/me').expect(200);
+    await (await signIn(DEMO_LOGINS.parent)).put(`/api/students/${milena.id}/lessons/${ahead[0]!.id}/prep`).expect(200);
+    const [row] = await db.select().from(lessonPrep).where(eq(lessonPrep.lessonId, ahead[0]!.id));
+    expect(row!.openedAt).toBeNull();
+    const est = await db
+      .select()
+      .from(studySessions)
+      .where(and(eq(studySessions.lessonId, ahead[0]!.id), eq(studySessions.source, 'inferred')));
+    expect(est).toEqual([]);
+  });
+
+  it('ids of another child are refused: sessions, subjects, lessons', async () => {
+    const sibling = (await demoStudents(db)).find((k) => k.id !== milena.id)!;
+    const [theirs] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.studentId, sibling.id), gt(lessons.date, TODAY)))
+      .orderBy(asc(lessons.date), asc(lessons.slot))
+      .limit(1);
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const other = (path = '') => `/api/students/${sibling.id}/study${path}`;
+    const typed = await mama
+      .post(other())
+      .send({ subjectId: theirs!.subjectId, startedAt: at(-120), endedAt: at(-80) });
+    expect(typed.status).toBe(200);
+    const id = typed.body.session.id as string;
+    // the sibling's session through Milena's address
+    expect((await mama.patch(url(`/${id}`)).send({ endedAt: at(-60) })).status).toBe(404);
+    expect((await mama.delete(url(`/${id}`))).status).toBe(404);
+    // the sibling's subject and lesson on Milena
+    expect((await mama.post(url('/start')).send({ subjectId: theirs!.subjectId })).status).toBe(404);
+    expect((await mama.post(url('/start')).send({ lessonId: theirs!.id })).status).toBe(404);
+    expect((await mama.post(url()).send({ lessonId: theirs!.id, startedAt: at(-120), endedAt: at(-80) })).status).toBe(
+      404,
+    );
+    expect((await mama.get(url(`?period=month&subject=${theirs!.subjectId}`))).status).toBe(404);
+    // Milena's own login does not reach her sibling
+    expect((await (await signIn(DEMO_LOGINS.student)).get(other())).status).toBe(404);
+    expect(await db.select().from(studySessions).where(eq(studySessions.id, id))).toHaveLength(1);
+  });
+
   it('another family cannot reach the child’s time; without a session nothing answers', async () => {
     const papa = await signIn(DEMO_LOGINS.otherParent);
     for (const path of ['', '/current', '/options']) expect((await papa.get(url(path))).status).toBe(404);

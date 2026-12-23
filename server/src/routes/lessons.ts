@@ -72,8 +72,13 @@ export function lessonRoutes(deps: AppDeps): Router {
       const who = await actorsOf(deps.db, ctx);
       // ticking twice keeps the first tick
       if (had) return { done: true, doneAt: had.doneAt, doneBy: who(had.doneBy) };
-      // where an estimate of the first tick of an evening starts: the ticking person's last app open (6.7)
-      const [me] = await deps.db.select({ at: users.lastOpenAt }).from(users).where(eq(users.id, ctx.userId));
+      // where an estimate of the first tick of an evening starts: the child's own last app open (6.7). Only a student's
+      // tick carries it: lesson_prep is the child's and every family that follows the child sees the estimate, so a
+      // parent's app open would tell another family when that parent used Marksy
+      const [me] =
+        ctx.role === 'student'
+          ? await deps.db.select({ at: users.lastOpenAt }).from(users).where(eq(users.id, ctx.userId))
+          : [];
       await deps.db.transaction(async (tx) => {
         await tx.insert(lessonPrep).values({
           studentId: ctx.student.id,
