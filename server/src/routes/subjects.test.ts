@@ -220,7 +220,7 @@ describe('Subjects (screen.subjects) and the subject screen', () => {
 describe('Finals (finals.screen)', () => {
   afterEach(settle);
 
-  it('while the term runs: "is on" (finals.running), the running average in italics, no year value without a term final', async () => {
+  it('while the term runs: "is on" (finals.running), the running average with its forecast final, the year projected from it', async () => {
     const { milena, signIn } = await setUp(IN_TERM, { pastYear: false });
     const mama = await signIn(DEMO_LOGINS.parent);
     const periods = (await mama.get(`/api/students/${milena.id}/periods`)).body;
@@ -229,8 +229,11 @@ describe('Finals (finals.screen)', () => {
     expect(q.state).toEqual(periods.finals);
     const row = q.rows.find((r: { terms: { kind: string }[] }) => r.terms[0]!.kind === 'running');
     expect(row.terms[0].value).toEqual(expect.any(Number));
+    // the final the average rounds to by the scale's rule (by-10: half up), marked as a forecast (6.2)
+    expect(row.terms[0]).toMatchObject({ forecast: Math.round(row.terms[0].value), projected: true });
     expect(row.terms.slice(1).every((c: { kind: string }) => c.kind === 'none')).toBe(true);
-    expect(row.year.kind).toBe('none');
+    // the year on the one forecast term: a projection, never a posted value
+    expect(row.year).toMatchObject({ kind: 'running', value: row.terms[0].forecast, projected: true, forecast: null });
     expect(q.lastYear).toBeNull();
   });
 
@@ -243,7 +246,7 @@ describe('Finals (finals.screen)', () => {
     const row = q.rows.find((r: { terms: { kind: string }[] }) => r.terms[0]!.kind === 'final');
     expect(row.terms[0]).toMatchObject({ kind: 'final', postedOn: '2026-10-31', source: 'api' });
     // one term final so far: the year is that final, as a calculation, never framed
-    expect(row.year).toMatchObject({ kind: 'running', value: row.terms[0].value });
+    expect(row.year).toMatchObject({ kind: 'running', value: row.terms[0].value, projected: false });
 
     // the teacher's year final is the only framed year cell
     const [s] = await db.select().from(subjects).where(eq(subjects.id, row.subject.id));

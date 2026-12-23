@@ -53,6 +53,10 @@ export interface FakeState {
   syncFails?: boolean;
   /** the family's tags (GET /api/tags); two presets by default */
   tags?: FakeTag[];
+  /** Timetable: the facts under every upcoming lesson that has them (5.5), in place of the fixture's */
+  lessonFacts?: unknown;
+  /** the first child's school periods (capabilities.terms): a trimester school, or none */
+  terms?: 'quarter' | 'trimester' | 'semester' | 'other' | 'none';
 }
 
 export interface FakeTag {
@@ -556,6 +560,8 @@ const cell = (kind: 'final' | 'running' | 'none', value: number | null) => ({
   value,
   postedOn: kind === 'final' ? '2026-10-31' : null,
   source: kind === 'final' ? 'api' : null,
+  forecast: null,
+  projected: false,
 });
 export const TERM_FINALS = {
   state: { state: 'running', term: Q1 },
@@ -576,10 +582,11 @@ export const TERM_FINALS = {
       subject: subj('sub-ge', 'Геометрия'),
       lastYear: null,
       terms: [
-        { termId: 'q1', ...cell('running', 6.4) },
+        // the running quarter: the final its average rounds to, as a forecast (6.2)
+        { termId: 'q1', ...cell('running', 6.4), forecast: 6, projected: true },
         { termId: 'q2', ...cell('none', null) },
       ],
-      year: cell('none', null),
+      year: { ...cell('running', 6), projected: true },
     },
   ],
 };
@@ -721,9 +728,16 @@ export const SUBJECT = {
 };
 
 /** Timetable: today (Wed 21 Oct) is over at 19:12; tomorrow starts with the second lesson and has a window */
+const noteTerm = (index: number, kind = 'quarter', shortLabel: string | null = null) => ({ kind, index, shortLabel });
+/** The facts under a lesson in the second quarter: one mark of the first quarter, then two of this one (oldest first) */
 const facts = (since: number) => ({
+  term: noteTerm(2),
   average: 7.6,
-  last: [chip('h1', '8', 'good'), chip('h2', '6', 'low'), chip('h3', '9', 'top')],
+  last: [
+    { ...chip('h1', '8', 'good'), term: noteTerm(1) },
+    { ...chip('h2', '6', 'low'), term: noteTerm(2) },
+    { ...chip('h3', '9', 'top'), term: noteTerm(2) },
+  ],
   lastDate: '2026-10-14',
   since,
 });
@@ -916,6 +930,8 @@ export function fakeApi(start: Partial<FakeState> = {}) {
             wallpaper: 'cell',
             opacity: 35,
             font: 'manrope',
+            lastMarksScope: 'year',
+            lastMarksOrder: 'newest',
             hasOwnWallpaper: false,
             wallpaperVersion: null,
             ...state.appearance,
@@ -923,7 +939,9 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         },
         memberships: [{ familyId: 'f1', familyName: 'Семья', role: state.role ?? 'admin' }],
         family: { id: 'f1', name: 'Семья', role: state.role ?? 'admin' },
-        students: state.role === 'student' ? KIDS.slice(0, 1) : KIDS,
+        students: (state.role === 'student' ? KIDS.slice(0, 1) : KIDS).map((k) =>
+          state.terms && k.capabilities.terms ? { ...k, capabilities: { ...k.capabilities, terms: state.terms } } : k,
+        ),
       });
     if (route === 'POST /api/auth/logout') {
       state.signedIn = false;
@@ -1073,7 +1091,11 @@ export function fakeApi(start: Partial<FakeState> = {}) {
           date,
           lessons: SCHEDULE_DAYS[date]!.map((l) => ({
             ...l,
-            notes: 'notes' in l ? l.notes : null,
+            notes: !('notes' in l)
+              ? null
+              : state.lessonFacts !== undefined && (l.notes as { facts: unknown } | null)?.facts
+                ? { ...(l.notes as object), facts: state.lessonFacts }
+                : l.notes,
             ready: lessonState.ready.has(l.id)
               ? { at: '2026-10-21T16:12:00Z', by: { name: 'Родитель', otherFamily: false } }
               : null,

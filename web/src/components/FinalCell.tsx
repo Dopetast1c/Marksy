@@ -7,8 +7,9 @@ import { MarkChip } from './MarkChip';
 import { numbers } from '../lib/numbers';
 
 // A cell of Finals (finals.screen) and of the subject's "By quarter" (subject.byTerms.*; docs/design.md 5.3b, 5.4):
-// the teacher's final as a filled chip; a calculation (the running term's average, the year by the scale's year rule)
-// as an italic decimal with no fill, so it is never read as a mark; a dash where there is nothing yet. A final typed in from the report card (6.1) carries a
+// the teacher's final as a filled chip; a calculation (the final a term's average rounds to, «≈8»; the year by the
+// scale's year rule, «≈8,3» while it rests on a forecast) in italics with no fill, so it is never read as a mark; a
+// dash where there is nothing yet. A final typed in from the report card (6.1) carries a
 // small pen: "entered by hand" (finals.manual.cell).
 
 const LIVE = {
@@ -37,10 +38,28 @@ export function FinalCellView({ cell, scale }: { cell: FinalCell; scale: Grading
     );
   }
   if (cell.kind === 'running' && cell.value != null && scale) {
-    const band = bandOf(scale, cell.value);
+    const n = numbers(scale);
+    // a term without its final: the final its average rounds to, as a forecast «≈8» (6.2); the year by its rule, «≈8,3»
+    // while some term in it is a forecast. A final rule that is not arithmetic gives no forecast: the average stays.
+    const shown = cell.forecast ?? cell.value;
+    const band = bandOf(scale, shown);
+    const text = cell.forecast != null ? n.value(cell.forecast) : n.average(cell.value);
+    const label =
+      cell.forecast != null
+        ? t('finals.forecast', { value: text, average: n.average(cell.value) })
+        : cell.projected
+          ? t('finals.forecastYear', { value: text })
+          : null;
     return (
       <span className={`text-center text-[13px] font-semibold italic tabular-nums ${band ? LIVE[band] : 'text-ink2'}`}>
-        {numbers(scale).average(cell.value)}
+        {label ? (
+          <>
+            <span aria-hidden>≈{text}</span>
+            <span className="sr-only">{label}</span>
+          </>
+        ) : (
+          text
+        )}
       </span>
     );
   }

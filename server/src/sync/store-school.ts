@@ -193,6 +193,7 @@ export async function storeCalendar(
         kind: t.kind,
         index: t.index,
         label: t.label,
+        shortLabel: t.shortLabel ?? null,
         startDate: t.start,
         endDate: t.end,
         note: t.note ?? null,

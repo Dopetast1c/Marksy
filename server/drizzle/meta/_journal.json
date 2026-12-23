@@ -127,6 +127,13 @@
       "when": 1795386750801,
       "tag": "0017_memo_student",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798011895611,
+      "tag": "0018_term_short_label",
+      "breakpoints": true
     }
   ]
 }

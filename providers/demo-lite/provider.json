@@ -57,7 +57,7 @@
     "comments": true,
     "weights": false,
     "attendance": "none",
-    "terms": "quarter",
+    "terms": "trimester",
     "finalMarks": false,
     "teacherNames": true,
     "rooms": false,

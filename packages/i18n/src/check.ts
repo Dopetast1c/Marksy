@@ -137,7 +137,8 @@ export function checkCatalogs(catalogs: Readonly<Record<string, Messages>>, stam
         for (const p of placeholders(text)) {
           if (!allowed.has(p)) errors.push(`${lang}: ${key} uses {{${p}}} which ${SOURCE_LANGUAGE} does not have`);
         }
-        const length = [...text].length;
+        // as shown: a placeholder is a short value (a numeral like «III», a two-digit number), counted as 3 characters
+        const length = [...text.replace(PLACEHOLDER, 'III')].length;
         if (max !== undefined && length > max) errors.push(`${lang}: ${key} has ${length} characters, at most ${max}`);
       }
     }

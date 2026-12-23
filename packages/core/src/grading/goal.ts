@@ -133,9 +133,52 @@ export function marksNeeded(scale: GradingScale, sum: number, count: number, tar
   };
 }
 
+/** One term of the school year as the year projection sees it */
+export interface YearTerm {
+  /** The teacher's final, once posted */
+  posted: number | null;
+  /** The term's average so far (all its marks); null when it has none yet */
+  average: number | null;
+}
+
+export interface YearProjection {
+  /** The year value per scale.yearRule; null when no term goes in or the rule is not arithmetic */
+  value: number | null;
+  /**
+   * Per input term, in order: what went into the year. A posted final as posted; without one, the final the term's
+   * marks point to (projectFinal, 7.6 -> 8 on by-10), marked projected; null for a term with no marks yet.
+   */
+  terms: { value: number | null; projected: boolean }[];
+  /** Some term went in as a forecast, so the year value is one too */
+  projected: boolean;
+}
+
+/**
+ * The year as it stands (docs/design.md 6.2): every term of the year that has a final or marks. A posted final counts
+ * as posted; a term without one (the running term, or a finished term still waiting for its final) counts with the
+ * final its average rounds to by scale.finalRule, never with the raw average; a term with no marks is left out. With a
+ * final rule that is not arithmetic ('teacher-decides', 'unknown') nothing is projected: only posted finals go in, as
+ * for the goal card. Works the same for two, three or four terms.
+ */
+export function projectYear(
+  scale: GradingScale,
+  terms: readonly YearTerm[],
+  marks: readonly Weighted[],
+): YearProjection {
+  const used = terms.map((t) => {
+    if (t.posted != null) return { value: t.posted, projected: false };
+    const p = projectFinal(scale, t.average);
+    return p == null ? { value: null, projected: false } : { value: p, projected: true };
+  });
+  const values = used.map((u) => u.value).filter((v): v is number => v != null);
+  // a rule over marks still needs a term that goes in first: the year value is never a guess from nothing
+  const value = values.length ? estimateYear(scale, values, marks) : null;
+  return { value, terms: used, projected: value != null && used.some((u) => u.projected) };
+}
+
 /**
  * The year value shown in italics until the year final is posted, per scale.yearRule. by-10: the mean of the term
- * finals posted so far, never the mean of all marks.
+ * finals (posted or projected, see projectYear), never the mean of all marks.
  */
 export function estimateYear(
   scale: GradingScale,

@@ -35,6 +35,8 @@ export const terms = pgTable(
     kind: text('kind', { enum: ['quarter', 'trimester', 'semester', 'other'] }).notNull(),
     index: integer('index').notNull(),
     label: text('label').notNull(),
+    /** The system's own short name of the term ("Q1"); null: the app names it from the kind ("I qtr") */
+    shortLabel: text('short_label'),
     startDate: day('start_date').notNull(),
     endDate: day('end_date').notNull(),
     /** The system's remark (dates that differ for some grades), shown as it is */

@@ -11,7 +11,9 @@ import { HttpError } from '../http/errors';
 import { registry } from '../openapi';
 import { avatarOf, avatarOut } from '../students/avatar';
 import { appearanceOf, appearanceOut } from '../family/appearance';
+import { schoolCaps, schoolTermRows } from '../students/context';
 import { studentScale } from '../students/scale';
+import { localTime } from '../sync/time';
 
 // Who is signed in and what they may see (docs/design.md 9, GET /api/auth/me): the person, their families, the current
 // one, and the children they see there, each with provider, school, capabilities and grading scale, so the app needs
@@ -79,7 +81,12 @@ export async function visibleStudents(db: Db, userId: string, familyId: string) 
     .orderBy(asc(students.fullName));
 }
 
-export async function buildMe(db: Db, auth: Pick<Auth, 'userId' | 'familyId'>): Promise<z.infer<typeof meResponse>> {
+export async function buildMe(
+  db: Db,
+  auth: Pick<Auth, 'userId' | 'familyId'>,
+  /** the app's clock: which school year's terms name the periods */
+  now: Date = new Date(),
+): Promise<z.infer<typeof meResponse>> {
   const [user] = await db.select().from(users).where(eq(users.id, auth.userId));
   const [ownWallpaper] = await db
     .select({ id: userFiles.id })
@@ -99,15 +106,20 @@ export async function buildMe(db: Db, auth: Pick<Auth, 'userId' | 'familyId'>): 
   for (const { student } of kids) {
     const manifest = getProvider(student.providerId)?.manifest;
     if (!manifest) continue;
+    const timezone = student.timezone ?? manifest.timezone;
     summaries.push({
       id: student.id,
       name: childName(student),
       classLabel: student.classLabel,
       grade: student.grade,
       schoolLabel: student.schoolLabel,
-      timezone: student.timezone ?? manifest.timezone,
+      timezone,
       providerId: student.providerId,
-      capabilities: manifest.capabilities,
+      // the kind of term is the school's own (Term.kind), never assumed from the diary system
+      capabilities: schoolCaps(
+        manifest.capabilities,
+        await schoolTermRows(db, student.id, localTime(now, timezone).date),
+      ),
       gradingScale: await studentScale(db, student.id),
       avatar: avatarOf(student.avatar, student.id),
     });

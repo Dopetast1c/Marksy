@@ -1,4 +1,4 @@
-import { addDays, lessonPassed, trendOf, weekdayOf, weekStartOf } from '@marksy/core';
+import { addDays, lessonPassed, termKind, trendOf, weekdayOf, weekStartOf } from '@marksy/core';
 import { and, asc, eq, gt, gte, isNull, lte, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -29,6 +29,12 @@ import {
 const id = z.string().uuid();
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * A school term as a lesson note names it: its kind and number, or the diary's own short name ("Q1"). Not a
+ * registered component: a nullable registered one reaches the app's types as `& Record<string, never>`.
+ */
+const noteTermOut = z.object({ kind: termKind, index: z.number(), shortLabel: z.string().nullable() });
+
 /** A lesson of Timetable (screen.schedule): the shared row plus the lesson notes of a lesson that has not passed (5.5); null once it has */
 const scheduleLessonOut = lessonOut.extend({
   notes: z
@@ -36,9 +42,18 @@ const scheduleLessonOut = lessonOut.extend({
       /** the facts note, as of the lesson; null: no mark in the subject this school year yet */
       facts: z
         .object({
+          /** what the average is over: the school's term that contains the lesson; null: the school year (terms: none) */
+          term: noteTermOut.nullable(),
+          /**
+           * the average of the subject's marks in that term up to the start of the lesson, the subject screen's term
+           * average; null: no marks in the term yet ("No marks in this quarter yet", lesson.facts.noneTerm.*)
+           */
           average: z.number().nullable(),
-          /** the last five marks this school year, oldest first */
-          last: z.array(markChip),
+          /**
+           * the last five marks this school year, oldest first, each with its term: the app shows the scope and order
+           * the viewer chose (Appearance, users.settings.appearance) and groups an earlier term's marks under its name
+           */
+          last: z.array(markChip.extend({ term: noteTermOut.nullable() })),
           lastDate: z.string(),
           /** lessons of the subject since the last mark ("2 lessons ago", lesson.facts.ago); cancelled ones are skipped */
           since: z.number(),
@@ -331,7 +346,15 @@ export function scheduleRoutes(deps: AppDeps): Router {
       const names = [...new Set([...subjectRows.map((s) => s.name), ...yearFinals.map((f) => f.subjectName)])].sort(
         (a, b) => a.localeCompare(b),
       );
-      const none = { kind: 'none' as const, raw: null, value: null, postedOn: null, source: null };
+      const none = {
+        kind: 'none' as const,
+        raw: null,
+        value: null,
+        postedOn: null,
+        source: null,
+        forecast: null,
+        projected: false,
+      };
       return {
         years: years.map((y) => ({
           id: y.id,
@@ -347,7 +370,17 @@ export function scheduleRoutes(deps: AppDeps): Router {
             const f = yearFinals.find((x) => x.schoolYearId === y.id && x.subjectName === name);
             return {
               yearId: y.id,
-              ...(f ? { kind: 'final' as const, raw: f.raw, value: f.mark, postedOn: f.date, source: f.source } : none),
+              ...(f
+                ? {
+                    kind: 'final' as const,
+                    raw: f.raw,
+                    value: f.mark,
+                    postedOn: f.date,
+                    source: f.source,
+                    forecast: null,
+                    projected: false,
+                  }
+                : none),
             };
           });
           const cur = cells.at(-1)?.value ?? null;

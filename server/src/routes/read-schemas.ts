@@ -232,6 +232,8 @@ export const termRefOut = registry.register(
     kind: termKind,
     index: z.number(),
     label: z.string(),
+    /** The diary's own short name ("Q1"); null: the app writes the ordinal and the kind's short word (period.termShortN.*) */
+    shortLabel: z.string().nullable(),
     from: z.string(),
     to: z.string(),
   }),
@@ -248,8 +250,9 @@ export const finalsStateOut = registry.register(
 );
 
 /**
- * One cell of Finals (finals.screen, 5.3b): the teacher's final (framed), or a calculation in italics (the running term's average, the
- * year's value by the scale's year rule over the term finals posted so far), or a dash
+ * One cell of Finals (finals.screen, 5.3b): the teacher's final (framed), or a calculation in italics (a term without a
+ * final: its average and the final it rounds to; the year: its value by the scale's year rule over the term finals,
+ * posted or projected, 6.2), or a dash
  */
 export const finalCellOut = registry.register(
   'FinalCell',
@@ -260,6 +263,13 @@ export const finalCellOut = registry.register(
     postedOn: z.string().nullable(),
     /** a final entered by hand from the paper report card is shown with "entered by hand" (finals.manual.cell) */
     source: z.enum(['api', 'manual']).nullable(),
+    /**
+     * A term without a final: the final its average rounds to by the scale's final rule (7.6 -> 8 on by-10), the value
+     * the year counts it with; null for other cells and where the final rule is not arithmetic
+     */
+    forecast: z.number().nullable(),
+    /** The value is a forecast: a term's projected final, or a year that counts one (6.2) */
+    projected: z.boolean(),
   }),
 );
 

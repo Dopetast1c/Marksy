@@ -23,6 +23,7 @@ import {
   studySessions,
   syncCoverage,
   syncRuns,
+  terms,
   users,
 } from '../db/schema';
 import { generateGrade7, seedCalendar } from '@marksy/demo-diary';
@@ -51,6 +52,21 @@ describe('seed generator', () => {
 
   it('in summer the demo shows the year that just ended', () => {
     expect(seedCalendar('2027-07-10', MON_SAT, 7).year.label).toBe('2026-2027');
+  });
+
+  it('the school’s own periods: quarters, trimesters or halves, covering the school year in order (D65)', () => {
+    for (const [kind, n] of [
+      ['quarter', 4],
+      ['trimester', 3],
+      ['semester', 2],
+    ] as const) {
+      const cal = seedCalendar('2026-10-15', MON_SAT, 7, kind);
+      expect(cal.kind).toBe(kind);
+      expect(cal.terms.map((t) => t.index)).toEqual(Array.from({ length: n }, (_, i) => i + 1));
+      expect(cal.terms[0]!.start).toBe(cal.year.start);
+      expect(cal.terms.at(-1)!.end).toBe(cal.year.end);
+      for (let i = 1; i < cal.terms.length; i++) expect(cal.terms[i]!.start > cal.terms[i - 1]!.end).toBe(true);
+    }
   });
 });
 
@@ -100,6 +116,19 @@ describe('pnpm db:seed', () => {
     const milena = kids.find((k) => k.grade === 7)!;
     const mark = kids.find((k) => k.grade === 1)!;
     expect([milena.providerId, mark.providerId]).toEqual(['demo-full', 'demo-lite']);
+    // each school's own periods: Milena's quarters, Mark's trimesters
+    const kinds = await db
+      .select({ studentId: schoolYears.studentId, kind: terms.kind })
+      .from(terms)
+      .innerJoin(schoolYears, eq(schoolYears.id, terms.schoolYearId))
+      .where(eq(schoolYears.source, 'api'))
+      .orderBy(terms.index);
+    expect(new Set(kinds.filter((t) => t.studentId === milena.id).map((t) => t.kind))).toEqual(new Set(['quarter']));
+    expect(kinds.filter((t) => t.studentId === mark.id).map((t) => t.kind)).toEqual([
+      'trimester',
+      'trimester',
+      'trimester',
+    ]);
     expect(milena.schoolLabel).not.toBe(mark.schoolLabel);
     // each child's own bells
     const bells = await db.select().from(bellSchedules);

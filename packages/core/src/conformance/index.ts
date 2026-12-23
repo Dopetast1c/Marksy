@@ -243,6 +243,27 @@ export function defineConformanceSuite(opts: ConformanceOptions): void {
       }
     });
 
+    it('terms: the school’s own periods, one kind per school year, numbered in order (D65)', async () => {
+      const { snapshot } = await readAll(opts, fixtures);
+      for (const [id, s] of Object.entries(snapshot.students)) {
+        const terms = s.calendar.terms;
+        if (caps.terms === 'none') {
+          expect(terms, `${id}: terms: none, so the calendar has no terms`).toEqual([]);
+          continue;
+        }
+        // a school divides its year one way: quarters, trimesters, halves or its own (Term.kind names them in the app)
+        expect(new Set(terms.map((t) => t.kind)).size, `${id}: one kind of term per school year`).toBeLessThanOrEqual(
+          1,
+        );
+        terms.forEach((t, i) => {
+          expect(t.index, `${id}: terms numbered 1..n in order`).toBe(i + 1);
+          expect(t.start <= t.end, `${id}: term ${t.index} starts before it ends`).toBe(true);
+          if (i > 0) expect(terms[i - 1]!.end < t.start, `${id}: terms do not overlap`).toBe(true);
+          if (t.shortLabel !== undefined) expect(t.shortLabel.trim(), `${id}: a short name is not blank`).not.toBe('');
+        });
+      }
+    });
+
     it('keeps ids stable and unique', async () => {
       const a = ids((await readAll(opts, fixtures)).snapshot);
       const b = ids((await readAll(opts, fixtures)).snapshot);

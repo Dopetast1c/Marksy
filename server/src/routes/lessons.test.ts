@@ -34,6 +34,17 @@ type ScheduleLesson = {
   isTest: boolean;
 };
 
+type NoteTerm = { kind: string; index: number; shortLabel: string | null };
+/** A lesson ahead with its facts (5.5): the term it is in, that term's average, the year's last marks with their terms */
+type FactsLesson = {
+  subjectId: string;
+  subjectName: string;
+  notes: {
+    facts: { term: NoteTerm | null; average: number | null; last: { raw: string; term: NoteTerm | null }[] } | null;
+    hint: { fact: { key: string; params?: Record<string, unknown> } } | null;
+  } | null;
+};
+
 async function signIn(login: string, now = NOW): Promise<Agent> {
   const agent = request.agent(testApp({ now: () => now }));
   expect((await agent.post('/api/auth/login').send({ login, password: DEMO_PASSWORD })).status).toBe(200);
@@ -255,6 +266,81 @@ describe('Timetable (screen.schedule): lesson notes, tags and the navigator’s 
     const markDay = (await mama.get(`/api/students/${mark.id}/schedule?day=next`)).body.days[0]
       .lessons as ScheduleLesson[];
     expect(markDay.every((l) => l.notes === null)).toBe(true);
+  });
+
+  it('the average under a lesson is its term’s, the same number on the subject screen and in the hint (D65)', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const ahead = (await dayOf(mama, milena.id, next!.date)).days[0]!.lessons as unknown as FactsLesson[];
+    const withFacts = ahead.filter((l) => l.notes?.facts?.average != null);
+    expect(withFacts.length).toBeGreaterThan(0);
+    for (const l of withFacts) {
+      const f = l.notes!.facts!;
+      // the seed's school year has quarters; tomorrow is in the first
+      expect(f.term).toEqual({ kind: 'quarter', index: 1, shortLabel: null });
+      const one = (await mama.get(`/api/students/${milena.id}/subjects/${l.subjectId}`)).body;
+      const term = one.terms.find((t: { index: number }) => t.index === f.term!.index);
+      expect(f.average, l.subjectName).toBe(term.average);
+      // a hint that quotes an average quotes the same one, named after the term
+      const p = l.notes!.hint?.fact.params as { termAverage?: number } | undefined;
+      if (p?.termAverage !== undefined) {
+        expect(p.termAverage).toBe(f.average);
+        expect(l.notes!.hint!.fact.key).toMatch(/\.quarter$/);
+      }
+      // every chip says its term; the last five of the school year, oldest first
+      expect(f.last.every((m) => m.term?.kind === 'quarter')).toBe(true);
+    }
+  });
+
+  it('the last marks’ scope and order are each person’s own, never the family’s (D65)', async () => {
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const kid = await signIn(DEMO_LOGINS.student);
+    // the defaults, for everyone: the school year, newest first
+    for (const a of [mama, kid])
+      expect((await a.get('/api/auth/me')).body.user.appearance).toMatchObject({
+        lastMarksScope: 'year',
+        lastMarksOrder: 'newest',
+      });
+    const set = await mama
+      .patch('/api/me/settings')
+      .send({ appearance: { lastMarksScope: 'term', lastMarksOrder: 'oldest' } });
+    expect(set.status).toBe(200);
+    expect(set.body.user.appearance).toMatchObject({ lastMarksScope: 'term', lastMarksOrder: 'oldest' });
+    expect((await kid.get('/api/auth/me')).body.user.appearance).toMatchObject({
+      lastMarksScope: 'year',
+      lastMarksOrder: 'newest',
+    });
+    expect((await mama.patch('/api/me/settings').send({ appearance: { lastMarksOrder: 'random' } })).status).toBe(400);
+    // the facts are the same for both: the viewer's choice is applied on the screen
+    const facts = async (a: Agent) =>
+      ((await dayOf(a, milena.id, next!.date)).days[0]!.lessons as unknown as FactsLesson[]).map((l) => l.notes?.facts);
+    expect(await facts(mama)).toEqual(await facts(kid));
+  });
+
+  it('after a term boundary: the new term’s average, the earlier term’s marks named as such; none yet in it says so', async () => {
+    // Thursday 12 November, the second quarter's first week: the marks so far are the first quarter's
+    const later = new Date('2026-11-12T16:12:00Z');
+    await resetDb(db);
+    await seedDemo(db, { now: later });
+    const kid = (await demoStudents(db)).find((k) => k.grade === 7)!;
+    const mama = await signIn(DEMO_LOGINS.parent, later);
+    const days = (await mama.get(`/api/students/${kid.id}/schedule?day=next`)).body.days as {
+      lessons: FactsLesson[];
+    }[];
+    const withFacts = days[0]!.lessons.filter((l) => l.notes?.facts);
+    expect(withFacts.length).toBeGreaterThan(0);
+    for (const l of withFacts) {
+      const f = l.notes!.facts!;
+      expect(f.term).toMatchObject({ kind: 'quarter', index: 2 });
+      const inTerm = f.last.filter((m) => m.term?.index === 2);
+      const earlier = f.last.filter((m) => m.term?.index === 1);
+      // chips run oldest first, so the earlier term's come before this term's
+      expect(f.last.slice(0, earlier.length)).toEqual(earlier);
+      if (!inTerm.length) {
+        // no marks in this quarter yet: no average, and no hint that would quote one
+        expect(f.average).toBeNull();
+        expect((l.notes!.hint?.fact.params as { termAverage?: number } | undefined)?.termAverage).toBeUndefined();
+      }
+    }
   });
 
   it('tag hits: the tag note, "Set: …" (lesson.taggedHomework), the test tag as a test and "Worth a look" (subject.attention); only this family’s tags', async () => {

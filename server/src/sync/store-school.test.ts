@@ -32,13 +32,28 @@ describe('storeCalendar', () => {
           end: '2027-05-31',
           note: 'для выпускных классов раньше',
         },
+        // a trimester school that names its terms itself: the short name is kept and wins in the app
+        {
+          externalId: 't3',
+          kind: 'trimester',
+          index: 3,
+          label: 'Spring',
+          shortLabel: 'T3',
+          start: '2027-06-01',
+          end: '2027-06-02',
+        },
       ],
       holidays: [
         { from: '2027-02-15', to: '2027-02-21', note: 'для 1-2 классов' },
         { from: '2027-03-21', to: '2027-03-28' },
       ],
     });
-    expect((await db.select().from(terms))[0]!.note).toBe('для выпускных классов раньше');
+    const stored = await db.select().from(terms).orderBy(terms.startDate);
+    expect(stored.map((t) => [t.kind, t.shortLabel])).toEqual([
+      ['quarter', null],
+      ['trimester', 'T3'],
+    ]);
+    expect(stored[0]!.note).toBe('для выпускных классов раньше');
     const rows = await db.select().from(holidays).orderBy(holidays.startDate);
     expect(rows.map((h) => h.note)).toEqual(['для 1-2 классов', null]);
   });

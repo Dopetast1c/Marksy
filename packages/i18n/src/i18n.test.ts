@@ -58,6 +58,12 @@ describe('catalogs', () => {
     });
   });
 
+  it('a length limit counts the text as shown, a placeholder as 3 characters', () => {
+    const en = { s: 'Qtr {{roman}}', s_comment: 'max 8 chars' };
+    const result = checkCatalogs({ en, ru: { s: '{{roman}} ч.' }, pl: { s: '{{roman}} okres' } });
+    expect(result.errors).toEqual(['pl: s has 9 characters, at most 8']);
+  });
+
   it('a translation made from another English text is stale: an error in ru, a warning in a machine language', () => {
     const en = { a: 'A', n_one: '{{count}} n', n_other: '{{count}} n' };
     const made = sourceStamps(en);

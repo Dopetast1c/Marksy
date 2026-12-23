@@ -1,24 +1,56 @@
-import { average, bandOf, lessonHint, lessonPassed } from '@marksy/core';
-import type { DateRange, GuidanceLesson, Hint, LessonType } from '@marksy/core';
+import { averageBefore, bandOf, lessonHint, lessonPassed } from '@marksy/core';
+import type { AverageScope, DateRange, GuidanceLesson, Hint, LessonType, TermKind } from '@marksy/core';
 import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { lessonOverrides, lessons } from '../db/schema';
-import type { ChildContext } from './context';
+import type { ChildContext, TermRow } from './context';
 import { chipOf, factOf, guidanceMark, marksIn } from './data';
 
 // What Timetable (screen.schedule) says under an upcoming lesson beyond the diary's own rows (docs/design.md 5.5, D38):
-// the lesson notes facts (the subject's average this school year, its last five marks, when the last one was given
-// and how many lessons ago, as of the lesson), signal ("No mark for a while" (lesson.signal.call) / "Needs a push"
-// (lesson.signal.push), a family rule, guidance on) and hint (6.2, guidance on). The tag notes are in students/tags.ts. A passed lesson keeps only its mark, so it gets none of this.
+// the lesson notes facts (the subject's average in the school's term that contains the lesson, its last five marks
+// this school year each with its term, when the last one was given and how many lessons ago, as of the lesson), signal
+// ("No mark for a while" (lesson.signal.call) / "Needs a push" (lesson.signal.push), a family rule, guidance on) and
+// hint (6.2, guidance on). The term is the school's own (quarter, trimester, half or none, Term.kind), never assumed;
+// without terms the average is the school year's. The tag notes are in students/tags.ts. A passed lesson keeps only
+// its mark, so it gets none of this.
 
 type LessonLike = { id: string; date: string; end: string | null; subjectId: string; cancelled: boolean };
 
+/** A term as a lesson note names it: "Quarter" from the kind, "I qtr" from the number and the kind, or the diary's own short name */
+export interface NoteTerm {
+  kind: TermKind;
+  index: number;
+  shortLabel: string | null;
+}
+
 export interface LessonFacts {
+  /** What the average is over: the term that contains the lesson, null for the school year (no terms) */
+  term: NoteTerm | null;
+  /**
+   * The average of all the subject's marks in that term up to the start of the lesson, by the same function as the
+   * subject screen's term average; null: no marks in the term yet ("No marks in this quarter yet", lesson.facts.noneTerm.*)
+   */
   average: number | null;
-  last: ReturnType<typeof chipOf>[];
+  /** The last five marks this school year, oldest first, each with the term it belongs to (null without terms) */
+  last: (ReturnType<typeof chipOf> & { term: NoteTerm | null })[];
   lastDate: string;
   /** Lessons of the subject since the last mark that took place (a cancelled one is skipped) */
   since: number;
+}
+
+const noteTerm = (t: TermRow): NoteTerm => ({ kind: t.kind, index: t.index, shortLabel: t.shortLabel });
+
+/**
+ * The school's term a day belongs to: the one that contains it, else the last one that started before it (a day in
+ * the holidays after a term); null without terms or before the first
+ */
+export function termOfDay(terms: readonly TermRow[], date: string): TermRow | null {
+  const sorted = [...terms].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  return (
+    sorted.find((t) => t.startDate <= date && date <= t.endDate) ??
+    sorted.filter((t) => t.startDate <= date).at(-1) ??
+    null
+  );
 }
 
 export interface LessonNotes {
@@ -68,16 +100,27 @@ export async function lessonNotes(
   const marked = new Set(numeric.map((m) => m.lessonId).filter(Boolean));
   const held = past.filter((l) => !l.cancelled && (!off.has(l.id) || marked.has(l.id)));
 
+  // the school's own terms; a diary without them (terms: none) averages over the school year
+  const terms = ctx.caps.terms === 'none' ? [] : ctx.termRows;
   for (const l of ahead) {
     // as of the start of the lesson: the marks of earlier days, this school year only (never last year's)
     const before = numeric
       .filter((m) => m.subjectId === l.subjectId && m.date < l.date)
       .sort((a, b) => a.date.localeCompare(b.date));
     const last = before.at(-1);
+    const term = termOfDay(terms, l.date);
+    const scope: AverageScope = term ? term.kind : 'year';
+    const range = term ? { from: term.startDate, to: term.endDate } : { from: year.startDate, to: year.endDate };
+    // one average under a lesson: the facts note, the hint and the signals all quote this number
+    const termAverage = averageBefore(scale, before.map(factOf), range, l.date);
     const facts: LessonFacts | null = last
       ? {
-          average: average(scale, before.map(factOf)),
-          last: before.slice(-5).map((m) => chipOf(scale, m)),
+          term: term ? noteTerm(term) : null,
+          average: termAverage,
+          last: before.slice(-5).map((m) => {
+            const of = termOfDay(terms, m.date);
+            return { ...chipOf(scale, m), term: of ? noteTerm(of) : null };
+          }),
           lastDate: last.date,
           since: held.filter((x) => x.subjectId === l.subjectId && x.date > last.date && x.date < l.date).length,
         }
@@ -85,12 +128,7 @@ export async function lessonNotes(
     let signal: LessonNotes['signal'] = null;
     let hint: Hint | null = null;
     if (ctx.guidance && ctx.rules) {
-      const term =
-        ctx.termRows.find((t) => t.startDate <= l.date && l.date <= t.endDate) ??
-        ctx.termRows.find((t) => t.startDate <= ctx.today && ctx.today <= t.endDate);
-      const termMarks = numeric.filter(
-        (m) => m.subjectId === l.subjectId && (!term || (m.date >= term.startDate && m.date <= term.endDate)),
-      );
+      const termMarks = before.filter((m) => m.date >= range.from && m.date <= range.to);
       const lesson: GuidanceLesson = {
         id: l.id,
         date: l.date,
@@ -100,8 +138,16 @@ export async function lessonNotes(
         hasHomework: !!l.homework,
         ...(l.topic && { topic: l.topic }),
       };
-      hint = lessonHint({ scale, rules: ctx.rules, caps: ctx.caps, lesson, termMarks: termMarks.map(guidanceMark) });
-      const band = facts?.average != null ? bandOf(scale, facts.average) : null;
+      hint = lessonHint({
+        scale,
+        rules: ctx.rules,
+        caps: ctx.caps,
+        lesson,
+        termMarks: termMarks.map(guidanceMark),
+        scope,
+      });
+      // a low average is the term's: with no marks in the term yet there is none, and no push or "worth preparing"
+      const band = termAverage != null ? bandOf(scale, termAverage) : null;
       const lowAvg = band === 'critical' || band === 'low';
       if (facts && facts.since >= ctx.rules.callAfter)
         signal = { kind: lowAvg ? 'callLow' : 'call', lessons: facts.since, average: facts.average };

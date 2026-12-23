@@ -115,8 +115,12 @@ describe('Finals', () => {
     expect(within(algebra).getByText('8').className).toContain('font-extrabold');
     expect(within(algebra).getByText('8.0').className).toContain('italic');
     const geometry = screen.getByText('Геометрия').closest('button')!;
-    expect(within(geometry).getByText('6.4').className).toContain('italic');
-    expect(within(geometry).getAllByText('–').length).toBe(2);
+    // a term without its final: the final its average rounds to, marked as a forecast; the year on it, too (6.2)
+    expect(within(geometry).getByText('≈6').parentElement!.className).toContain('italic');
+    expect(within(geometry).getByText('forecast 6, average 6.4')).toBeTruthy();
+    expect(within(geometry).getByText('≈6.0')).toBeTruthy();
+    expect(within(geometry).getByText('forecast 6.0')).toBeTruthy();
+    expect(within(geometry).getAllByText('–').length).toBe(1);
   });
 
   it('Years: a subject not taught this year, a new one, the arrow against last year', async () => {

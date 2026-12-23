@@ -3,7 +3,7 @@ import { bandOf, lessonNow, lessonPassed, shortDate, weekdayOf } from '@marksy/c
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useLessonActions } from '../api/queries';
+import { useLessonActions, useMe } from '../api/queries';
 import type { Lesson, ScheduleLesson } from '../api/queries';
 import { useClock } from '../hooks/useClock';
 import { useSimpleMode } from '../hooks/useSimpleMode';
@@ -11,6 +11,7 @@ import { useScale } from '../hooks/useStudent';
 import { dateStyle, intlLocale, useT } from '../i18n';
 import { hintText } from '../lib/hints';
 import { numbers } from '../lib/numbers';
+import { roman } from '../lib/period';
 import { roomLabel } from '../lib/room';
 import { subjectStyle } from '../lib/subject-color';
 import { formatTime } from '../lib/time';
@@ -105,6 +106,74 @@ function TimeCell({ slot, start, end }: { slot: number | null; start: string | n
 }
 
 type RowLesson = Lesson & { notes?: ScheduleLesson['notes'] };
+type Facts = NonNullable<NonNullable<ScheduleLesson['notes']>['facts']>;
+type NoteTerm = NonNullable<Facts['term']>;
+
+/**
+ * The last marks under a lesson (5.5, D65), in the viewer's own scope and order (Appearance, look.schedule): this school
+ * year or the current term only, newest or oldest first. In the school year, an earlier term's marks sit together in a
+ * soft capsule that starts with the term's short name («I qtr», or the diary's own); one capsule per term, the colours
+ * muted but the numbers fully readable, the capsule and its name carrying the meaning (never the outlined chip, which
+ * means a changed or removed mark). A screen reader hears the term's full name before its marks.
+ */
+export function LastMarks({
+  facts,
+  scope,
+  order,
+}: {
+  facts: Facts;
+  scope: 'year' | 'term';
+  order: 'newest' | 'oldest';
+}) {
+  const t = useT();
+  const cur = facts.term;
+  const inCurrent = (m: Facts['last'][number]) => !cur || m.term?.index === cur.index;
+  const shown = scope === 'term' && cur ? facts.last.filter(inCurrent) : facts.last;
+  // runs of one term, oldest first
+  const groups: { term: NoteTerm | null; current: boolean; marks: Facts['last'] }[] = [];
+  for (const m of shown) {
+    const g = groups.at(-1);
+    if (g && (g.term?.index ?? null) === (m.term?.index ?? null)) g.marks.push(m);
+    else groups.push({ term: m.term, current: inCurrent(m), marks: [m] });
+  }
+  const ordered = order === 'newest' ? groups.reverse().map((g) => ({ ...g, marks: [...g.marks].reverse() })) : groups;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {ordered.map((g, i) => {
+        const chips = g.marks.map((m) => <MarkChip key={m.id} mark={m} small />);
+        // a small gap between the current term's chips and an earlier term's capsule
+        const gap =
+          i > 0 && ordered[i - 1]!.current !== g.current ? <i aria-hidden className="w-[3px] flex-none" /> : null;
+        if (g.current)
+          return (
+            <span key={`c${i}`} className="contents">
+              {gap}
+              {chips}
+            </span>
+          );
+        return (
+          <span key={`p${i}`} className="contents">
+            {gap}
+            <span
+              data-earlier-term={g.term?.index ?? ''}
+              className="inline-flex items-center gap-[3px] rounded-[8px] bg-surface2 py-0.5 pr-[3px] pl-1.5 ring-1 ring-line ring-inset"
+            >
+              {g.term && (
+                <>
+                  <span aria-hidden className="mr-0.5 text-[10.5px] font-bold whitespace-nowrap text-ink3">
+                    {g.term.shortLabel ?? t(`period.termShortN.${g.term.kind}`, { roman: roman(g.term.index) })}
+                  </span>
+                  <span className="sr-only">{t(`period.termN.${g.term.kind}`, { roman: roman(g.term.index) })}</span>
+                </>
+              )}
+              <span className="inline-flex items-center gap-[3px] opacity-80 saturate-25">{chips}</span>
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
 
 export function LessonRow({
   studentId,
@@ -120,6 +189,8 @@ export function LessonRow({
   const t = useT();
   const navigate = useNavigate();
   const scale = useScale(studentId);
+  // the viewer's own display preferences (Appearance; D65), never the family's
+  const look = useMe().data?.user.appearance;
   const now = useClock();
   const [menu, setMenu] = useState(false);
   const simple = useSimpleMode();
@@ -306,20 +377,38 @@ export function LessonRow({
     }
     if (n.facts) {
       const f = n.facts;
-      // the average in its band colour (5.5): a judgement colour, so the number is always there too
+      // the average in its band colour (5.5): a judgement colour, so the number is always there too. It is the
+      // average of the school's term that contains the lesson ("Average for the quarter:"), the school year's without terms
       const band = f.average != null ? bandOf(scale, f.average) : null;
+      // the viewer's own choice (Appearance, look.schedule): this school year or this term only, newest or oldest first
+      const termOnly = look?.lastMarksScope === 'term' && !!f.term;
+      const inTerm = f.last.some((m) => !f.term || m.term?.index === f.term.index);
       notes.push(
         <LessonNote key="avg" tone="info" icon={<AvgNoteIcon size={16} />}>
-          {t('lesson.facts.average')} <b className={band ? BAND_TEXT[band] : ''}>{fmt.average(f.average)}</b>
+          {f.average != null ? (
+            <>
+              {t(`lesson.facts.average.${f.term?.kind ?? 'year'}`)}{' '}
+              <b className={band ? BAND_TEXT[band] : ''}>{fmt.average(f.average)}</b>
+            </>
+          ) : f.term ? (
+            t(`lesson.facts.noneTerm.${f.term.kind}`)
+          ) : (
+            t('lesson.facts.none')
+          )}
         </LessonNote>,
-        <LessonNote key="last" tone="info" icon={<MarksNoteIcon size={16} />}>
-          <span className="inline-flex flex-wrap items-center gap-1">
-            {t('lesson.facts.last')}
-            {f.last.map((m) => (
-              <MarkChip key={m.id} mark={m} small />
-            ))}
-          </span>
-        </LessonNote>,
+      );
+      // "this term only" with no marks in it: the average note already says there are none
+      if (!termOnly || inTerm)
+        notes.push(
+          <LessonNote key="last" tone="info" icon={<MarksNoteIcon size={16} />}>
+            <span className="inline-flex flex-wrap items-center gap-1">
+              {t('lesson.facts.last')}
+              <LastMarks facts={f} scope={termOnly ? 'term' : 'year'} order={look?.lastMarksOrder ?? 'newest'} />
+            </span>
+          </LessonNote>,
+        );
+      notes.push(
+        // the last mark and the lessons since ignore the scope: they are about the subject, whatever the term
         <LessonNote key="lastDate" tone="info" icon={<ClockIcon size={16} />}>
           {t('lesson.facts.lastMark', {
             date: shortDate(f.lastDate, ds),

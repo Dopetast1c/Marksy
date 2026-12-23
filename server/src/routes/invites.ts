@@ -118,7 +118,7 @@ export function inviteRoutes(deps: AppDeps, limiters: Limiters): Router {
           acceptInvite(deps.db, params.code, { userId }, now(), deps.secret),
         );
         await deps.db.update(sessions).set({ familyId: done.familyId }).where(eq(sessions.id, req.auth.sessionId));
-        return buildMe(deps.db, done);
+        return buildMe(deps.db, done, now());
       }
       if (!body.login || !body.password || !body.displayName)
         throw new HttpError(400, 'invalid_request', 'A login, a password and a name, or sign in first');
@@ -127,7 +127,7 @@ export function inviteRoutes(deps: AppDeps, limiters: Limiters): Router {
         acceptInvite(deps.db, params.code, who, now(), deps.secret),
       );
       await startSession(deps, res, { ...done, userAgent: req.get('user-agent') });
-      return buildMe(deps.db, done);
+      return buildMe(deps.db, done, now());
     },
   );
 
