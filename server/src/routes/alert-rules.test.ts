@@ -1,9 +1,10 @@
+import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
 import { resetDb, testDb } from '../../test/db';
+import { marks } from '../db/schema';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoStudents, seedDemo } from '../seed/seed';
-
 const db = testDb();
 const NOW = new Date('2026-10-15T09:00:00Z');
 
@@ -94,6 +95,56 @@ describe('notification settings (design.md 11, 5.6)', () => {
     const sibling = kids.find((k) => k.id !== ownId)!;
     expect(
       (await kid.post('/api/notifications/rules').send({ studentIds: [sibling.id], event: 'absence' })).status,
+    ).toBe(404);
+  });
+
+  it('checks a draft rule on the last two weeks of the child’s data', async () => {
+    const parent = await signIn(DEMO_LOGINS.parent);
+    const since = '2026-10-01';
+    const storedOf = (studentId: string) =>
+      db
+        .select({ subjectId: marks.subjectId })
+        .from(marks)
+        .where(
+          and(
+            eq(marks.studentId, studentId),
+            isNull(marks.removedAt),
+            gt(marks.date, since),
+            lte(marks.date, '2026-10-15'),
+          ),
+        );
+    // the demo children come in no fixed order, and one of them may have no marks in these two weeks
+    let kid: { id: string } | undefined;
+    let stored: { subjectId: string }[] = [];
+    for (const k of await demoStudents(db)) {
+      stored = await storedOf(k.id);
+      if (stored.length) {
+        kid = k;
+        break;
+      }
+    }
+    expect(kid).toBeDefined();
+
+    const check = (body: Record<string, unknown>) =>
+      parent.post('/api/notifications/rules/check').send({ studentId: kid!.id, ...body });
+    const any = await check({ event: 'mark', condition: { dir: 'any' } });
+    expect(any.status).toBe(200);
+    expect(any.body.count).toBe(stored.length);
+    expect(any.body.lines.length).toBe(Math.min(4, stored.length));
+
+    const one = stored[0]!.subjectId;
+    const scoped = await check({ event: 'mark', condition: { dir: 'any' }, subjects: [one] });
+    expect(scoped.body.count).toBe(stored.filter((m) => m.subjectId === one).length);
+
+    const top = await check({ event: 'mark', condition: { dir: 'band', band: 'top' } });
+    const rest = await check({ event: 'mark', condition: { dir: 'band', band: 'critical' } });
+    expect(top.body.count + rest.body.count).toBeLessThanOrEqual(stored.length);
+
+    expect((await check({ event: 'absence' })).status).toBe(200);
+    expect((await check({ event: 'mark', condition: { dir: 'worse' } })).status).toBe(400);
+    const other = await signIn(DEMO_LOGINS.otherParent);
+    expect(
+      (await other.post('/api/notifications/rules/check').send({ studentId: kid!.id, event: 'mark' })).status,
     ).toBe(404);
   });
 

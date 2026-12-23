@@ -9,8 +9,8 @@ import { Frame } from '../../app/Frame';
 import { useContinueChild } from '../../app/guards';
 import { errorText } from '../auth/errors';
 import { BottomSheet } from '../../components/BottomSheet';
-import { Button, Field } from '../../components/Field';
-import { BackIcon, CheckIcon } from '../../components/icons';
+import { Button, Field, FieldHint as Hint, FieldLabel as Label, Pill } from '../../components/Field';
+import { BackIcon } from '../../components/icons';
 import { LessonNote, TagNoteIcon } from '../../components/LessonRow';
 import { ListCard, SectionHeader } from '../../components/Section';
 import { SegmentedControl } from '../../components/SegmentedControl';
@@ -41,28 +41,6 @@ const EMPTY: TagDraft = {
   prepDays: null,
   enabled: true,
 };
-
-function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className="flex min-h-10 items-center gap-1.5 rounded-pill bg-surface2 px-3 text-[13px] font-bold text-ink2 aria-pressed:bg-accent-soft aria-pressed:text-accent"
-    >
-      {on && <CheckIcon size={15} />}
-      {children}
-    </button>
-  );
-}
-
-function Label({ children }: { children: string }) {
-  return <span className="text-[13px] font-bold text-ink2">{children}</span>;
-}
-
-function Hint({ children }: { children: string }) {
-  return <span className="text-small text-ink3">{children}</span>;
-}
 
 export function TagEditScreen() {
   const t = useT();

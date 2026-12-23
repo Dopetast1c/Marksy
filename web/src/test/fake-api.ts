@@ -1284,10 +1284,40 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       };
       return json(state.quietHours);
     }
-    const ruleRoute = /^PATCH \/api\/notifications\/rules\/([^/]+)$/.exec(route);
+    if (route === 'POST /api/notifications/rules/check') {
+      // a fixed answer: a mark rule would have fired twice, anything else never
+      const body = state.bodies[route] as { event: string };
+      return json(body.event === 'mark' ? { count: 2, lines: ['Maths 4', 'History 5'] } : { count: 0, lines: [] });
+    }
+    if (route === 'POST /api/notifications/rules') {
+      const body = state.bodies[route] as {
+        studentIds: string[];
+        event: NonNullable<FakeState['alertRules']>[number]['event'];
+        condition?: Record<string, unknown>;
+        subjects?: string[];
+        when?: 'now' | 'evening' | 'weekly';
+      };
+      const made = body.studentIds.map((studentId, i) => ({
+        id: `new-${(state.alertRules?.length ?? 0) + i + 1}`,
+        studentId,
+        presetKey: null,
+        event: body.event,
+        condition: body.condition ?? {},
+        subjects: body.subjects ?? [],
+        when: body.when ?? 'now',
+        enabled: true,
+      }));
+      (state.alertRules ??= []).push(...made);
+      return json({ rules: made }, 201);
+    }
+    const ruleRoute = /^(PATCH|DELETE) \/api\/notifications\/rules\/([^/]+)$/.exec(route);
     if (ruleRoute) {
-      const rule = state.alertRules?.find((r) => r.id === ruleRoute[1]);
+      const rule = state.alertRules?.find((r) => r.id === ruleRoute[2]);
       if (!rule) return error(404, 'not_found');
+      if (ruleRoute[1] === 'DELETE') {
+        state.alertRules = state.alertRules!.filter((r) => r !== rule);
+        return json(null, 204);
+      }
       Object.assign(rule, state.bodies[route]);
       return json(rule);
     }

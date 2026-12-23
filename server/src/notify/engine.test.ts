@@ -5,6 +5,7 @@ import { resetDb, testDb } from '../../test/db';
 import {
   alertRules,
   attendance,
+  behaviourEvents,
   markEvents,
   marks,
   memberships,
@@ -196,5 +197,69 @@ describe('the rules at work after a run (design.md 11)', () => {
     await deliverDue(db, new Date('2026-10-15T16:00:00Z'));
     expect(await db.select().from(notifications).where(eq(notifications.userId, parent.id))).toEqual([]);
     expect(await db.select().from(notificationQueue)).toEqual([]);
+  });
+
+  it('a rule switched off while its hit waits sends nothing; two deliveries at once write one row', async () => {
+    const [kid] = await by10Kid();
+    const parent = await userOf(DEMO_LOGINS.parent);
+    await db
+      .update(alertRules)
+      .set({ when: 'evening' })
+      .where(and(eq(alertRules.userId, parent.id), eq(alertRules.studentId, kid!.id)));
+    await newMark(kid!.id, '2', [2], later(5));
+    await queueFound(db, [kid!.id], later(10));
+    const waiting = await db.select().from(notificationQueue).where(eq(notificationQueue.userId, parent.id));
+    expect(waiting.length).toBeGreaterThan(0);
+    await db.update(alertRules).set({ enabled: false }).where(eq(alertRules.id, waiting[0]!.ruleId!));
+    await deliverDue(db, new Date('2026-10-15T16:00:00Z'));
+    const off = await db.select().from(notifications).where(eq(notifications.ruleId, waiting[0]!.ruleId!));
+    expect(off).toEqual([]);
+
+    // the end of a run and the tick at the same moment
+    await db.delete(notifications);
+    await db
+      .update(alertRules)
+      .set({ when: 'now', enabled: true })
+      .where(and(eq(alertRules.userId, parent.id), eq(alertRules.studentId, kid!.id)));
+    await newMark(kid!.id, '1', [1], later(40));
+    await queueFound(db, [kid!.id], later(45));
+    const at = later(45);
+    await Promise.all([deliverDue(db, at), deliverDue(db, at)]);
+    const rows = await db
+      .select()
+      .from(notifications)
+      .where(and(eq(notifications.userId, parent.id), eq(notifications.title, 'notify.marks.title')));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('only the teacher’s comments on lessons, never other behaviour records', async () => {
+    const [kid] = await by10Kid();
+    const parent = await userOf(DEMO_LOGINS.parent);
+    await db.insert(alertRules).values({
+      userId: parent.id,
+      familyId: parent.familyId,
+      studentId: kid!.id,
+      event: 'comment',
+      scope: { students: kid!.id, subjects: [] },
+    });
+    const [subject] = await db.select().from(subjects).where(eq(subjects.studentId, kid!.id)).limit(1);
+    const event = {
+      studentId: kid!.id,
+      providerId: subject!.providerId,
+      subjectId: subject!.id,
+      date: '2026-10-15',
+      polarity: 'neutral' as const,
+      firstSeenAt: later(5),
+    };
+    await db.insert(behaviourEvents).values([
+      { ...event, externalId: 'test-comment', category: 'lesson_comment', comment: 'Read chapter two' },
+      { ...event, externalId: 'test-merit', category: 'merit', comment: 'Helped a classmate' },
+    ]);
+    await queueFound(db, [kid!.id], later(10));
+    const items = (await db.select().from(notificationQueue).where(eq(notificationQueue.kind, 'comments'))).map(
+      (r) => r.item.text,
+    );
+    expect(items).toContain('Read chapter two');
+    expect(items).not.toContain('Helped a classmate');
   });
 });

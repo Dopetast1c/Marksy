@@ -575,12 +575,28 @@ export const useNotifySettings = () =>
     staleTime: 30_000,
   });
 
+export type RuleBody = NonNullable<
+  paths['/api/notifications/rules']['post']['requestBody']
+>['content']['application/json'];
+type RuleChange = NonNullable<
+  paths['/api/notifications/rules/{rid}']['patch']['requestBody']
+>['content']['application/json'];
+
+/** "Check on data" (notify.check.title): how often a draft rule would have fired over two weeks */
+export const useRuleCheck = (body: Omit<RuleBody, 'studentIds' | 'when' | 'enabled'> & { studentId: string }) =>
+  useQuery({
+    queryKey: ['rule-check', body],
+    queryFn: () => data(api.POST('/api/notifications/rules/check', { body })),
+    enabled: !!body.studentId,
+    placeholderData: (prev) => prev,
+  });
+
 /** Switching a rule, changing or deleting it, and quiet hours */
 export function useNotifySettingsChange() {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: notifySettingsKey });
   const rule = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; enabled?: boolean }) =>
+    mutationFn: ({ id, ...body }: { id: string } & RuleChange) =>
       data(api.PATCH('/api/notifications/rules/{rid}', { params: { path: { rid: id } }, body })),
     onSettled: refresh,
   });

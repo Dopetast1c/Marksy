@@ -1,7 +1,7 @@
 import { addDays, markCondition, markMatches } from '@marksy/core';
 import type { GradingScale } from '@marksy/core';
 import { getProvider } from '@marksy/registry';
-import { and, asc, eq, gt, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import {
   alertRules,
@@ -267,6 +267,8 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
           and(
             eq(behaviourEvents.studentId, studentId),
             isNull(behaviourEvents.notifiedAt),
+            // the teacher's comments on lessons the screens show (remarksIn, D56); never other behaviour records
+            eq(behaviourEvents.category, 'lesson_comment'),
             isNull(behaviourEvents.removedAt),
             gt(behaviourEvents.firstSeenAt, recent),
             gte(behaviourEvents.date, since),
@@ -341,6 +343,110 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
   return queued;
 }
 
+/** The days "Check on data" (notify.check.title) looks back over */
+const CHECK_DAYS = 14;
+/** Lines the check names; the count covers the rest */
+const CHECK_LINES = 4;
+
+/**
+ * How often a draft rule would have fired over the last two weeks of a child's data (the prototype's alertPreview): the
+ * same matching as the rules, over what is stored now instead of what a run found. Nothing is sent or marked.
+ */
+export async function ruleCheck(
+  db: Db,
+  studentId: string,
+  rule: { event: string; condition: Record<string, unknown>; subjects: string[] },
+  now: Date,
+): Promise<{ count: number; lines: string[] }> {
+  const [student] = await db
+    .select({ timezone: students.timezone, providerId: students.providerId })
+    .from(students)
+    .where(eq(students.id, studentId));
+  if (!student) return { count: 0, lines: [] };
+  const zone = student.timezone ?? getProvider(student.providerId)?.manifest.timezone ?? 'UTC';
+  const today = localTime(now, zone).date;
+  const since = addDays(today, -CHECK_DAYS);
+  const inRule = (subjectId: string | null) => !rule.subjects.length || !subjectId || rule.subjects.includes(subjectId);
+  let lines: string[] = [];
+
+  if (rule.event === 'mark') {
+    const scale = await studentScale(db, studentId);
+    const condition = markCondition(rule.condition);
+    const rows = await db
+      .select({ raw: marks.raw, values: marks.values, subjectId: marks.subjectId, subject: subjects.name })
+      .from(marks)
+      .innerJoin(subjects, eq(subjects.id, marks.subjectId))
+      .where(
+        and(eq(marks.studentId, studentId), isNull(marks.removedAt), gt(marks.date, since), lte(marks.date, today)),
+      )
+      .orderBy(desc(marks.date), desc(marks.firstSeenAt));
+    lines = rows
+      .filter((m) => inRule(m.subjectId))
+      .filter((m) => condition.dir === 'any' || (!!scale && markMatches(scale, m.values, condition)))
+      .map((m) => `${m.subject} ${m.raw}`);
+  } else if (rule.event === 'changed') {
+    const rows = await db
+      .select({
+        kind: markEvents.kind,
+        diff: markEvents.diff,
+        raw: marks.raw,
+        subjectId: marks.subjectId,
+        subject: subjects.name,
+      })
+      .from(markEvents)
+      .innerJoin(marks, eq(marks.id, markEvents.markId))
+      .innerJoin(subjects, eq(subjects.id, marks.subjectId))
+      .where(
+        and(
+          eq(markEvents.studentId, studentId),
+          ne(markEvents.kind, 'new'),
+          gt(markEvents.createdAt, new Date(now.getTime() - CHECK_DAYS * 86_400_000)),
+        ),
+      )
+      .orderBy(desc(markEvents.createdAt));
+    lines = rows
+      .filter((m) => inRule(m.subjectId))
+      .map((m) => {
+        const from = m.kind === 'restored' ? '—' : (m.diff?.raw?.[0] ?? m.raw);
+        const to = m.kind === 'removed' ? '—' : (m.diff?.raw?.[1] ?? m.raw);
+        return `${m.subject} ${from} → ${to}`;
+      });
+  } else if (rule.event === 'absence') {
+    const rows = await db
+      .select({ subjectId: attendance.subjectId, subject: subjects.name })
+      .from(attendance)
+      .leftJoin(subjects, eq(subjects.id, attendance.subjectId))
+      .where(
+        and(
+          eq(attendance.studentId, studentId),
+          isNull(attendance.removedAt),
+          eq(attendance.status, 'absent'),
+          gt(attendance.date, since),
+          lte(attendance.date, today),
+        ),
+      )
+      .orderBy(desc(attendance.date));
+    lines = rows.filter((a) => inRule(a.subjectId)).map((a) => a.subject ?? '');
+  } else if (rule.event === 'comment') {
+    const rows = await db
+      .select({ subjectId: behaviourEvents.subjectId, subject: subjects.name, text: behaviourEvents.comment })
+      .from(behaviourEvents)
+      .leftJoin(subjects, eq(subjects.id, behaviourEvents.subjectId))
+      .where(
+        and(
+          eq(behaviourEvents.studentId, studentId),
+          eq(behaviourEvents.category, 'lesson_comment'),
+          isNull(behaviourEvents.removedAt),
+          gt(behaviourEvents.date, since),
+          lte(behaviourEvents.date, today),
+        ),
+      )
+      .orderBy(desc(behaviourEvents.date));
+    lines = rows.filter((c) => c.text && inRule(c.subjectId)).map((c) => c.subject ?? '');
+  }
+  return { count: lines.length, lines: lines.filter(Boolean).slice(0, CHECK_LINES) };
+}
+
 function line(kind: Kind, item: Record<string, string>): string {
   switch (kind) {
     case 'marks':
@@ -397,8 +503,23 @@ async function stillSees(db: Db, userId: string, familyId: string, studentId: st
 
 /** Turns every queued hit that is due into inbox rows: one per reader, child and kind. Returns the rows written. */
 export async function deliverDue(db: Db, now: Date): Promise<number> {
+  // a hit of a rule switched off or deleted while it waited is dropped (the routes drop it too)
+  await db
+    .delete(notificationQueue)
+    .where(
+      and(
+        lte(notificationQueue.dueAt, now),
+        sql`not exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationQueue.ruleId} and ${alertRules.enabled})`,
+      ),
+    );
   const due = await db
-    .select()
+    .select({
+      id: notificationQueue.id,
+      userId: notificationQueue.userId,
+      familyId: notificationQueue.familyId,
+      studentId: notificationQueue.studentId,
+      kind: notificationQueue.kind,
+    })
     .from(notificationQueue)
     .where(lte(notificationQueue.dueAt, now))
     .orderBy(asc(notificationQueue.createdAt));
@@ -408,34 +529,41 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   let written = 0;
-  for (const rows of groups.values()) {
-    const first = rows[0]!;
+  for (const group of groups.values()) {
+    const first = group[0]!;
     const sees = await stillSees(db, first.userId, first.familyId, first.studentId);
     await db.transaction(async (tx) => {
-      if (sees) {
-        const message = messageOf(
-          first.kind as Kind,
-          first.studentId,
-          rows.map((r) => r.item),
-        );
-        await tx.insert(notifications).values({
-          userId: first.userId,
-          familyId: first.familyId,
-          studentId: first.studentId,
-          ruleId: first.ruleId,
-          eventKey: `notify:${first.eventKey}`,
-          severity: rows.some((r) => r.severity === 'warning') ? 'warning' : 'info',
-          ...message,
-          createdAt: now,
-        });
-        written++;
-      }
-      await tx.delete(notificationQueue).where(
-        inArray(
-          notificationQueue.id,
-          rows.map((r) => r.id),
-        ),
+      // taking the rows is deleting them: a second delivery running at the same time (a run's end and the tick) waits
+      // for this one and finds nothing, so a hit is never written twice
+      const rows = (
+        await tx
+          .delete(notificationQueue)
+          .where(
+            inArray(
+              notificationQueue.id,
+              group.map((r) => r.id),
+            ),
+          )
+          .returning()
+      ).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+      const head = rows[0];
+      if (!sees || !head) return;
+      const message = messageOf(
+        head.kind as Kind,
+        head.studentId,
+        rows.map((r) => r.item),
       );
+      await tx.insert(notifications).values({
+        userId: head.userId,
+        familyId: head.familyId,
+        studentId: head.studentId,
+        ruleId: head.ruleId,
+        eventKey: `notify:${head.eventKey}`,
+        severity: rows.some((r) => r.severity === 'warning') ? 'warning' : 'info',
+        ...message,
+        createdAt: now,
+      });
+      written++;
     });
   }
   return written;

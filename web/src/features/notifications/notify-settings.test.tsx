@@ -76,6 +76,46 @@ describe('Notification settings (notify.settings.title)', () => {
     await waitFor(() => expect(state.quietHours!.on).toBe(false));
   });
 
+  it('a rule opens its editor: the condition in the child’s scale, the check on data, save', async () => {
+    const state = fakeApi({ signedIn: true, alertRules: [rule('r1', { condition: { dir: 'worse', value: 5 } })] });
+    render(<App at="/more/notifications" />);
+    await userEvent.click(await screen.findByRole('button', { name: /A mark below 5/ }));
+    expect(await screen.findByRole('heading', { name: 'Rule' })).toBeTruthy();
+    // the saved rule keeps its event
+    expect(screen.getByRole('radio', { name: /A new mark/ }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('radio', { name: /Absent from a lesson/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText(/Would have come 2 times in the last two weeks: Maths 4, History 5/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: '6' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Evening, ' + clockTime('19:00', 'en-GB') }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(state.alertRules![0]).toMatchObject({ condition: { dir: 'worse', value: 6 }, when: 'evening' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Notification settings' })).toBeTruthy();
+  });
+
+  it('a new rule for every child is one per child', async () => {
+    const state = fakeApi({ signedIn: true, alertRules: [] });
+    render(<App at="/more/notifications" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a rule' }));
+    expect(await screen.findByRole('heading', { name: 'New rule' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /A mark changed or removed/ }));
+    expect(screen.getByText('This event has no condition to set.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Create the rule' }));
+    await waitFor(() => expect(state.alertRules).toHaveLength(2));
+    expect(new Set(state.alertRules!.map((r) => r.studentId))).toEqual(new Set(['kid-milena', 'kid-mark']));
+    expect(state.alertRules!.every((r) => r.event === 'changed')).toBe(true);
+  });
+
+  it('deleting asks once', async () => {
+    const state = fakeApi({ signedIn: true, alertRules: [rule('r1')] });
+    render(<App at="/more/notifications/r1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete the rule' }));
+    await waitFor(() => expect(state.alertRules).toHaveLength(0));
+  });
+
   it('More has the entry', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/more" />);

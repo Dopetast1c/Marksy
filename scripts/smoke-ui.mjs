@@ -66,6 +66,22 @@ export const PROTOTYPE_STATES = [
   // the inbox (design.md 5.2b), opened by the bell
   ['inbox', 'inbox', 'k'],
   ['notifications', 'notifications', 'k'],
+  // a new rule (the prototype's "Add a rule"): below the scale's first threshold, for every child
+  [
+    'notify-new',
+    'alertEdit',
+    'k',
+    {
+      editAlert: {
+        id: 'a-new',
+        event: 'mark',
+        cond: { dir: 'worse', value: 5 },
+        scope: { students: 'all', subjects: [] },
+        when: 'now',
+        on: true,
+      },
+    },
+  ],
   // the seed's two children are on two diaries, one login each (server/src/seed/demo-sync.ts)
   ['family', 'family', 'k', { demoSchools: 'diff' }],
   ['sync', 'sync', 'k', { demoSchools: 'diff' }],
@@ -360,6 +376,8 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
     await shot('inbox');
     await page.goto(`${base}/more/notifications`);
     await shot('notifications');
+    await page.goto(`${base}/more/notifications/new`);
+    await shot('notify-new');
     await page.goto(`${base}/more/sync`);
     await shot('sync');
     await page.goto(`${base}/more/look`);

@@ -1,12 +1,12 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { alertRules, users } from '../db/schema';
+import { alertRules, notificationQueue, users } from '../db/schema';
 import type { AppDeps } from '../http/context';
 import { memberOf } from '../http/context';
 import { HttpError } from '../http/errors';
 import { route } from '../http/route';
-import { quietHoursOf } from '../notify/engine';
+import { quietHoursOf, ruleCheck } from '../notify/engine';
 import { registry } from '../openapi';
 import { visibleStudents } from './me';
 
@@ -230,6 +230,32 @@ export function alertRuleRoutes(deps: AppDeps): Router {
   route(
     r,
     {
+      method: 'post',
+      path: '/api/notifications/rules/check',
+      summary: 'Check on data (notify.check.title): how often a draft rule would have fired over two weeks',
+      tags: ['notifications'],
+      access: 'member',
+      body: z.object({
+        studentId: z.string().uuid(),
+        event,
+        condition: z.record(z.string(), z.unknown()).optional(),
+        subjects: subjectIds.optional(),
+      }),
+      response: z.object({ count: z.number().int(), lines: z.array(z.string()) }),
+      errors: { 400: 'The condition does not fit the event', 404: 'A child this person does not see' },
+    },
+    async (req, { body }) => {
+      const me = memberOf(req);
+      const ids = await seen(me.userId, me.familyId);
+      if (!ids.includes(body.studentId)) throw new HttpError(404, 'not_found', 'No such child');
+      const condition = conditionOf(body.event, body.condition);
+      return ruleCheck(deps.db, body.studentId, { event: body.event, condition, subjects: body.subjects ?? [] }, now());
+    },
+  );
+
+  route(
+    r,
+    {
       method: 'patch',
       path: '/api/notifications/rules/:rid',
       summary: 'Changes a rule: on or off, its condition, subjects or moment',
@@ -259,6 +285,8 @@ export function alertRuleRoutes(deps: AppDeps): Router {
         })
         .where(eq(alertRules.id, rule.id))
         .returning();
+      // what a rule switched off had matched does not come later
+      if (body.enabled === false) await deps.db.delete(notificationQueue).where(eq(notificationQueue.ruleId, rule.id));
       return out(row!);
     },
   );
@@ -279,7 +307,10 @@ export function alertRuleRoutes(deps: AppDeps): Router {
     async (req, { params }) => {
       const me = memberOf(req);
       const rule = await ruleOf(me.userId, me.familyId, params.rid);
-      await deps.db.delete(alertRules).where(eq(alertRules.id, rule.id));
+      await deps.db.transaction(async (tx) => {
+        await tx.delete(notificationQueue).where(eq(notificationQueue.ruleId, rule.id));
+        await tx.delete(alertRules).where(eq(alertRules.id, rule.id));
+      });
     },
   );
 
