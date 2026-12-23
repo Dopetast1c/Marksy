@@ -1,12 +1,14 @@
 import { activeBands, bandOf, compare } from '@marksy/core';
-import type { BandRole, GradingScale } from '@marksy/core';
+import type { GradingScale } from '@marksy/core';
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Home } from '../../api/queries';
+import { LevelBar } from '../../components/LevelBar';
 import { MarkChip } from '../../components/MarkChip';
 import { MoreButton } from '../../components/Section';
 import { verdictKey, VerdictBadge, VerdictSign } from '../../components/Verdict';
+import { boldIn, upperFirst, VerdictValue } from '../../components/VerdictValue';
 import { useT } from '../../i18n';
 import { numbers } from '../../lib/numbers';
 import { roman } from '../../lib/period';
@@ -48,20 +50,7 @@ function prevBarLabel(t: TFunction, p: Prev) {
     : short;
 }
 
-/** A sentence with its number in bold: the number is found in the translated text, wherever the language puts it */
-function bold(text: string, value: string): ReactNode {
-  const i = value ? text.indexOf(value) : -1;
-  if (i < 0) return text;
-  return (
-    <>
-      {text.slice(0, i)}
-      <b className="font-bold text-ink2">{value}</b>
-      {text.slice(i + value.length)}
-    </>
-  );
-}
-
-const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+const bold = boldIn;
 
 /** A value of the scale on a mark's fill (a final, a projection) */
 function ValueChip({ scale, value, faded = false }: { scale: GradingScale; value: number; faded?: boolean }) {
@@ -74,25 +63,8 @@ function ValueChip({ scale, value, faded = false }: { scale: GradingScale; value
   return faded ? <span className="opacity-45">{chip}</span> : chip;
 }
 
-function Tile({
-  label,
-  value,
-  badge,
-  caption,
-}: {
-  label: string;
-  value: string;
-  badge: ReactNode;
-  caption: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5 pt-3 [&+&]:border-l [&+&]:border-line [&+&]:pl-3.5">
-      <span className="text-[12.5px] font-bold text-ink3">{label}</span>
-      <span className="font-display text-[34px] leading-none font-semibold tabular-nums">{value}</span>
-      {badge}
-      <span className="text-[12.5px] font-semibold text-ink3">{caption}</span>
-    </div>
-  );
+function Tile(props: { label: string; value: string; badge: ReactNode; caption: ReactNode }) {
+  return <VerdictValue {...props} className="pt-3 [&+&]:border-l [&+&]:border-line [&+&]:pl-3.5" />;
 }
 
 /** The term card: the term's name, its week, what is left; the term's average against the term before, the last month */
@@ -172,47 +144,6 @@ export function TermCard({ scale, term }: { scale: GradingScale; term: HomeTerm 
         </div>
       )}
     </div>
-  );
-}
-
-/** Finals per level as one bar, the best level first; the parts still forecast striped */
-function LevelBar({
-  scale,
-  solid,
-  striped,
-}: {
-  scale: GradingScale;
-  solid: Card['now'];
-  striped?: Card['now'] | null;
-}) {
-  const t = useT();
-  const FILL: Record<BandRole, string> = {
-    critical: 'bg-band-critical-bg text-band-critical-fg',
-    low: 'bg-band-low-bg text-band-low-fg',
-    good: 'bg-band-good-bg text-band-good-fg',
-    top: 'bg-band-top-bg text-band-top-fg',
-  };
-  const part = (r: BandRole, count: number, forecast: boolean) =>
-    count ? (
-      <i
-        key={`${r}${forecast ? 'p' : ''}`}
-        className={`grid min-w-0 place-items-center overflow-hidden text-[12px] font-extrabold not-italic ${FILL[r]} ${forecast ? 'bg-forecast' : ''}`}
-        style={{ flex: count }}
-      >
-        {count}
-      </i>
-    ) : null;
-  // read aloud as the levels and their counts ("excellent 5, good 9"), the forecast parts with the posted ones
-  const label = [...activeBands(scale)]
-    .reverse()
-    .map((r) => [r, solid[r] + (striped?.[r] ?? 0)] as const)
-    .filter(([, n]) => n > 0)
-    .map(([r, n]) => `${t(`band.${r}`)} ${n}`)
-    .join(', ');
-  return (
-    <span className="flex h-[26px] gap-0.5 overflow-hidden rounded-[8px]" role="img" aria-label={label}>
-      {[...activeBands(scale)].reverse().flatMap((r) => [part(r, solid[r], false), part(r, striped?.[r] ?? 0, true)])}
-    </span>
   );
 }
 

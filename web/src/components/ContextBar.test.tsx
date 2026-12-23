@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../app/App';
 import { initI18n } from '../i18n';
-import { useDevice, useMarkFilter, usePeriod } from '../state/store';
+import { useDevice, useMarkFilter, usePeriod, useSubjectsPeriod } from '../state/store';
 import { fakeApi, KIDS } from '../test/fake-api';
 
 // The period and filters bar and its sheet (docs/design.md 5.0, ux-principles D66), on the screens that use the shared
@@ -16,6 +16,7 @@ beforeAll(() => {
 beforeEach(() => {
   useDevice.setState({ pick: null, alwaysLast: false });
   usePeriod.setState({ kind: 'week', offset: 0 });
+  useSubjectsPeriod.setState({ kind: 'term', offset: 0 });
   useMarkFilter.setState({ comments: false, tags: [], tagMode: 'any' });
 });
 
@@ -95,6 +96,8 @@ describe('the period bar', () => {
     fakeApi({ signedIn: true, terms: 'none' });
     const user = userEvent.setup();
     render(<App at={`/s/${milena.id}/subjects`} />);
+    // Subjects starts on the school year where there are no terms (D69)
+    expect(await chip('This school year, 2026/27')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Period and filters' }));
     const sheet = await screen.findByRole('dialog', { name: 'Period and filters' });
     expect(within(sheet).getByRole('button', { name: 'Month' })).toBeTruthy();
@@ -107,15 +110,23 @@ describe('the period bar', () => {
     fakeApi({ signedIn: true, terms: 'trimester' });
     const user = userEvent.setup();
     render(<App at={`/s/${milena.id}/subjects`} />);
-    // Subjects says what "was" refers to
-    expect(await screen.findByText('was: last week')).toBeTruthy();
+    // Subjects starts on the current term; the first one has nothing before it here
+    expect(await chip('This trimester, Trimester I')).toBeTruthy();
+    expect(screen.getByText('nothing to compare with')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Period and filters' }));
     const sheet = await screen.findByRole('dialog', { name: 'Period and filters' });
-    await user.click(within(sheet).getByRole('button', { name: 'This trimester' }));
-    expect(await chip('This trimester, Trimester I')).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Trimester', pressed: true })).toBeTruthy();
     expect(within(sheet).getAllByRole('button', { name: /Trimester III/ }).length).toBeGreaterThan(0);
-    expect(screen.getByText('nothing to compare with')).toBeTruthy();
+    // Subjects says what "was" refers to
+    await user.click(within(sheet).getByRole('button', { name: 'This week' }));
+    expect(await screen.findByText('was: last week')).toBeTruthy();
+  });
+
+  it('the first term compares with last year’s last term when Marksy has it (D69)', async () => {
+    fakeApi({ signedIn: true, lastYearTerm: true });
+    render(<App at={`/s/${milena.id}/subjects`} />);
+    expect(await chip('This quarter, Quarter I')).toBeTruthy();
+    expect(await screen.findByText('was: in Quarter IV last year')).toBeTruthy();
   });
 
   it('the panel is a full-screen modal: focus goes in and stays, ×, Esc and back close it, focus comes back', async () => {

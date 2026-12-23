@@ -32,6 +32,10 @@ export interface FakeState {
   noTypes?: boolean;
   /** Marks answers in two pages */
   feedPages?: boolean;
+  /** Marks' summary card's answer (GET …/marks/summary), when a test needs another one than SUMMARY */
+  marksSummary?: unknown;
+  /** the periods name last year's last term (the first term compares with it, D69) */
+  lastYearTerm?: boolean;
   /** the signed-in person's interface language; English by default */
   locale?: string;
   /** the subject screen's answer, when a test needs another one */
@@ -314,6 +318,21 @@ const PERIOD = {
   termLabel: null,
   termKind: null,
   termIndex: null,
+};
+
+/**
+ * Marks' summary card (design.md 5.3a) for this week against the last: 8.2 down to 7.4 ("worse"), 8 marks after 4, the
+ * best level's share smaller and the lower ones' larger
+ */
+export const SUMMARY = {
+  average: 7.4,
+  count: 8,
+  levels: { critical: 1, low: 2, good: 2, top: 3 },
+  prev: { average: 8.2, count: 4, levels: { critical: 0, low: 0, good: 2, top: 2 } },
+  prevPeriod: { ...PERIOD, offset: 1, from: '2026-10-12', to: '2026-10-18', end: '2026-10-18' },
+  lastYear: false,
+  verdict: { tone: 'worse', arrow: 'down', slight: true },
+  shift: { topRole: 'top', top: 'fewer', lowRoles: ['critical', 'low'], low: 'more' },
 };
 const EVENTS = [
   {
@@ -618,6 +637,7 @@ function periodsFor(id: string, state: FakeState) {
       year: [{ ...week(0, '2026-09-01', today, '2027-05-31'), kind: 'year', average: avg(7.7) }],
     },
     finals: marks && withTerms ? { state: 'running', term: Q1 } : null,
+    lastYearTerm: withTerms && state.lastYearTerm ? { termKind: kind, termIndex: TERMS[kind].length } : null,
     terms: withTerms
       ? TERMS[kind].map(([from, to], i) => ({
           offset: -i,
@@ -1240,9 +1260,25 @@ export function fakeApi(start: Partial<FakeState> = {}) {
         return json({ goal: (state.bodies[route] as { termGoal: number | null }).termGoal });
       return json(state.subject ?? SUBJECT);
     }
+    const summary = route.match(/^GET \/api\/students\/([^/]+)\/marks\/summary$/);
+    if (summary)
+      return json({
+        period: PERIOD,
+        summary:
+          summary[1] !== 'kid-milena' || url.searchParams.get('comments') === 'only'
+            ? null
+            : (state.marksSummary ?? SUMMARY),
+      });
     const more = route.match(/^GET \/api\/students\/([^/]+)\/(marks|finals\/quarters|finals\/years)$/);
     if (more) {
       const [, id, what] = more;
+      const level = url.searchParams.get('level');
+      if (what === 'marks' && level)
+        return json({
+          period: PERIOD,
+          items: FEED.filter((i) => i.type === 'mark' && (i as { mark: { band: string | null } }).mark.band === level),
+          next: null,
+        });
       if (what === 'marks') {
         // with feedPages, a second page of one older mark follows the first
         // no mark's lesson carries every tag

@@ -22,11 +22,13 @@ import { dateStyle, intlLocale, useT } from '../../i18n';
 import { forPeriod, roman } from '../../lib/period';
 import { todayIn } from '../../lib/time';
 import type { SubjectSort } from '../../state/store';
-import { usePeriod, useSubjectSort } from '../../state/store';
+import { FROM_SUBJECTS, PeriodScope } from '../../state/period-scope';
+import { useSubjectSort, useSubjectsPeriod } from '../../state/store';
 import { numbers } from '../../lib/numbers';
 
-// Subjects (screen.subjects; docs/design.md 5.3a): the child's curriculum, every subject whatever the filter. The period control and the
-// mark filter in the header, the navigator, the finals entry row, the order (a text button opening a sheet, D32), then
+// Subjects (screen.subjects; docs/design.md 5.3a): the child's curriculum, every subject whatever the filter. Its own
+// period, on the current term each time the tab opens it (D69). The period bar with the mark filters in its panel and
+// the "was" line under it, the finals entry row, the order (a text button opening a sheet, D32), then
 // one SubjectRow per subject: the last five marks of the filtered kind, the average in its band colour with the
 // arrow and "was" (stat.was) (or "final I: 8", subjects.final, while a term's finals are news). Subjects without marks in the period say so and
 // sort last. A class without marks (D49) lists lessons, homework and the next lesson instead, by the next lesson.
@@ -46,7 +48,8 @@ export function SubjectsScreen() {
   const { studentId = '' } = useParams();
   const scale = useScale(studentId);
   const tz = useSchoolTz(studentId);
-  const { kind, offset } = usePeriod();
+  // Subjects' own period (D69): the tab bar puts it on the current term, Marks keeps its own
+  const { kind, offset } = useSubjectsPeriod();
   const { sort: chosen, setSort } = useSubjectSort();
   // simple mode (5.7): subjects as a plain list, by name, without the order control
   const simple = useSimpleMode();
@@ -60,7 +63,8 @@ export function SubjectsScreen() {
   const today = todayIn(tz);
   const termKind = periods.data?.instances.term?.[0]?.termKind ?? null;
   const span = forPeriod(t, kind, termKind, locale);
-  const open = (id: string) => navigate(`/s/${studentId}/subjects/${id}`);
+  // the subject screen keeps Subjects' period, and back here it is the one chosen before
+  const open = (id: string) => navigate(`/s/${studentId}/subjects/${id}`, { state: FROM_SUBJECTS });
 
   const marksRow = (r: SubjectRowData) => {
     const c = r.comparison;
@@ -206,7 +210,9 @@ export function SubjectsScreen() {
     <Frame studentId={studentId}>
       <ScreenHeader title={t('screen.subjects')} studentId={studentId} />
       <Body>
-        <ContextBar studentId={studentId} filters compare />
+        <PeriodScope store={useSubjectsPeriod}>
+          <ContextBar studentId={studentId} filters compare />
+        </PeriodScope>
         <FinalsEntry studentId={studentId} />
         <div className={`flex flex-col gap-3 transition-opacity ${list.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}

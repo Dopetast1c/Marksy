@@ -83,7 +83,8 @@ export function backLabel(t: TFunction, kind: Kind, termKind: Instance['termKind
 
 /**
  * The quiet line under the bar on the screens that show "was" (stat.was): "was: last week" (bar.was) with the near
- * label of the instance before, inside a sentence; "nothing to compare with" when there is none
+ * label of the instance before, inside a sentence; "nothing to compare with" when there is none. The first term
+ * compares with last year's last term when Marksy has it ("was: in Quarter IV last year", D69)
  */
 export function wasLine(
   t: TFunction,
@@ -91,7 +92,13 @@ export function wasLine(
   i: Instance,
   termKind: Instance['termKind'],
   locale: string,
+  lastYearTerm: { termKind: NonNullable<Instance['termKind']>; termIndex: number } | null = null,
 ): string {
+  const first = i.kind === 'term' && !list.some((x) => x.offset > i.offset);
+  if (first && lastYearTerm)
+    return t('bar.was', {
+      what: t(`home.prev.lastYearTerm.${lastYearTerm.termKind}`, { roman: roman(lastYearTerm.termIndex) }),
+    });
   if (!list.some((x) => x.offset === i.offset + 1)) return t('period.nothingToCompare');
   return t('bar.was', { what: inSentence(nearLabel(t, i.kind as Kind, i.offset + 1, termKind), locale) });
 }

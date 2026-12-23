@@ -21,8 +21,9 @@ export function useSwitchStudent() {
   const choose = useDevice((s) => s.choose);
   return async (fromId: string, toId: string) => {
     choose(toId);
-    // the same place for the other child, without a history step: Back still leads where it led (principle 9)
-    const go = (path: string) => navigate(path + location.search, { replace: true });
+    // the same place for the other child, without a history step: Back still leads where it led (principle 9); the
+    // navigation state goes along, so a subject opened from Subjects keeps Subjects' period (D69)
+    const go = (path: string) => navigate(path + location.search, { replace: true, state: location.state });
     const subject = location.pathname.match(/^\/s\/[^/]+\/subjects\/([^/]+)$/);
     if (!subject) return go(location.pathname.replace(`/s/${fromId}`, `/s/${toId}`));
     // a subject is one child's: the other child's subject of the same name, else their list (design.md 4)

@@ -26,7 +26,7 @@ import { goalText, hintText } from '../../lib/hints';
 import { forPeriod, roman } from '../../lib/period';
 import { roomLabel } from '../../lib/room';
 import { subjectStyle } from '../../lib/subject-color';
-import { usePeriod } from '../../state/store';
+import { PeriodScope, useSubjectScreenStore } from '../../state/period-scope';
 import { SubjectSettings } from './SubjectSettings';
 import { numbers } from '../../lib/numbers';
 
@@ -98,7 +98,9 @@ export function SubjectScreen() {
   const scale = useScale(studentId);
   const caps = useCapabilities(studentId);
   const tz = useSchoolTz(studentId);
-  const { kind, offset } = usePeriod();
+  // Subjects' period when opened from Subjects, else the one of Marks (D69)
+  const store = useSubjectScreenStore();
+  const { kind, offset } = store();
   const filter = useMarkFilterFor(studentId);
   const tagWords = useTagWords(studentId);
   const q = { period: kind, offset };
@@ -291,7 +293,9 @@ export function SubjectScreen() {
     <Frame studentId={studentId}>
       <ScreenHeader title={d?.subject.name ?? ''} titleIsData studentId={studentId} back accent={accent} />
       <Body>
-        <ContextBar studentId={studentId} filters subjectId={subjectId} accent={accent} compare />
+        <PeriodScope store={store}>
+          <ContextBar studentId={studentId} filters subjectId={subjectId} accent={accent} compare />
+        </PeriodScope>
         <div className={`flex flex-col gap-3.5 transition-opacity ${subject.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}
         </div>
