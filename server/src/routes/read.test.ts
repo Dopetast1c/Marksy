@@ -176,6 +176,14 @@ describe('read API', () => {
     // the timetable's days carry the tags of their lessons, the test tag apart
     const days = (await mama.get(`/api/students/${milena.id}/schedule/days`)).body.days;
     expect(days.some((d: { tags: string[] }) => d.tags.includes('test'))).toBe(true);
+    // the dots are the tag notes of that day's lessons
+    const tested = days.find((d: { tags: string[] }) => d.tags.includes('test'));
+    const day = (await mama.get(`/api/students/${milena.id}/schedule?day=${tested.date}`)).body;
+    const notes = day.days.flatMap((d: { lessons: { tags: unknown[]; isTest: boolean }[] }) => d.lessons);
+    expect(notes.some((l: { isTest: boolean }) => l.isTest)).toBe(true);
+    expect(notes.reduce((n: number, l: { tags: unknown[] }) => n + l.tags.length, 0)).toBeGreaterThanOrEqual(
+      tested.tags.length,
+    );
   });
 
   it('"Now" (nowCard) and today are the school’s, whatever timezone the server machine is in', async () => {

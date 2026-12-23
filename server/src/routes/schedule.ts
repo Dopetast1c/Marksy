@@ -11,6 +11,7 @@ import { factOf, lessonsIn, marksIn, refOf, subjectsOf } from '../students/data'
 import { finalsOf, finalsState, lastYearFinals, termCell, termRef, yearCell } from '../students/finals';
 import { lessonNotes } from '../students/lesson-notes';
 import { manualFinalsIn, putManualFinals } from '../students/manual-finals';
+import { tagHitsIn } from '../students/tags';
 import {
   finalCellOut,
   finalsStateOut,
@@ -229,16 +230,30 @@ export function scheduleRoutes(deps: AppDeps): Router {
         )
         .groupBy(lessons.date)
         .orderBy(asc(lessons.date));
-      // the tags of the year's held lessons, one dot per tag on a lesson (the same hits the tag note shows)
+      // the tags of the year's held lessons, one dot per tag due at a lesson (the same hits the tag note shows,
+      // tagHitsIn): only the lessons' ids and dates are read, not the whole timetable of the year
       const year = { from: ctx.year.startDate, to: ctx.year.endDate };
-      const held = (await lessonsIn(deps.db, ctx, year)).filter((l) => !l.cancelled);
+      const held = await deps.db
+        .select({ id: lessons.id, date: lessons.date })
+        .from(lessons)
+        .leftJoin(lessonOverrides, and(eq(lessonOverrides.lessonId, lessons.id), eq(lessonOverrides.cancelled, true)))
+        .where(
+          and(
+            eq(lessons.studentId, ctx.student.id),
+            isNull(lessons.removedAt),
+            eq(lessons.cancelled, false),
+            isNull(lessonOverrides.lessonId),
+            gte(lessons.date, year.from),
+            lte(lessons.date, year.to),
+          ),
+        );
+      const dateOf = new Map(held.map((l) => [l.id, l.date]));
       const dots = new Map<string, ('test' | 'tag')[]>();
-      for (const l of held)
-        for (const t of l.tags) {
-          const list = dots.get(l.date) ?? [];
-          list.push(t.tag.presetKey === 'test' ? 'test' : 'tag');
-          dots.set(l.date, list);
-        }
+      for (const h of await tagHitsIn(deps.db, ctx, year, [])) {
+        const date = h.dueLessonId ? dateOf.get(h.dueLessonId) : undefined;
+        if (!date) continue;
+        dots.set(date, [...(dots.get(date) ?? []), h.tag.presetKey === 'test' ? 'test' : 'tag']);
+      }
       return {
         today: ctx.today,
         weekStart,

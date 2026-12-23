@@ -270,9 +270,11 @@ export function studentRoutes(deps: AppDeps): Router {
       const countIn = (from: string, to: string) => dates.filter((d) => d >= from && d <= to).length;
       const averageIn = (from: string, to: string) =>
         ctx.scale ? periodStats(ctx.scale, facts, { from, to }).average : null;
-      const byDay = new Map<string, (typeof marks)[number][]>();
-      for (const m of marks) byDay.set(m.date, [...(byDay.get(m.date) ?? []), m]);
       const year = ctx.period.schoolYear;
+      // the week grid's dots: this school year only (the earlier years count for Year, never for a dot)
+      const byDay = new Map<string, (typeof marks)[number][]>();
+      for (const m of marks)
+        if (m.date >= year.from && m.date <= year.to) byDay.set(m.date, [...(byDay.get(m.date) ?? []), m]);
       const current = listInstances(ctx.period, 'term', use)[0];
       const currentIndex = current ? ctx.period.terms.indexOf(current.term!) : -1;
       return {
