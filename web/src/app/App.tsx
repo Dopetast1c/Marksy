@@ -17,6 +17,7 @@ import { HomeScreen } from '../features/overview/HomeScreen';
 import { PickScreen } from '../features/pick/PickScreen';
 import { ScheduleScreen } from '../features/schedule/ScheduleScreen';
 import { SchoolScreen } from '../features/school/SchoolScreen';
+import { StudyScreen } from '../features/study/StudyScreen';
 import { TagEditScreen } from '../features/tags/TagEditScreen';
 import { TagsScreen } from '../features/tags/TagsScreen';
 import { BASE } from '../lib/base';
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
           { path: 'subjects/:subjectId', element: <SubjectScreen /> },
           { path: 'schedule', element: <ScheduleScreen /> },
           { path: 'school', element: <SchoolScreen /> },
+          { path: 'study', element: <StudyScreen /> },
         ],
       },
       { path: '*', element: <Start /> },

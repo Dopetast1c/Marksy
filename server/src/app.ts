@@ -16,6 +16,7 @@ import { wallpaperRoutes } from './routes/wallpaper';
 import { lessonRoutes } from './routes/lessons';
 import { scheduleRoutes } from './routes/schedule';
 import { studentRoutes } from './routes/students';
+import { studyRoutes } from './routes/study';
 import { subjectRoutes } from './routes/subjects';
 import { syncRoutes } from './routes/sync';
 import { tagRoutes } from './routes/tags';
@@ -68,6 +69,7 @@ export function createApp(deps: AppDeps) {
   app.use(subjectRoutes(deps));
   app.use(scheduleRoutes(deps));
   app.use(lessonRoutes(deps));
+  app.use(studyRoutes(deps));
   app.use(tagRoutes(deps));
   app.use(avatarRoutes(deps));
   app.use(wallpaperRoutes(deps));

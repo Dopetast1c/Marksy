@@ -33,3 +33,4 @@ export * from './http/fixture-transport';
 export * from './drift/check';
 export * from './sync/cadence';
 export * from './tags';
+export * from './study/study';

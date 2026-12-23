@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { StudyBar } from '../components/StudyBar';
 import { TabBar } from '../components/TabBar';
 import { UpdatePrompt } from '../components/UpdatePrompt';
 
 // The app column: a phone-width column centred on a tablet or a desktop (ux-principles 5 keeps wider layouts open),
-// the body that scrolls (the period swipe listens on it), and at the bottom the update prompt and the tab bar.
+// the body that scrolls (the period swipe listens on it), and at the bottom the update prompt, the timer bar of the
+// child on screen (StudyBar, while a session runs) and the tab bar.
 
 export function Frame({
   children,
@@ -17,9 +19,10 @@ export function Frame({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col">
       <div className="flex flex-1 flex-col">{children}</div>
-      {/* the update prompt rides on top of the tab bar, so it stays in view while the screen scrolls */}
+      {/* the update prompt and the timer bar ride on top of the tab bar, so they stay in view while the screen scrolls */}
       <div className="sticky bottom-0 z-10">
         <UpdatePrompt />
+        {studentId && <StudyBar studentId={studentId} />}
         {tabs && <TabBar studentId={studentId} />}
       </div>
     </div>

@@ -16,17 +16,18 @@ import { MarkChip } from '../../components/MarkChip';
 import { ContextBar } from '../../components/ContextBar';
 import { useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { ListCard, SectionHeader } from '../../components/Section';
+import { Divider, ListCard, SectionHeader } from '../../components/Section';
 import { BandCard, LessonTiles, StatTiles } from '../../components/StatBlock';
 import { TrendCard } from '../../components/TrendCard';
 import { useCapabilities, useScale, useSchoolTz } from '../../hooks/useStudent';
 import { dateStyle, intlLocale, useT } from '../../i18n';
 import { longDay, schoolYearLabel } from '../../lib/finals';
 import { goalText, hintText } from '../../lib/hints';
-import { forPeriod, roman } from '../../lib/period';
+import { forPeriod, rangeLabel, roman } from '../../lib/period';
 import { roomLabel } from '../../lib/room';
 import { subjectStyle } from '../../lib/subject-color';
 import { PeriodScope, useSubjectScreenStore } from '../../state/period-scope';
+import { SubjectStudyCard } from '../study/StudyCards';
 import { SubjectSettings } from './SubjectSettings';
 import { numbers } from '../../lib/numbers';
 
@@ -40,14 +41,6 @@ import { numbers } from '../../lib/numbers';
 // the coming lessons.
 
 const SEVERITY = { critical: 'critical', low: 'low', ok: 'neutral', good: 'good' } as const;
-
-function Divider({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-2.5 flex items-center gap-3 text-[13px] font-extrabold tracking-[.06em] text-ink3 uppercase before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-      {children}
-    </div>
-  );
-}
 
 function About({ d, hasMarks }: { d: SubjectDetail; hasMarks: boolean }) {
   const t = useT();
@@ -113,6 +106,21 @@ export function SubjectScreen() {
   const termKind = periods.data?.instances.term?.[0]?.termKind ?? 'other';
   const accent = d ? subjectStyle(d.subject.name, d.subject.color) : undefined;
 
+  // "Study" (screen.study; design.md 6.7): the subject's time at the very end, under its own divider, for the bar's period
+  const instance = periods.data?.instances[kind]?.find((i) => i.offset === offset);
+  const study =
+    caps?.lessons && instance ? (
+      <div className="flex flex-col gap-3.5" style={accent}>
+        <SubjectStudyCard
+          studentId={studentId}
+          subjectId={subjectId}
+          kind={kind}
+          offset={offset}
+          title={rangeLabel(t, instance, ds)}
+        />
+      </div>
+    ) : null;
+
   let body: ReactNode;
   if (!d) body = <EmptyState title={subject.isError ? t('app.error') : t('app.loading')} />;
   else {
@@ -169,6 +177,7 @@ export function SubjectScreen() {
           {settings}
           {d.lessonTiles && <LessonTiles tiles={d.lessonTiles} />}
           {upcoming ?? (caps?.lessons && caps.futureTimetable && <EmptyState title={t('subject.noneSoon')} />)}
+          {study}
         </>
       );
     else {
@@ -284,6 +293,7 @@ export function SubjectScreen() {
               </section>
             </>
           )}
+          {study}
         </>
       );
     }

@@ -92,6 +92,15 @@ export const useMarksLevel = create<{ level: BandRole | null; setLevel: (level: 
   }),
 );
 
+/**
+ * "All / Timer only" (study.filter.*; design.md 5.8, 6.7): Study's own filter, whether the estimates from ticks count;
+ * kept across a child switch like the other filters
+ */
+export const useStudyFilter = create<{ onlyTimer: boolean; setOnlyTimer: (on: boolean) => void }>()((set) => ({
+  onlyTimer: false,
+  setOnlyTimer: (onlyTimer) => set({ onlyTimer }),
+}));
+
 export type TagMode = 'any' | 'all';
 
 interface MarkFilterState {

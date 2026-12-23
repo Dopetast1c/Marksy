@@ -75,6 +75,8 @@ export interface FakeState {
   weekStart?: 'school' | 0 | 1 | 6;
   /** the diary's first day of the week ("As at school"); Monday by default */
   schoolWeekStart?: number;
+  /** the running or paused study session (the timer bar); the timer's routes change it */
+  study?: Record<string, unknown> | null;
 }
 
 /** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
@@ -996,6 +998,106 @@ const SCHEDULE_ATTENTION = [
   },
 ];
 
+/**
+ * Study time (design.md 5.8, 6.7) of this week: yesterday 1 h 10 min on the timer for tomorrow's algebra and ≈ 30 min
+ * of physics from the ticks; today 25 min of review and a batch of three ticks in a minute. The week before: 1 h.
+ */
+const ALGEBRA = { id: 'sub-l2', name: 'Алгебра', color: null };
+const PHYSICS = { id: 'sub-l4', name: 'Физика', color: null };
+const session = (
+  id: string,
+  subject: typeof ALGEBRA | null,
+  extra: {
+    startedAt: string;
+    endedAt: string;
+    activeSec: number;
+    lessonId?: string;
+    lessonDate?: string;
+    kind?: string;
+    source?: string;
+  },
+) => ({
+  type: 'session' as const,
+  id,
+  subject,
+  lessonId: null,
+  lessonDate: null,
+  kind: 'review',
+  source: 'timer',
+  ...extra,
+});
+export const STUDY_DAYS = [
+  {
+    date: '2026-10-21',
+    sec: 1500,
+    items: [
+      session('s3', ALGEBRA, { startedAt: '2026-10-21T14:00:00Z', endedAt: '2026-10-21T14:25:00Z', activeSec: 1500 }),
+      { type: 'batch' as const, at: '2026-10-21T15:00:00Z', count: 3, spanSec: 50 },
+    ],
+  },
+  {
+    date: '2026-10-20',
+    sec: 6000,
+    items: [
+      session('s1', ALGEBRA, {
+        lessonId: 'l2',
+        lessonDate: '2026-10-22',
+        kind: 'homework',
+        startedAt: '2026-10-20T15:00:00Z',
+        endedAt: '2026-10-20T16:10:00Z',
+        activeSec: 4200,
+      }),
+      session('s2', PHYSICS, {
+        kind: 'homework',
+        source: 'inferred',
+        startedAt: '2026-10-20T16:10:00Z',
+        endedAt: '2026-10-20T16:40:00Z',
+        activeSec: 1800,
+      }),
+    ],
+  },
+];
+const studyOf = (url: URL) => {
+  const subject = url.searchParams.get('subject');
+  const onlyTimer = url.searchParams.get('onlyTimer') === 'true';
+  const today = url.searchParams.get('from') === '2026-10-21';
+  const keep = (i: (typeof STUDY_DAYS)[number]['items'][number]) =>
+    i.type === 'batch' ? !subject : (!onlyTimer || i.source !== 'inferred') && (!subject || i.subject?.id === subject);
+  const days = STUDY_DAYS.filter((d) => !today || d.date === '2026-10-21')
+    .map((d) => {
+      const items = d.items.filter(keep);
+      return { ...d, items, sec: items.reduce((n, i) => n + (i.type === 'session' ? i.activeSec : 0), 0) };
+    })
+    .filter((d) => d.items.length);
+  const sessions = days.flatMap((d) => d.items).filter((i) => i.type === 'session');
+  const totalSec = sessions.reduce((n, s) => n + s.activeSec, 0);
+  const bySubject = [ALGEBRA, PHYSICS]
+    .map((s) => {
+      const of = sessions.filter((x) => x.subject?.id === s.id);
+      return {
+        subject: s,
+        sec: of.reduce((n, x) => n + x.activeSec, 0),
+        estimated: of.some((x) => x.source === 'inferred'),
+      };
+    })
+    .filter((x) => x.sec)
+    .sort((a, b) => b.sec - a.sec);
+  return {
+    period: PERIOD,
+    totalSec,
+    prevTotalSec: today ? null : subject ? 0 : 3600,
+    schoolDays: today ? 1 : 3,
+    prevSchoolDays: today ? null : 5,
+    bySubject,
+    buckets: [
+      { from: '2026-10-05', to: '2026-10-11', future: false, selected: false, sec: 0 },
+      { from: '2026-10-12', to: '2026-10-18', future: false, selected: false, sec: subject ? 0 : 3600 },
+      { from: '2026-10-19', to: '2026-10-25', future: false, selected: true, sec: totalSec },
+    ],
+    days,
+  };
+};
+
 /** Family of the demo: a request to join, three members (the older child has her own login), two children, one diary */
 const FAMILY = {
   family: { id: 'f1', name: 'Семья', parentsCanInvite: true, guidance: true },
@@ -1362,6 +1464,72 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(
         method === 'PATCH' ? { id: `hw-${lessonId}`, text: lessonState.homework.get(lessonId!) } : { removed: true },
       );
+    }
+    // Study time (6.7): the timer is kept for the next read; the period's time is fixed (STUDY_DAYS)
+    const studyRoute = route.match(
+      /^(GET|POST) \/api\/students\/([^/]+)\/study(?:\/(current|start|pause|resume|stop|options))?$/,
+    );
+    if (studyRoute) {
+      const [, method, , what] = studyRoute;
+      if (!what && method === 'GET') return json(studyOf(url));
+      if (what === 'current') return json({ session: state.study ?? null });
+      if (what === 'options') {
+        const ahead = Object.entries(SCHEDULE_DAYS)
+          .filter(([date]) => date >= '2026-10-22')
+          .flatMap(([, ls]) =>
+            ls.map((l) => ({
+              ...l,
+              ready: lessonState.ready.has(l.id) ? { at: '2026-10-21T16:12:00Z', by: null } : null,
+            })),
+          );
+        return json({
+          lessons: ahead,
+          soon: ['l2', 'l4'],
+          subjects: [
+            { subject: ALGEBRA, next: '2026-10-22' },
+            { subject: PHYSICS, next: '2026-10-22' },
+            { subject: { id: 'sub-f1', name: 'Химия', color: null }, next: '2026-10-23' },
+            { subject: { id: 'sub-x', name: 'Музыка', color: null }, next: null },
+          ],
+        });
+      }
+      if (what === 'start') {
+        const body = (state.bodies[route] ?? {}) as { subjectId?: string; lessonId?: string };
+        const l = Object.values(SCHEDULE_DAYS)
+          .flat()
+          .find((x) => x.id === body.lessonId);
+        const subject = l
+          ? { id: l.subjectId, name: l.subjectName, color: null }
+          : body.subjectId
+            ? ([ALGEBRA, PHYSICS].find((s) => s.id === body.subjectId) ?? null)
+            : null;
+        state.study = {
+          id: 's-run',
+          subject,
+          lessonId: l?.id ?? null,
+          lessonDate: l?.date ?? null,
+          kind: l ? 'homework' : 'review',
+          source: 'timer',
+          startedAt: '2026-10-21T16:12:00Z',
+          endedAt: null,
+          activeSec: 754,
+          paused: false,
+          runningSince: new Date().toISOString(),
+        };
+        return json({ session: state.study });
+      }
+      if (!state.study) return error(409, 'no_session');
+      if (what === 'pause' || what === 'resume') {
+        state.study = {
+          ...state.study,
+          paused: what === 'pause',
+          runningSince: what === 'pause' ? null : new Date().toISOString(),
+        };
+        return json({ session: state.study });
+      }
+      const done = { ...state.study, endedAt: '2026-10-21T16:25:00Z' };
+      state.study = null;
+      return json({ session: done });
     }
     // Tags (6.3): the family's list, changed in place; the hits and the live check are fixed
     if (route === 'GET /api/tags') return json({ tags });

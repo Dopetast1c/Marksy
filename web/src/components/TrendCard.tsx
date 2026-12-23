@@ -27,7 +27,7 @@ const FILL = {
   top: 'var(--band-top-bg)',
 } as const;
 
-export function bucketLabel(t: TFunction, kind: Kind, b: Bucket, index: number): string {
+export function bucketLabel(t: TFunction, kind: Kind, b: Pick<Bucket, 'from'>, index: number): string {
   const ds = dateStyle();
   const at = new Date(`${b.from}T12:00:00Z`);
   // the week's first day as the language writes a short day and month: "5.10" in Russian, "05/10" in British English

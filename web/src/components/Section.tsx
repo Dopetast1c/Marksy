@@ -94,6 +94,15 @@ export function Row({
   );
 }
 
+/** A section's divider on the subject screen: "Next lessons", the term, "Study" between two hairlines */
+export function Divider({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-2.5 flex items-center gap-3 text-[13px] font-extrabold tracking-[.06em] text-ink3 uppercase before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      {children}
+    </div>
+  );
+}
+
 /** A quiet note on the page background: what a table's notation means, what an arrow compares */
 export function Note({ children }: { children: ReactNode }) {
   return <p className="m-0 rounded-md bg-surface2 px-3 py-2.5 text-[13px] text-ink2">{children}</p>;

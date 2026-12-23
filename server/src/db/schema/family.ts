@@ -67,6 +67,8 @@ export const users = pgTable(
     timezone: text('timezone'),
     createdAt: createdAt(),
     lastLoginAt: ts('last_login_at'),
+    /** The last time the app was opened or brought back to the front (study estimates, design.md 6.7) */
+    lastOpenAt: ts('last_open_at'),
   },
   (t) => [uniqueIndex('users_login_key').on(sql`lower(${t.login})`)],
 );

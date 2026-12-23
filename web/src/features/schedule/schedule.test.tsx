@@ -125,7 +125,7 @@ describe('Timetable', () => {
     expect(screen.queryByText(/ready \d of/)).toBeNull();
   });
 
-  it('the ⋯ menu: "ready" first, then homework, then "Lesson won’t take place"; a choice changes the row at once', async () => {
+  it('the ⋯ menu: "Study", "ready", then homework, then "Lesson won’t take place"; a choice changes the row at once', async () => {
     const api = fakeApi({ signedIn: true });
     const user = userEvent.setup();
     render(<App at={tomorrow} />);
@@ -135,8 +135,8 @@ describe('Timetable', () => {
     const titles = within(sheet)
       .getAllByRole('button')
       .map((b) => b.querySelector('b')?.textContent);
-    // the lesson has the diary's homework: no "Add homework" (lessonMenu.addHomework)
-    expect(titles).toEqual(['Mark as ready', 'Lesson won’t take place']);
+    // the timer first (lessonMenu.study); the lesson has the diary's homework: no "Add homework" (lessonMenu.addHomework)
+    expect(titles).toEqual(['Study', 'Mark as ready', 'Lesson won’t take place']);
     await user.click(within(sheet).getByText('Mark as ready'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText('Ready')).toBeTruthy();

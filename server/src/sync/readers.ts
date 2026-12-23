@@ -15,7 +15,9 @@ export async function readableStudents(db: Db, accountId: string): Promise<Stude
     .innerJoin(students, eq(students.id, studentSources.studentId))
     .where(
       and(eq(studentSources.diaryAccountId, accountId), eq(studentSources.active, true), eq(students.isActive, true)),
-    );
+    )
+    // a stable order, so that a run without the account read takes the children in the same order every time
+    .orderBy(students.externalId, students.id);
   return rows.map((r) => r.student);
 }
 

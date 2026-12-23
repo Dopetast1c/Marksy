@@ -57,9 +57,10 @@ type PeriodProps = {
   accent?: CSSProperties;
   /**
    * A filter of this screen alone, set outside the panel (Marks' level, design.md 5.3): the screen has filters, the
-   * button's badge counts it, the panel names it and its Reset (bar.reset) clears it with the rest
+   * button's badge counts it, the panel names it and its Reset (bar.reset) clears it with the rest; `control` is set
+   * inside the panel (Study's "All / Timer only")
    */
-  own?: { on: number; reset: () => void; label?: string | null };
+  own?: { on: number; reset: () => void; label?: string | null; control?: ReactNode };
 };
 
 type CustomProps = {
