@@ -99,7 +99,7 @@ export function Note({ children }: { children: ReactNode }) {
   return <p className="m-0 rounded-md bg-surface2 px-3 py-2.5 text-[13px] text-ink2">{children}</p>;
 }
 
-/** The quiet button under a list ("All marks · 6" home.allMarks, "Show all · 12" home.showAll, "Whole timetable"
+/** The quiet button under a list ("All marks" home.toMarks, "Show all · 12" home.showAll, "Whole timetable"
  * home.allSchedule) */
 export function MoreButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (

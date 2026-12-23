@@ -8,9 +8,9 @@ import { ChangeArrow } from './ChangeArrow';
 import { numbers } from '../lib/numbers';
 
 // StatBlock (CLAUDE.md "One kind of information, one component", ux-principles principle 2, D5, D23): the average and
-// the count with what they were in the instance before, and the band distribution. On Home (tabs.home) it is split:
-// the two tiles under the navigator (StatTiles), the band card in Statistics (home.stats; BandCard); the subject screen uses the same
-// pieces. Every number comes from the API on the child's scale; formatting and band ranges from core's grading.
+// the count with what they were in the instance before, and the band distribution, on the subject screen: the two tiles
+// under the bar (StatTiles) and the band card (BandCard). Home has none of it (D68); a class without marks keeps its two
+// tiles there (LessonTiles, this week). Every number comes from the API on the child's scale; formatting and band ranges from core's grading.
 //
 // Missing data is a state, never a zero (D23): no arrow without two real values; "—" for no marks; "was 0" (stat.was) is hidden.
 

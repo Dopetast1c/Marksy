@@ -2060,6 +2060,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{id}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home (screen.home, design.md 5.2, D68): the term against the previous one, the last month, the finals and their edge, what changed this month, Attention over its own week; no period */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            hasMarks: boolean;
+                            now: components["schemas"]["NowLine"];
+                            lastDay: {
+                                date: string;
+                                marks: {
+                                    subject: {
+                                        id: string;
+                                        name: string;
+                                        color: string | null;
+                                    };
+                                    mark: components["schemas"]["MarkChip"];
+                                    workType: string | null;
+                                    comment: string | null;
+                                }[];
+                            } | null;
+                            lessonTiles: {
+                                lessons: number;
+                                homework: number;
+                                prevLessons: number | null;
+                                prevHomework: number | null;
+                            } | null;
+                            term: {
+                                /** @enum {string} */
+                                kind: "term" | "year";
+                                term: {
+                                    /** @enum {string} */
+                                    kind: "quarter" | "trimester" | "semester" | "other";
+                                    index: number;
+                                    label: string;
+                                    shortLabel: string | null;
+                                } | null;
+                                yearLabel: string | null;
+                                from: string;
+                                to: string;
+                                week: number;
+                                weeks: number;
+                                daysLeft: number;
+                                ended: boolean;
+                                finalsPosted: boolean;
+                                average: number | null;
+                                count: number;
+                                early: boolean;
+                                prev: {
+                                    term: {
+                                        /** @enum {string} */
+                                        kind: "quarter" | "trimester" | "semester" | "other";
+                                        index: number;
+                                        label: string;
+                                        shortLabel: string | null;
+                                    } | null;
+                                    lastYear: boolean;
+                                    yearLabel: string | null;
+                                    average: number | null;
+                                } | null;
+                                verdict: {
+                                    /** @enum {string} */
+                                    tone: "better" | "worse" | "same";
+                                    /** @enum {string} */
+                                    arrow: "up" | "down" | "flat";
+                                    slight: boolean;
+                                } | null;
+                                month: {
+                                    average: number | null;
+                                    count: number;
+                                    before: number | null;
+                                    verdict: {
+                                        /** @enum {string} */
+                                        tone: "better" | "worse" | "same";
+                                        /** @enum {string} */
+                                        arrow: "up" | "down" | "flat";
+                                        slight: boolean;
+                                    } | null;
+                                };
+                            } | null;
+                            finals: {
+                                term: {
+                                    /** @enum {string} */
+                                    kind: "quarter" | "trimester" | "semester" | "other";
+                                    index: number;
+                                    label: string;
+                                    shortLabel: string | null;
+                                } | null;
+                                prev: {
+                                    term: {
+                                        /** @enum {string} */
+                                        kind: "quarter" | "trimester" | "semester" | "other";
+                                        index: number;
+                                        label: string;
+                                        shortLabel: string | null;
+                                    } | null;
+                                    lastYear: boolean;
+                                    yearLabel: string | null;
+                                } | null;
+                                card: components["schemas"]["HomeFinalsCard"];
+                                annual: {
+                                    card: components["schemas"]["HomeFinalsCard"];
+                                    lastYearLabel: string | null;
+                                } | null;
+                            } | null;
+                            month: {
+                                down: {
+                                    subject: {
+                                        id: string;
+                                        name: string;
+                                        color: string | null;
+                                    };
+                                    average: number;
+                                    before: number;
+                                    verdict: {
+                                        /** @enum {string} */
+                                        tone: "better" | "worse" | "same";
+                                        /** @enum {string} */
+                                        arrow: "up" | "down" | "flat";
+                                        slight: boolean;
+                                    };
+                                    marks: components["schemas"]["MarkChip"][];
+                                }[];
+                                up: {
+                                    subject: {
+                                        id: string;
+                                        name: string;
+                                        color: string | null;
+                                    };
+                                    average: number;
+                                    before: number;
+                                    verdict: {
+                                        /** @enum {string} */
+                                        tone: "better" | "worse" | "same";
+                                        /** @enum {string} */
+                                        arrow: "up" | "down" | "flat";
+                                        slight: boolean;
+                                    };
+                                    marks: components["schemas"]["MarkChip"][];
+                                }[];
+                            } | null;
+                            attention: components["schemas"]["ChildEvent"][];
+                            attentionTotal: number;
+                            nextDay: {
+                                date: string;
+                                lessons: components["schemas"]["Lesson"][];
+                            } | null;
+                            nearGoals: {
+                                subject: {
+                                    id: string;
+                                    name: string;
+                                    color: string | null;
+                                };
+                                target: number;
+                                average: number;
+                                need: number;
+                                plan: {
+                                    value: number;
+                                    count: number;
+                                };
+                            }[] | null;
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{id}/marks": {
         parameters: {
             query?: never;
@@ -5445,6 +5657,78 @@ export interface components {
             before: string | null;
             /** Format: date-time */
             seenAt: string;
+        };
+        HomeFinalsCard: {
+            /** @enum {string} */
+            phase: "forecast" | "posting" | "posted";
+            count: number;
+            postedCount: number;
+            now: {
+                critical: number;
+                low: number;
+                good: number;
+                top: number;
+            };
+            nowPosted: {
+                critical: number;
+                low: number;
+                good: number;
+                top: number;
+            };
+            nowProjected: {
+                critical: number;
+                low: number;
+                good: number;
+                top: number;
+            };
+            prev: {
+                critical: number;
+                low: number;
+                good: number;
+                top: number;
+            } | null;
+            verdict: {
+                /** @enum {string} */
+                tone: "better" | "worse" | "same";
+                /** @enum {string} */
+                arrow: "up" | "down" | "flat";
+                slight: boolean;
+            } | null;
+            shift: {
+                top: number;
+                low: number;
+            } | null;
+            differs: {
+                subject: {
+                    id: string;
+                    name: string;
+                    color: string | null;
+                };
+                expected: number;
+                posted: number;
+            }[];
+            asExpected: number;
+            hasExpected: boolean;
+            down: {
+                subject: {
+                    id: string;
+                    name: string;
+                    color: string | null;
+                };
+                from: number;
+                when: number;
+                final: number;
+            }[];
+            up: {
+                subject: {
+                    id: string;
+                    name: string;
+                    color: string | null;
+                };
+                from: number;
+                when: number;
+                final: number;
+            }[];
         };
         Trend: {
             period: components["schemas"]["Period"];

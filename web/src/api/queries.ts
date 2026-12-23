@@ -64,11 +64,13 @@ export const useOverview = (id: string, q: PeriodQuery) =>
     placeholderData: sameChild(id),
   });
 
-/** Trend (stat.trend) over all marks (TrendCard on Home) */
-export const useTrend = (id: string, q: PeriodQuery) =>
+export type Home = paths['/api/students/{id}/home']['get']['responses'][200]['content']['application/json'];
+
+/** Home (tabs.home; design.md 5.2, D68): one read, no period of its own */
+export const useHome = (id: string) =>
   useQuery({
-    queryKey: ['trend', id, q.period, q.offset],
-    queryFn: () => data(api.GET('/api/students/{id}/trend', periodParams(id, q))),
+    queryKey: ['home', id],
+    queryFn: () => data(api.GET('/api/students/{id}/home', { params: { path: { id } } })),
     placeholderData: sameChild(id),
   });
 
@@ -277,13 +279,15 @@ export function useLessonActions(id: string) {
           }
         : d,
     );
-  // Home's next day comes with the overview: its rows change at once too
-  const patchOverview = (lessonId: string, fn: (l: Lesson) => Lesson) =>
-    client.setQueriesData<Overview>({ queryKey: ['overview', id] }, (d) =>
+  // Home's next day comes with the overview (simple mode) and with Home: its rows change at once too
+  const patchOverview = (lessonId: string, fn: (l: Lesson) => Lesson) => {
+    const next = <D extends { nextDay: Overview['nextDay'] }>(d: D | undefined) =>
       d?.nextDay
         ? { ...d, nextDay: { ...d.nextDay, lessons: d.nextDay.lessons.map((l) => (l.id === lessonId ? fn(l) : l)) } }
-        : d,
-    );
+        : d;
+    client.setQueriesData<Overview>({ queryKey: ['overview', id] }, next);
+    client.setQueriesData<Home>({ queryKey: ['home', id] }, next);
+  };
   const refresh = () =>
     client.invalidateQueries({ predicate: (q) => q.queryKey[1] === id || q.queryKey[0] === 'students' });
   const path = (lessonId: string) => ({ params: { path: { id, lessonId } } });

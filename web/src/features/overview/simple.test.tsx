@@ -74,7 +74,7 @@ describe('Simple mode', () => {
   it('a parent looking at the same child sees the full app', async () => {
     fakeApi({ signedIn: true, uiMode: 'simple' });
     render(<App at={`/s/${milena.id}`} />);
-    expect(await screen.findByText('Statistics')).toBeTruthy();
+    expect(await screen.findByText('What changed this month')).toBeTruthy();
     expect(within(document.body).queryByRole('button', { name: 'Ready' })).toBeNull();
   });
 });

@@ -23,7 +23,7 @@ const CASES = [
   {
     lang: 'ru',
     avg: '7,4',
-    was: 'было 8,2',
+    before: '7,9',
     subj: '7,5',
     subjWas: 'было 8,5',
     need: 'нужен 7,5',
@@ -33,7 +33,7 @@ const CASES = [
   {
     lang: 'en',
     avg: '7.4',
-    was: 'was 8.2',
+    before: '7.9',
     subj: '7.5',
     subjWas: 'was 8.5',
     need: 'needs 7.5',
@@ -47,8 +47,9 @@ describe.each(CASES)('numbers in $lang', (c) => {
     initI18n(c.lang);
     fakeApi({ signedIn: true, locale: c.lang });
     const home = render(<App at={`/s/${milena.id}`} />);
+    // the last month's average and what it is compared with ("before that 7.9", home.month.before)
     expect((await screen.findAllByText(c.avg)).length).toBeGreaterThan(0);
-    expect(screen.getByText(c.was)).toBeTruthy();
+    expect(screen.getByText(c.before)).toBeTruthy();
     home.unmount();
 
     const events = render(<App at={`/s/${milena.id}/events`} />);

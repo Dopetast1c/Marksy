@@ -32,7 +32,8 @@ describe('the shell', () => {
     await user.click(await screen.findByRole('button', { name: /Марк/ }));
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
     expect(screen.getByText('Марк · 1 «Д»')).toBeTruthy();
-    expect(await screen.findByText('This week')).toBeTruthy();
+    // a class without marks: this week's lessons (Home has no period bar, D68)
+    expect(await screen.findByText('Lessons')).toBeTruthy();
   });
 
   it('the child chosen within 12 hours is kept; after 12 hours the picker comes back', async () => {
