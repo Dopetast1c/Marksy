@@ -3,7 +3,8 @@ import { useT } from '../i18n';
 
 // The update prompt (docs/running.md, updates): one line above the tab bar of every screen when the server runs
 // another version than this page was built for, naming that version. A tap loads the new page; nothing reloads by
-// itself, so a half-typed homework note is never lost. The service worker of M8 plugs into this same prompt.
+// itself, so a half-typed homework note is never lost. The service worker (sw.ts) has no prompt of its own: it takes
+// over at once and loads pages from the network first, so this reload gets the new version.
 
 export function UpdatePrompt() {
   const t = useT();

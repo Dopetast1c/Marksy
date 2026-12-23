@@ -66,7 +66,11 @@ export const routes: RouteObject[] = [
 ];
 
 export function newQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1 } } });
+  // offlineFirst: a read is tried once even when the device says it is offline, so the service worker can answer it
+  // with the data stored on the device (sw.ts); only retries wait for the network
+  return new QueryClient({
+    defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1, networkMode: 'offlineFirst' } },
+  });
 }
 
 export function App({ client = newQueryClient(), at }: { client?: QueryClient; at?: string }) {
