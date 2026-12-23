@@ -2,7 +2,17 @@ import { lessonPassed } from '@marksy/core';
 import { and, eq, isNull } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { attendance, homeworkItems, lessonOverrides, lessonPrep, lessonPrepEvents, lessons, marks } from '../db/schema';
+import {
+  attendance,
+  homeworkItems,
+  lessonOverrides,
+  lessonPrep,
+  lessonPrepEvents,
+  lessons,
+  marks,
+  users,
+} from '../db/schema';
+import { dayOf, openSession, recomputeInferred, stopOpen } from '../study/study';
 import { recomputeStudentTags } from '../family/tags';
 import type { AppDeps } from '../http/context';
 import { HttpError } from '../http/errors';
@@ -62,14 +72,24 @@ export function lessonRoutes(deps: AppDeps): Router {
       const who = await actorsOf(deps.db, ctx);
       // ticking twice keeps the first tick
       if (had) return { done: true, doneAt: had.doneAt, doneBy: who(had.doneBy) };
+      // where an estimate of the first tick of an evening starts: the ticking person's last app open (6.7)
+      const [me] = await deps.db.select({ at: users.lastOpenAt }).from(users).where(eq(users.id, ctx.userId));
       await deps.db.transaction(async (tx) => {
-        await tx
-          .insert(lessonPrep)
-          .values({ studentId: ctx.student.id, lessonId: l.id, doneAt: ctx.now, doneBy: ctx.userId });
+        await tx.insert(lessonPrep).values({
+          studentId: ctx.student.id,
+          lessonId: l.id,
+          doneAt: ctx.now,
+          doneBy: ctx.userId,
+          openedAt: me?.at ?? null,
+        });
         await tx
           .insert(lessonPrepEvents)
           .values({ studentId: ctx.student.id, lessonId: l.id, kind: 'done', by: ctx.userId, at: ctx.now });
       });
+      // marking a lesson ready while its session runs finishes the session (6.7); the day's estimates follow the tick
+      const open = await openSession(deps.db, ctx.student.id);
+      if (open?.session.lessonId === l.id) await stopOpen(deps.db, ctx.student.id, ctx.now, ctx.timezone);
+      await recomputeInferred(deps.db, ctx.student.id, ctx.timezone, [dayOf(ctx.now, ctx.timezone)]);
       return { done: true, doneAt: ctx.now, doneBy: who(ctx.userId) };
     },
   );
@@ -89,13 +109,17 @@ export function lessonRoutes(deps: AppDeps): Router {
     async (req, { params }) => {
       const ctx = await child(req, params.id);
       const l = await lessonOf(deps, ctx, params.lessonId);
-      await deps.db.transaction(async (tx) => {
-        const gone = await tx.delete(lessonPrep).where(eq(lessonPrep.lessonId, l.id)).returning();
-        if (gone.length)
+      const gone = await deps.db.transaction(async (tx) => {
+        const rows = await tx.delete(lessonPrep).where(eq(lessonPrep.lessonId, l.id)).returning();
+        if (rows.length)
           await tx
             .insert(lessonPrepEvents)
             .values({ studentId: ctx.student.id, lessonId: l.id, kind: 'undone', by: ctx.userId, at: ctx.now });
+        return rows;
       });
+      // the estimates of the tick's day no longer count it (6.7)
+      if (gone[0])
+        await recomputeInferred(deps.db, ctx.student.id, ctx.timezone, [dayOf(gone[0].doneAt, ctx.timezone)]);
       return { done: false, doneAt: null, doneBy: null };
     },
   );

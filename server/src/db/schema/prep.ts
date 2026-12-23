@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, ts } from './columns';
 import { students, users } from './family';
 import { lessons } from './diary';
@@ -23,8 +24,13 @@ export const lessonPrep = pgTable(
     lessonId: lessonRef(),
     doneAt: ts('done_at').notNull(),
     doneBy: uuid('done_by').references(() => users.id, { onDelete: 'set null' }),
+    /** The ticking person's last app open at the moment of the tick: where an estimate of the first tick starts (6.7) */
+    openedAt: ts('opened_at'),
   },
-  (t) => [primaryKey({ columns: [t.studentId, t.lessonId] })],
+  (t) => [
+    primaryKey({ columns: [t.studentId, t.lessonId] }),
+    index('lesson_prep_student_done_idx').on(t.studentId, t.doneAt),
+  ],
 );
 
 export const lessonPrepEvents = pgTable(
@@ -62,7 +68,13 @@ export const studySessions = pgTable(
     createdAt: createdAt(),
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('study_sessions_student_started_idx').on(t.studentId, t.startedAt)],
+  (t) => [
+    index('study_sessions_student_started_idx').on(t.studentId, t.startedAt),
+    // one session runs at a time per student (6.7): a paused one is still open until it is stopped
+    uniqueIndex('study_sessions_one_open')
+      .on(t.studentId)
+      .where(sql`${t.endedAt} is null`),
+  ],
 );
 
 export const studySessionEvents = pgTable(

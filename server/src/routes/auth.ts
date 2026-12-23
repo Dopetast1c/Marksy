@@ -103,12 +103,18 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
     {
       method: 'get',
       path: '/api/auth/me',
-      summary: 'Who is signed in, their families and the children they see',
+      summary:
+        'Who is signed in, their families and the children they see; asked as the app opens or comes back to the front, so it records the open (study estimates, design.md 6.7)',
       tags: ['auth'],
       access: 'session',
       response: meResponse,
     },
-    async (req) => buildMe(deps.db, authOf(req), now()),
+    async (req) => {
+      const auth = authOf(req);
+      const at = now();
+      await deps.db.update(users).set({ lastOpenAt: at }).where(eq(users.id, auth.userId));
+      return buildMe(deps.db, auth, at);
+    },
   );
 
   route(
