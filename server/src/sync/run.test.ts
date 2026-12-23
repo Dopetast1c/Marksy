@@ -1,5 +1,5 @@
 import { demoFullTransport } from '@marksy/registry';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDb, testDb } from '../../test/db';
 import { createAccount, TEST_CREDENTIALS_KEY } from '../../test/factories';
@@ -111,7 +111,9 @@ describe('runSync', () => {
       pauseHours: 24,
       pausedUntil: at('2025-09-19 08:40'),
     });
-    const notes = await db.select().from(notifications);
+    // the collector's own notices; what the rules sent about the marks it found is the engine's (notify/engine.test.ts)
+    const notices = () => db.select().from(notifications).where(isNull(notifications.ruleId));
+    const notes = await notices();
     expect(notes).toEqual([
       expect.objectContaining({
         title: 'notification.syncPaused.title',
@@ -123,7 +125,7 @@ describe('runSync', () => {
     // the first run after the pause fails again: 48 hours, and no second notice
     await sync(a.id, '2025-09-19 08:50', fail);
     expect(await account(a.id)).toMatchObject({ pauseHours: 48, pausedUntil: at('2025-09-21 08:50') });
-    expect(await db.select().from(notifications)).toHaveLength(1);
+    expect(await notices()).toHaveLength(1);
     // one success resets everything
     await sync(a.id, '2025-09-21 09:00');
     expect(await account(a.id)).toMatchObject({ consecutiveFailures: 0, pausedUntil: null, pauseHours: null });

@@ -108,6 +108,8 @@ export async function applyRetention(
   await run('mark_events', sql`delete from mark_events where created_at < ${events}`);
   await run('lesson_prep_events', sql`delete from lesson_prep_events where at < ${events}`);
   await run('notifications', sql`delete from notifications where created_at < ${events}`);
+  // a hit waits a night at most; one left after a week was never deliverable (design.md 11)
+  await run('notification_queue', sql`delete from notification_queue where created_at < ${days(7)}`);
   await run('study_session_events', sql`delete from study_session_events where at < ${days(limits.studyEventsDays)}`);
   const drift = days(limits.driftAckedDays);
   await run(

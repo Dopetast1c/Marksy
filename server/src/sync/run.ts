@@ -7,6 +7,7 @@ import type { SyncErrorClass, SyncRunScope, SyncRunStats, SyncRunStatus } from '
 import { decryptCredentials, masterKey } from '../crypto/credentials';
 import { notifyAdmins } from '../notify/admin';
 import type { AdminNotice } from '../notify/admin';
+import { deliverDue, queueFound } from '../notify/engine';
 import { cadenceOf, calendarDue, finalsDue, readStampsOf, readToday, schoolDue } from './cadence';
 import { runCollector } from './collector';
 import type { RunReads, WeekRequest } from './collector';
@@ -386,6 +387,17 @@ async function execute(opts: RunSyncOptions, r: Running): Promise<RunSyncResult>
       eventKey: `drift:${account.providerId}:${d.endpoint}:${d.kind}:${d.path}`,
       params: { endpoint, kind: d.kind, path: d.path },
     });
+  }
+  // what the run found, against everyone's rules (design.md 11); a failure here never fails the run
+  try {
+    await queueFound(
+      db,
+      collected.students.map((s) => s.id),
+      finished,
+    );
+    await deliverDue(db, finished);
+  } catch (err) {
+    opts.log?.warn('notifications failed', { error: err instanceof Error ? err.name : 'unknown' });
   }
   if (collected.status !== 'failed') await recordRescans(db, collected.students, ctx, finished, cadence);
 
