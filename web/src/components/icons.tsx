@@ -134,6 +134,14 @@ export const SchoolIcon = line(
   </>,
 );
 export const CommentIcon = line(<path d="M4 5h16v11H9l-5 4z" />, { width: 2.2 });
+/** The inbox (notify.inbox.title): the bell of every header */
+export const BellIcon = line(
+  <>
+    <path d="M6 8a6 6 0 0 1 12 0v5l2 3H4l2-3z" />
+    <path d="M10 20a2 2 0 0 0 4 0" />
+  </>,
+  { width: 2 },
+);
 export const BellNoteIcon = line(
   <>
     <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />

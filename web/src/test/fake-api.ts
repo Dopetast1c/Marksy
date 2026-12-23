@@ -77,6 +77,31 @@ export interface FakeState {
   schoolWeekStart?: number;
   /** the running or paused study session (the timer bar); the timer's routes change it */
   study?: Record<string, unknown> | null;
+  /** the inbox (GET /api/notifications), newest first; reading changes it */
+  notifications?: {
+    id: string;
+    studentId: string | null;
+    severity: string;
+    title: string;
+    body: string | null;
+    params: Record<string, string | number> | null;
+    link: string | null;
+    channels: string[];
+    at: string;
+    readAt: string | null;
+  }[];
+  /** the person's notification rules (GET /api/notifications/settings); switching changes them */
+  alertRules?: {
+    id: string;
+    studentId: string;
+    presetKey: string | null;
+    event: 'mark' | 'average' | 'tag' | 'homework' | 'comment' | 'changed' | 'absence' | 'summary';
+    condition: Record<string, unknown>;
+    subjects: string[];
+    when: 'now' | 'evening' | 'weekly';
+    enabled: boolean;
+  }[];
+  quietHours?: { on: boolean; from: string; to: string };
 }
 
 /** The week start every period is cut by: the person's own, else the school's (core's resolveWeekStart) */
@@ -1245,6 +1270,74 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(null, 204);
     }
     if (route === 'GET /api/sync/status') return json(state.syncStatus ?? { accounts: [], students: [] });
+    if (route === 'GET /api/notifications/settings') {
+      if (!state.signedIn) return error(401, 'unauthorized');
+      return json({
+        rules: state.alertRules ?? [],
+        quietHours: (state.quietHours ??= { on: true, from: '22:00', to: '07:00' }),
+      });
+    }
+    if (route === 'PATCH /api/notifications/quiet-hours') {
+      state.quietHours = {
+        ...(state.quietHours ?? { on: true, from: '22:00', to: '07:00' }),
+        ...(state.bodies[route] as object),
+      };
+      return json(state.quietHours);
+    }
+    if (route === 'POST /api/notifications/rules/check') {
+      // a fixed answer: a mark rule would have fired twice, anything else never
+      const body = state.bodies[route] as { event: string };
+      return json(body.event === 'mark' ? { count: 2, lines: ['Maths 4', 'History 5'] } : { count: 0, lines: [] });
+    }
+    if (route === 'POST /api/notifications/rules') {
+      const body = state.bodies[route] as {
+        studentIds: string[];
+        event: NonNullable<FakeState['alertRules']>[number]['event'];
+        condition?: Record<string, unknown>;
+        subjects?: string[];
+        when?: 'now' | 'evening' | 'weekly';
+      };
+      const made = body.studentIds.map((studentId, i) => ({
+        id: `new-${(state.alertRules?.length ?? 0) + i + 1}`,
+        studentId,
+        presetKey: null,
+        event: body.event,
+        condition: body.condition ?? {},
+        subjects: body.subjects ?? [],
+        when: body.when ?? 'now',
+        enabled: true,
+      }));
+      (state.alertRules ??= []).push(...made);
+      return json({ rules: made }, 201);
+    }
+    const ruleRoute = /^(PATCH|DELETE) \/api\/notifications\/rules\/([^/]+)$/.exec(route);
+    if (ruleRoute) {
+      const rule = state.alertRules?.find((r) => r.id === ruleRoute[2]);
+      if (!rule) return error(404, 'not_found');
+      if (ruleRoute[1] === 'DELETE') {
+        state.alertRules = state.alertRules!.filter((r) => r !== rule);
+        return json(null, 204);
+      }
+      Object.assign(rule, state.bodies[route]);
+      return json(rule);
+    }
+    if (route.startsWith('GET /api/notifications') || route.startsWith('POST /api/notifications')) {
+      if (!state.signedIn) return error(401, 'unauthorized');
+      const inbox = (state.notifications ??= []);
+      const unread = () => inbox.filter((n) => !n.readAt).length;
+      if (route === 'GET /api/notifications') return json({ items: inbox, unread: unread(), more: false });
+      if (route === 'GET /api/notifications/unread') return json({ unread: unread() });
+      const now = new Date().toISOString();
+      if (route === 'POST /api/notifications/read-all') {
+        for (const n of inbox) n.readAt ??= now;
+        return json(null, 204);
+      }
+      const one = /^POST \/api\/notifications\/([^/]+)\/read$/.exec(route);
+      const row = one && inbox.find((n) => n.id === one[1]);
+      if (!row) return error(404, 'not_found');
+      row.readAt ??= now;
+      return json(null, 204);
+    }
     if (route === 'GET /api/sync/runs') return json(state.syncRuns ?? []);
     if (route === 'POST /api/sync/run')
       return json({ started: false, reason: 'interval', retryAt: '2026-10-21T17:12:00Z' });

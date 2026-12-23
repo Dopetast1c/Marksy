@@ -4,6 +4,7 @@ import { masterKey } from './crypto/credentials';
 import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
+import { deliverDue } from './notify/engine';
 import { dailyJanitor, readRetention } from './retention';
 import { readRuntimeConfig } from './runtime/config';
 import { createInternalApp } from './runtime/internal';
@@ -91,6 +92,14 @@ export async function serve(): Promise<void> {
     const tidy = () => void janitor().catch(() => log.warn('retention failed'));
     timers.push(setTimeout(tidy, 60_000).unref(), setInterval(tidy, 3_600_000).unref());
   }
+
+  // what waits for its moment (the evening digest, the end of quiet hours) is delivered on a 5-minute tick, whether the
+  // collector is on or not (design.md 11)
+  const deliver = () =>
+    void deliverDue(jobs, new Date()).catch((err: unknown) =>
+      log.warn('notifications failed', { error: errorSummary(err) }),
+    );
+  timers.push(setInterval(deliver, 300_000).unref());
 
   // long data changes of this release, after the server answers; a stop leaves them at their last step
   let stopping = false;

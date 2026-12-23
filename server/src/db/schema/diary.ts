@@ -125,6 +125,8 @@ export const attendance = pgTable(
     source: text('source', { enum: ['separate', 'derived'] }).notNull(),
     firstSeenAt: ts('first_seen_at').notNull().defaultNow(),
     removedAt: ts('removed_at'),
+    /** When the notification rules looked at it (design.md 11); null: not yet */
+    notifiedAt: ts('notified_at'),
   },
   (t) => [
     unique('attendance_student_external_key').on(t.studentId, t.providerId, t.externalId),
@@ -179,6 +181,8 @@ export const behaviourEvents = pgTable(
     authorExternalId: text('author_external_id'),
     firstSeenAt: ts('first_seen_at').notNull().defaultNow(),
     removedAt: ts('removed_at'),
+    /** When the notification rules looked at it (design.md 11); null: not yet */
+    notifiedAt: ts('notified_at'),
   },
   (t) => [
     unique('behaviour_events_student_external_key').on(t.studentId, t.providerId, t.externalId),

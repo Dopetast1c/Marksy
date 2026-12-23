@@ -524,3 +524,86 @@ export function useStudyActions(id: string) {
   });
   return { start, pause, stop };
 }
+
+export type Notification = Schemas['Notification'];
+const inboxKey = ['inbox'] as const;
+
+/** The inbox (design.md 5.2b): what was sent to this person, newest first, a page at a time */
+export const useInbox = () =>
+  useInfiniteQuery({
+    queryKey: [...inboxKey, 'list'],
+    queryFn: ({ pageParam }) =>
+      data(api.GET('/api/notifications', { params: { query: pageParam ? { before: pageParam } : {} } })),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.more ? (last.items.at(-1)?.at ?? null) : null),
+  });
+
+/** The number on the bell: asked again every minute and when the app comes back to the front */
+export const useUnread = (enabled = true) =>
+  useQuery({
+    queryKey: [...inboxKey, 'unread'],
+    queryFn: () => data(api.GET('/api/notifications/unread')),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+/** Opening a row marks it read; "Mark all read" (notify.inbox.readAll) all of them */
+export function useInboxRead() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: inboxKey });
+  const one = useMutation({
+    mutationFn: (nid: string) => data(api.POST('/api/notifications/{nid}/read', { params: { path: { nid } } })),
+    onSettled: refresh,
+  });
+  const all = useMutation({
+    mutationFn: () => data(api.POST('/api/notifications/read-all')),
+    onSettled: refresh,
+  });
+  return { one, all };
+}
+
+export type AlertRule = Schemas['AlertRule'];
+const notifySettingsKey = ['notify-settings'] as const;
+
+/** Notification settings (notify.settings.title; design.md 11): the person's rules and quiet hours */
+export const useNotifySettings = () =>
+  useQuery({
+    queryKey: notifySettingsKey,
+    queryFn: () => data(api.GET('/api/notifications/settings')),
+    staleTime: 30_000,
+  });
+
+export type RuleBody = NonNullable<
+  paths['/api/notifications/rules']['post']['requestBody']
+>['content']['application/json'];
+type RuleChange = NonNullable<
+  paths['/api/notifications/rules/{rid}']['patch']['requestBody']
+>['content']['application/json'];
+
+/** "Check on data" (notify.check.title): how often a draft rule would have fired over two weeks */
+export const useRuleCheck = (body: Omit<RuleBody, 'studentIds' | 'when' | 'enabled'> & { studentId: string }) =>
+  useQuery({
+    queryKey: ['rule-check', body],
+    queryFn: () => data(api.POST('/api/notifications/rules/check', { body })),
+    enabled: !!body.studentId,
+    placeholderData: (prev) => prev,
+  });
+
+/** Switching a rule, changing or deleting it, and quiet hours */
+export function useNotifySettingsChange() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: notifySettingsKey });
+  const rule = useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & RuleChange) =>
+      data(api.PATCH('/api/notifications/rules/{rid}', { params: { path: { rid: id } }, body })),
+    onSettled: refresh,
+  });
+  const quiet = useMutation({
+    mutationFn: (body: { on?: boolean; from?: string; to?: string }) =>
+      data(api.PATCH('/api/notifications/quiet-hours', { body })),
+    onSettled: refresh,
+  });
+  return { rule, quiet, refresh };
+}

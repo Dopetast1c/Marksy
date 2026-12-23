@@ -11,6 +11,7 @@ one changes it everywhere in the file and here. The ten machine translations (M5
 | final mark | final mark | итоговая отметка | выніковая адзнака | підсумкова оцінка | қорытынды баға | ocena końcowa | Endnote | nota final | nota final | note finale | eindcijfer | notă finală |
 | average | average | средний балл | сярэдні бал | середній бал | орташа баға | średnia | Durchschnitt | media | média | moyenne | gemiddelde | medie |
 | Attention (screen) | Attention | Внимание | Увага | Увага | Назар | Ważne | Wichtig | Atención | Atenção | Attention | Aandacht | Atenție |
+| notification (a message the app sent; the inbox lists them) | notification | уведомление | апавяшчэнне | сповіщення | хабарландыру | powiadomienie | Benachrichtigung | notificación | notificação | notification | melding | notificare |
 | tag | tag | тег | тэг | тег | тег | tag | Label | etiqueta | etiqueta | étiquette | label | etichetă |
 | ready (prepared for a lesson) | ready | готово | гатова | готово | дайын | gotowe | fertig | listo | feito | fait | klaar | gata |
 | lesson won’t take place | Lesson won’t take place | Урока не будет | Урока не будзе | Уроку не буде | Сабақ болмайды | Lekcji nie będzie | Stunde fällt aus | No habrá clase | Não haverá aula | Le cours n’aura pas lieu | Les gaat niet door | Lecția nu va avea loc |

@@ -87,6 +87,41 @@ export const alertRules = pgTable(
   ],
 );
 
+/**
+ * What the rules matched and is waiting for its moment (design.md 11): "now" is due at once, "evening" at 19:00, both
+ * moved out of the user's quiet hours. When due, the rows of one user, child and kind become one inbox row and go.
+ * Rows live hours, at most a night; the retention janitor removes any left after a week (10.4).
+ */
+export const notificationQueue = pgTable(
+  'notification_queue',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    familyId: uuid('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    ruleId: uuid('rule_id'),
+    /** marks, changes, absences, comments: one inbox row per kind */
+    kind: text('kind').notNull(),
+    /** The fact, once per user: "mark:<event id>" */
+    eventKey: text('event_key').notNull(),
+    severity: text('severity').notNull().default('info'),
+    /** One line of the message: diary content (subject, mark) as the diary sends it */
+    item: jsonb('item').$type<Record<string, string>>().notNull(),
+    dueAt: ts('due_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('notification_queue_user_event_key').on(t.userId, t.eventKey),
+    index('notification_queue_due_idx').on(t.dueAt),
+  ],
+);
+
 export const telegramLinkCodes = pgTable('telegram_link_codes', {
   code: text('code').primaryKey(),
   userId: uuid('user_id')

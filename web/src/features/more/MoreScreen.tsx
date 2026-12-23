@@ -17,6 +17,7 @@ import {
   SchoolIcon,
   SyncIcon,
   TagIcon,
+  BellIcon,
   UsersIcon,
 } from '../../components/icons';
 import { forgetOfflineData, useInstall } from '../../lib/pwa';
@@ -167,6 +168,14 @@ export function MoreScreen() {
                 child?.name ?? null,
               )}
               onClick={() => navigate(child ? `/s/${child.id}/school` : '/pick')}
+            />
+          )}
+          {user && (
+            <MenuRow
+              icon={<BellIcon />}
+              title={t('notify.settings.title')}
+              sub={t('notify.settings.moreSub')}
+              onClick={() => navigate('/more/notifications')}
             />
           )}
           {user && (
