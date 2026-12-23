@@ -1851,6 +1851,11 @@ export interface paths {
                                 count: number;
                                 average: number | null;
                             }[];
+                            lastYearTerm: {
+                                /** @enum {string} */
+                                termKind: "quarter" | "trimester" | "semester" | "other";
+                                termIndex: number;
+                            } | null;
                             holidays: {
                                 from: string;
                                 to: string;
@@ -2291,6 +2296,7 @@ export interface paths {
                     comments?: "all" | "only" | "none";
                     tags?: string;
                     tagMode?: "any" | "all";
+                    level?: "critical" | "low" | "good" | "top";
                     cursor?: number | null;
                     limit?: number;
                 };
@@ -2312,6 +2318,121 @@ export interface paths {
                             period: components["schemas"]["Period"];
                             items: components["schemas"]["FeedItem"][];
                             next: number | null;
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such child or period */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/marks/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marks' summary card (design.md 5.3a): the period against the previous one of its kind, by average and level */
+        get: {
+            parameters: {
+                query?: {
+                    period?: "week" | "month" | "quarter" | "term" | "year";
+                    offset?: number | null;
+                    from?: string;
+                    to?: string;
+                    comments?: "all" | "only" | "none";
+                    tags?: string;
+                    tagMode?: "any" | "all";
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            period: components["schemas"]["Period"];
+                            summary: {
+                                average: number | null;
+                                count: number;
+                                levels: {
+                                    critical: number;
+                                    low: number;
+                                    good: number;
+                                    top: number;
+                                };
+                                prev: {
+                                    average: number | null;
+                                    count: number;
+                                    levels: {
+                                        critical: number;
+                                        low: number;
+                                        good: number;
+                                        top: number;
+                                    };
+                                } | null;
+                                prevPeriod: {
+                                    /** @enum {string} */
+                                    kind: "week" | "month" | "term" | "year" | "custom";
+                                    offset: number;
+                                    from: string;
+                                    to: string;
+                                    end: string;
+                                    termLabel: string | null;
+                                    /** @enum {string|null} */
+                                    termKind: "quarter" | "trimester" | "semester" | "other" | null;
+                                    termIndex: number | null;
+                                } | null;
+                                lastYear: boolean;
+                                verdict: {
+                                    /** @enum {string} */
+                                    tone: "better" | "worse" | "same";
+                                    /** @enum {string} */
+                                    arrow: "up" | "down" | "flat";
+                                    slight: boolean;
+                                } | null;
+                                shift: {
+                                    /** @enum {string} */
+                                    topRole: "critical" | "low" | "good" | "top";
+                                    /** @enum {string|null} */
+                                    top: "more" | "fewer" | null;
+                                    lowRoles: ("critical" | "low" | "good" | "top")[];
+                                    /** @enum {string|null} */
+                                    low: "more" | "fewer" | null;
+                                } | null;
+                            } | null;
                         };
                     };
                 };

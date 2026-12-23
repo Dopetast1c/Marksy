@@ -6,6 +6,7 @@ import {
   holidayKind,
   listInstances,
   markBand,
+  marksSummary,
   movers,
   periodInstance,
   periodStats,
@@ -38,6 +39,7 @@ import { childEvents, tagsAhead } from '../students/events';
 import { finalsOf, finalsState } from '../students/finals';
 import { nearGoalOut, nearGoals } from '../students/goals';
 import { feedItem, feedItems, lastSeen } from '../students/feed';
+import { markPassOf } from '../students/tags';
 import { homeOf, homeOut } from '../students/home';
 import { nowLine } from '../students/now';
 import { trendOf, trendResponse } from '../students/trend';
@@ -45,6 +47,7 @@ import { localTime } from '../sync/time';
 import { visibleStudents } from './me';
 import {
   bandCount,
+  bandRole,
   bandsOf,
   childEvent,
   comparison,
@@ -53,6 +56,7 @@ import {
   finalsStateOut,
   lessonOut,
   markChip,
+  marksSummaryOut,
   nowLine as nowLineSchema,
   instanceOut,
   periodOf,
@@ -244,6 +248,11 @@ export function studentRoutes(deps: AppDeps): Router {
             average: z.number().nullable(),
           }),
         ),
+        /**
+         * The last term of the school year before, when Marksy has it: what the first term compares with ("was: in
+         * Quarter IV last year", design.md 5.3, D69); null otherwise and without terms
+         */
+        lastYearTerm: z.object({ termKind, termIndex: z.number() }).nullable(),
         /** The school's holidays inside the school year: tinted in the sheet's calendar and the term strip */
         holidays: z.array(z.object({ from: z.string(), to: z.string() })),
         /**
@@ -307,6 +316,9 @@ export function studentRoutes(deps: AppDeps): Router {
           count: t.start <= ctx.today ? countIn(t.start, t.end) : 0,
           average: t.start <= ctx.today ? averageIn(t.start, t.end) : null,
         })),
+        lastYearTerm: ctx.period.lastYearTerm
+          ? { termKind: ctx.period.lastYearTerm.kind, termIndex: ctx.period.lastYearTerm.index }
+          : null,
         holidays: ctx.holidayRows
           .filter((h) => h.end >= year.from && h.start <= year.to)
           .map((h) => ({ from: h.start, to: h.end })),
@@ -517,6 +529,8 @@ export function studentRoutes(deps: AppDeps): Router {
         comments: z.enum(['all', 'only', 'none']).default('all'),
         tags: z.string().optional(),
         tagMode: z.enum(['any', 'all']).default('any'),
+        /** The level picked on the summary card (design.md 5.3a): only the marks at that level of the scale */
+        level: bandRole.optional(),
         cursor: z.coerce.number().int().min(0).default(0),
         limit: z.coerce.number().int().min(1).max(200).default(50),
       }),
@@ -531,11 +545,54 @@ export function studentRoutes(deps: AppDeps): Router {
         comments: query.comments,
         tags: query.tags?.split(',').filter(Boolean),
         tagMode: query.tagMode,
+        level: query.level,
         feed: true,
       });
       const page = all.slice(query.cursor, query.cursor + query.limit);
       const next = query.cursor + query.limit < all.length ? query.cursor + query.limit : null;
       return { period: periodOf(p), items: page, next };
+    },
+  );
+
+  route(
+    r,
+    {
+      method: 'get',
+      path: '/api/students/:id/marks/summary',
+      summary:
+        "Marks' summary card (design.md 5.3a): the period against the previous one of its kind, by average and level",
+      tags: ['students'],
+      access: 'member',
+      params: childParams,
+      query: periodQuery.extend({
+        comments: z.enum(['all', 'only', 'none']).default('all'),
+        tags: z.string().optional(),
+        tagMode: z.enum(['any', 'all']).default('any'),
+      }),
+      response: z.object({ period: periodOut, summary: marksSummaryOut.nullable() }),
+      errors: { 404: 'No such child or period' },
+    },
+    async (req, { params, query }) => {
+      const ctx = await child(req, params.id);
+      const p = resolvePeriod(ctx, query);
+      // no card for a child without marks or with "Only the teacher's comments" (filter.commentsOnly) on
+      if (!ctx.scale || query.comments === 'only' || !p.instance) return { period: periodOf(p), summary: null };
+      const pass = await markPassOf(deps.db, ctx, {
+        comments: query.comments,
+        tags: query.tags?.split(',').filter(Boolean),
+        tagMode: query.tagMode,
+      });
+      const facts = (await marksIn(deps.db, ctx.student.id)).filter(pass).map(factOf);
+      const prev = previousInstance(ctx.period, p.instance);
+      const s = marksSummary(ctx.scale, facts, { from: p.from, to: p.to }, prev && { from: prev.from, to: prev.to });
+      return {
+        period: periodOf(p),
+        summary: {
+          ...s,
+          prevPeriod: prev ? instanceOut({ ...prev, ...(prev.term && { term: prev.term }) }) : null,
+          lastYear: !!prev && prev.kind === 'term' && prev.from < ctx.period.schoolYear.from,
+        },
+      };
     },
   );
 

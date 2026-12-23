@@ -264,7 +264,17 @@ describe('read API', () => {
   it('another family’s data is not reachable; a shared child is, without the other family’s names', async () => {
     const papa = await signIn(DEMO_LOGINS.otherParent);
     expect((await papa.get('/api/students')).body.map((c: { id: string }) => c.id)).toEqual([mark.id]);
-    for (const path of ['overview', 'marks', 'subjects', 'schedule?week=0', 'events', 'school', 'finals/quarters'])
+    for (const path of [
+      'overview',
+      'marks',
+      'marks/summary?period=year',
+      'periods',
+      'subjects',
+      'schedule?week=0',
+      'events',
+      'school',
+      'finals/quarters',
+    ])
       expect((await papa.get(`/api/students/${milena.id}/${path}`)).status, path).toBe(404);
     // Mark is followed by both: a "Ready" (lesson.ready) made by the mother shows her name to her family only
     const [lesson] = await db.select().from(lessons).where(eq(lessons.studentId, mark.id)).limit(1);
