@@ -197,6 +197,19 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent
 @media (prefers-reduced-motion: reduce) { .cbar .cbtoday { animation: none; } }
 /* the sheet behind it: quick presets, the kind of period, a calendar that fits the kind, the filters this screen has */
 .cbs { display: flex; flex-direction: column; gap: 8px; }
+/* the bar's sheet opens over the whole screen, status bar to tab bar, so the calendar and the filters get all of it */
+.sheet-bg:has(.cbs) { align-items: stretch; }
+.sheet:has(> .cbs) { max-height: none; height: 100%; border-radius: 0; padding-top: 0; animation: cbslide .22s ease-out; }
+@keyframes cbslide { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet:has(> .cbs) { animation: none; } }
+.cbtop { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px; margin: 0 -20px; padding: 50px 20px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.cbtop b { flex: 1; font-size: 20px; font-weight: 800; }
+.cbtop .cbx { width: 40px; height: 40px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; color: var(--ink); flex: none; }
+.cbtop .cbx svg { width: 18px; height: 18px; }
+.sheet:has(> .cbs) .cbd { padding: 4px 0 3px; gap: 3px; }
+.cbd > span:first-child { display: inline-grid; place-items: center; min-width: 28px; height: 28px; line-height: 1; padding: 0 4px; border-radius: 999px; }
+.sheet:has(> .cbs) .cbmt { min-height: 108px; }
+.sheet:has(> .cbs) > .cbs { flex: 1 0 auto; } .sheet:has(> .cbs) .cbfoot { margin-top: auto; }
 .cbs > .label { margin-top: 8px; }
 .cbquick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 2px; }
 .cbquick::-webkit-scrollbar { display: none; }
@@ -223,8 +236,8 @@ button.cbwk:disabled { cursor: default; }
 .cbwk[aria-pressed="true"] .cbd, button.cbd[aria-pressed="true"] { color: var(--accent-ink); }
 button.cbd[aria-pressed="true"] { background: var(--accent); }
 .cbwk[aria-pressed="true"] .cbd.hol::before, button.cbd[aria-pressed="true"].hol::before { display: none; }
-.cbd.today > span:first-child { box-shadow: 0 0 0 2px var(--accent); border-radius: 999px; padding: 0 5px; }
-.cbwk[aria-pressed="true"] .cbd.today > span:first-child, button.cbd[aria-pressed="true"].today > span:first-child { box-shadow: 0 0 0 2px var(--accent-ink); }
+.cbd.today > span:first-child { box-shadow: inset 0 0 0 2px var(--accent); }
+.cbwk[aria-pressed="true"] .cbd.today > span:first-child, button.cbd[aria-pressed="true"].today > span:first-child { box-shadow: inset 0 0 0 2px var(--accent-ink); }
 .cbdots { display: flex; gap: 2px; height: 5px; }
 .cbdots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink3); }
 .cbdots i.critical { background: var(--band-critical-fg); } .cbdots i.low, .cbdots i.test { background: var(--band-low-fg); } .cbdots i.ok { background: var(--band-ok-fg); } .cbdots i.good { background: var(--band-good-fg); } .cbdots i.top { background: var(--band-top-bg); } .cbdots i.tag { background: var(--accent); }
@@ -1848,7 +1861,7 @@ function ctxSheetHtml(mode) {
   const quick = mode === 'lessons'
     ? [['lday', +TODAY, 'Сегодня', state.lkind === 'day' && sameDay(curLday(), TODAY)], ['lday', +dayOnly(nsd), dayTitle(nsd), state.lkind === 'day' && sameDay(curLday(), nsd)], ['lweek', 0, 'Эта неделя', state.lkind === 'week' && state.lweek === 0], ['lweek', 1, 'Следующая неделя', state.lkind === 'week' && state.lweek === 1]]
     : [['week', 0, 'Эта неделя'], ['week', 1, 'Прошлая неделя'], ['month', 0, 'Этот месяц'], ...(CAPS.terms ? [['quarter', 0, termWords().this]] : []), ['year', 0, 'Весь год']].map(([k, v, l]) => [k, v, l, state.period === k && state.offset === v]);
-  let h = `<div class="cbs"><b class="stitle">${title}</b>
+  let h = `<div class="cbs"><div class="cbtop"><b>${title}</b><button class="cbx" data-cbdone aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <span class="label">Быстро</span><div class="cbquick">${quick.map(([k, v, l, on]) => `<button data-cbquick="${k}:${v}" aria-pressed="${on}">${l}</button>`).join('')}</div>
     <span class="label">${mode === 'lessons' ? 'Показывать' : 'Период'}</span>`;
   if (mode === 'lessons') h += `<div class="seg">${[['day', 'День'], ['week', 'Неделя']].map(([k, v]) => `<button data-cblkind="${k}" aria-pressed="${state.lkind === k}">${v}</button>`).join('')}</div>${cbLessonCal()}`;

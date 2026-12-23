@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../app/App';
@@ -116,6 +116,91 @@ describe('the period bar', () => {
     expect(within(sheet).getByRole('button', { name: 'Trimester', pressed: true })).toBeTruthy();
     expect(within(sheet).getAllByRole('button', { name: /Trimester III/ }).length).toBeGreaterThan(0);
     expect(screen.getByText('nothing to compare with')).toBeTruthy();
+  });
+
+  it('the panel is a full-screen modal: focus goes in and stays, ×, Esc and back close it, focus comes back', async () => {
+    fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/marks`} />);
+    const opener = await screen.findByRole('button', { name: 'Period and filters' });
+    const open = async () => {
+      await user.click(opener);
+      const panel = await screen.findByRole('dialog', { name: 'Period and filters' });
+      expect(panel.contains(document.activeElement)).toBe(true);
+      return panel;
+    };
+    const closed = async () => {
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(document.activeElement).toBe(opener);
+      // the panel's history entry is taken back: the next back leaves the screen, not a closed panel
+      await waitFor(() => expect(window.history.state?.marksyPanel).toBeFalsy());
+    };
+
+    const panel = await open();
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+    // the header: the title and the round ×, before everything else
+    const header = within(panel).getByText('Period and filters', { selector: 'b' }).parentElement!;
+    expect(within(header).getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(
+      header.compareDocumentPosition(within(panel).getByText('Quick')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Tab goes round inside the panel, both ways
+    for (let i = 0; i < 30; i++) {
+      await user.tab();
+      expect(panel.contains(document.activeElement)).toBe(true);
+    }
+    await user.tab({ shift: true });
+    expect(panel.contains(document.activeElement)).toBe(true);
+    await user.click(within(panel).getByRole('button', { name: 'Close' }));
+    await closed();
+
+    await open();
+    await user.keyboard('{Escape}');
+    await closed();
+
+    // the system back gesture closes the panel and stays on the screen
+    await open();
+    expect(window.history.state?.marksyPanel).toBe(true);
+    window.history.back();
+    await closed();
+    expect(screen.getByRole('heading', { name: 'Marks' })).toBeTruthy();
+  });
+
+  it('the footer comes last and is pushed to the bottom even when the content is short', async () => {
+    fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}`} />);
+    await user.click(await screen.findByRole('button', { name: /^Period: / }));
+    const panel = await screen.findByRole('dialog', { name: 'Period' });
+    // Year is the shortest picture; Home has no filters, so no Reset
+    await user.click(within(panel).getByRole('button', { name: 'Year' }));
+    const footer = panel.querySelector<HTMLElement>('[data-panel-footer]')!;
+    expect(within(footer).queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(within(footer).getByRole('button', { name: 'Done' })).toBeTruthy();
+    // the layout that keeps it there (jsdom has no boxes; smoke:ui measures it): a column that fills the panel, the
+    // footer last in it with an auto top margin and sticky to the bottom
+    const column = footer.parentElement!;
+    expect(column.lastElementChild).toBe(footer);
+    expect(footer.className).toMatch(/\bmt-auto\b/);
+    expect(footer.className).toMatch(/\bsticky\b/);
+    expect(footer.className).toMatch(/\bbottom-0\b/);
+    for (let el: HTMLElement | null = column; el && el !== panel; el = el.parentElement)
+      expect(el.className).toMatch(/\bflex-1\b/);
+    expect(panel.className).toMatch(/\bh-full\b/);
+  });
+
+  it('day numbers sit in round cells, today a ring inside its own', async () => {
+    fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/marks`} />);
+    await user.click(await screen.findByRole('button', { name: 'Period and filters' }));
+    const panel = await screen.findByRole('dialog', { name: 'Period and filters' });
+    const numbers = [...panel.querySelectorAll<HTMLElement>('[data-day-number]')];
+    expect(numbers.length).toBeGreaterThan(27);
+    for (const n of numbers) expect(n.className).toMatch(/\bh-7\b.*\bmin-w-7\b.*\brounded-pill\b/);
+    // today, 21 October, is in the selected week: the ring in the accent ink, inset
+    const today = numbers.filter((n) => /inset_0_0_0_2px/.test(n.className));
+    expect(today.map((n) => n.textContent)).toEqual(['21']);
   });
 
   it('a Sunday-first person gets other weeks from the same data, and a calendar that starts on Sunday', async () => {

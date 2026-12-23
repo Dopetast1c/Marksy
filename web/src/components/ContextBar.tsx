@@ -261,7 +261,7 @@ function BarRow({
         )}
       </div>
       {under && <p className="-mt-1 mb-0.5 px-1 text-[12px] text-ink3">{under}</p>}
-      <BottomSheet open={open} onClose={close} label={title}>
+      <BottomSheet open={open} onClose={close} label={title} full>
         {sheet(close)}
       </BottomSheet>
     </>

@@ -232,7 +232,9 @@ function shooter(page, settle, { dir, family, device, lang, log }) {
   const label = (name) => `${family}/${device}${lang ? `/${lang}` : ''}${dark ? '/dark' : ''}/${name}`;
   return async (name) => {
     await settle();
-    await page.screenshot({ path: file(name), fullPage: true });
+    // a full-screen panel (the period bar's, design.md 5.0) is the screen: the page behind it would only add its length
+    const panel = (await page.locator('[data-panel]').count()) > 0;
+    await page.screenshot({ path: file(name), fullPage: !panel });
     log.push(`ok  ${label(name)}`);
     const { cut, wide } = await overflowReport(page);
     if (!cut.length && !wide) return;
@@ -247,6 +249,17 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
   watchCsp(page, `${family.key}/${device}`, log);
   const settle = trackRequests(page);
   const shot = shooter(page, settle, { dir, family: family.key, device, lang, log });
+  // the period bar's panel (design.md 5.0) covers the screen and its footer sits on the bottom edge, also with short
+  // content; a WARN says how far above it the footer stopped
+  const footerAtBottom = async (name) => {
+    const gap = await page.evaluate(() => {
+      const footer = document.querySelector('[role=dialog] [data-panel-footer]');
+      return footer ? Math.round(window.innerHeight - footer.getBoundingClientRect().bottom) : null;
+    });
+    if (gap !== null && Math.abs(gap) <= 1) return;
+    const where = `${family.key}/${device}${lang ? `/${lang}` : ''}${options.dark ? '/dark' : ''}/${name}`;
+    log.push(`WARN ${where}: the panel's footer is ${gap === null ? 'missing' : `${gap} px above the bottom edge`}`);
+  };
   try {
     // the screens before sign-in: once per device is enough, they do not depend on the family
     if (family.key === 'seed') {
@@ -334,6 +347,7 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
         await page.getByRole('button', { name: await say(page, 'bar.buttonSchedule'), exact: true }).click();
         await page.getByRole('button', { name: await say(page, 'period.week'), exact: true }).click();
         await shot('schedule-sheet');
+        await footerAtBottom('schedule-sheet');
         await page.keyboard.press('Escape');
         await shot('schedule-week');
       }
@@ -353,19 +367,24 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
           await shot('tag-edit');
         }
       }
-      // the period and filters sheet (bar.button, design.md 5.0) of the first child with marks: on Marks with its
-      // filters, then on Home with Month (period.month) for the month tiles
+      // the period and filters panel (bar.button, design.md 5.0) of the first child with marks: on Marks with its
+      // filters, then on Home with Month (period.month) for the month tiles and Year (period.year), the shortest
+      // content, whose footer must still sit on the bottom edge; closed by × (bar.close)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
         await page.goto(`${base}/s/${kid.id}/marks`);
         await page.getByRole('button', { name: await say(page, 'bar.button'), exact: true }).click();
         await shot('period-sheet');
+        await footerAtBottom('period-sheet');
         await page.keyboard.press('Escape');
         await page.goto(`${base}/s/${kid.id}`);
         await page.getByRole('button', { name: await say(page, 'bar.buttonPeriod'), exact: true }).click();
         await page.getByRole('button', { name: await say(page, 'period.month'), exact: true }).click();
         await shot('period-sheet-month');
+        await page.getByRole('button', { name: await say(page, 'period.year'), exact: true }).click();
+        await shot('period-sheet-year');
+        await footerAtBottom('period-sheet-year');
         await page.getByRole('button', { name: await say(page, 'period.week'), exact: true }).click();
-        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: await say(page, 'bar.close'), exact: true }).click();
       }
       // Finals (finals.screen) of the first child with marks (a year without marks has none)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {

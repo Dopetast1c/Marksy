@@ -89,6 +89,7 @@
   "bar.show": "Show",
   "bar.reset": "Reset",
   "bar.done": "Done",
+  "bar.close": "Close",
   "bar.showComments": "Show the comments",
   "bar.prevMonth": "Previous month",
   "bar.nextMonth": "Next month",

@@ -62,11 +62,14 @@ function Presets({ items }: { items: { key: string; label: string; on: boolean; 
   );
 }
 
-/** The footer: stays at the bottom of the sheet while it scrolls */
+/** The footer: at the bottom of the panel even when the content is short, and stays there while it scrolls */
 function Footer({ reset, main }: { reset?: () => void; main: { label: string; onClick: () => void } }) {
   const t = useT();
   return (
-    <div className="sticky -bottom-7 z-[1] -mx-5 mt-2 -mb-7 flex gap-2 border-t border-line bg-surface px-5 pt-2.5 pb-[22px]">
+    <div
+      data-panel-footer
+      className="sticky bottom-0 z-[1] -mx-5 mt-auto flex gap-2 border-t border-line bg-surface px-5 pt-2.5 pb-[max(22px,env(safe-area-inset-bottom))]"
+    >
       {reset && (
         <Button ghost fit onClick={reset}>
           {t('bar.reset')}
@@ -155,9 +158,10 @@ function LegendItem({ swatch, children }: { swatch: string; children: ReactNode 
   );
 }
 
-const RING = 'rounded-pill px-[5px]';
-const RING_OFF = 'shadow-[0_0_0_2px_var(--accent)]';
-const RING_ON = 'shadow-[0_0_0_2px_var(--accent-ink)]';
+// the day number sits in a round cell of at least 28 px; today is a ring inside it
+const NUMBER = 'relative inline-grid h-7 min-w-7 place-items-center rounded-pill px-1 leading-none';
+const RING_OFF = 'shadow-[inset_0_0_0_2px_var(--accent)]';
+const RING_ON = 'shadow-[inset_0_0_0_2px_var(--accent-ink)]';
 
 /** One day of a calendar: the number, the holiday tint, today's ring, the dots under it */
 function DayCell({
@@ -180,7 +184,7 @@ function DayCell({
   const quiet = date > today || weekend.includes(weekdayOf(date));
   return (
     <span
-      className={`relative flex flex-col items-center gap-0.5 rounded-[10px] py-px text-[14px] leading-[1.6] font-bold ${
+      className={`relative flex flex-col items-center gap-[3px] rounded-[10px] pt-1 pb-[3px] text-[14px] font-bold ${
         selected ? 'text-accent-ink' : quiet ? 'text-ink3' : 'text-ink'
       } ${date.slice(0, 7) !== month.slice(0, 7) ? 'opacity-45' : ''}`}
     >
@@ -190,7 +194,7 @@ function DayCell({
           className={`absolute inset-y-0 inset-x-[3px] rounded-[8px] bg-holiday-bg ${date > today ? 'opacity-50' : ''}`}
         />
       )}
-      <span className={`relative ${date !== today ? '' : selected ? `${RING} ${RING_ON}` : `${RING} ${RING_OFF}`}`}>
+      <span data-day-number className={`${NUMBER} ${date !== today ? '' : selected ? RING_ON : RING_OFF}`}>
         {Number(date.slice(8, 10))}
       </span>
       <span className="relative flex h-[5px] gap-0.5" aria-hidden="true">
@@ -284,7 +288,7 @@ function MonthPicture({ p, scale, select }: { p: Periods; scale: GradingScale | 
             disabled={!inst}
             aria-pressed={kind === 'month' && offset === o}
             onClick={() => select('month', o)}
-            className={`flex min-h-24 flex-col gap-1.5 overflow-hidden rounded-[14px] px-2 py-[9px] text-left shadow-[inset_0_0_0_1px_var(--line)] disabled:opacity-45 ${TILE_ON}`}
+            className={`flex min-h-[108px] flex-col gap-1.5 overflow-hidden rounded-[14px] px-2 py-[9px] text-left shadow-[inset_0_0_0_1px_var(--line)] disabled:opacity-45 ${TILE_ON}`}
           >
             <b className="truncate text-[13.5px]">{monthTitle(m, locale)}</b>
             <span className="mt-auto flex flex-col items-start gap-1 text-[11px] font-semibold text-ink3">
@@ -530,10 +534,8 @@ export function PeriodSheet({
       : shown == null
         ? t('bar.done')
         : t('filter.tags.show', { count: shown });
-  const title = filters ? t('bar.button') : t('bar.buttonPeriod');
   return (
-    <div className="flex flex-col gap-2">
-      <b className="text-[17px]">{title}</b>
+    <div className="flex flex-1 flex-col gap-2">
       <Label>{t('bar.quick')}</Label>
       <Presets items={presets} />
       <Label>{t('period.kind')}</Label>
@@ -646,8 +648,7 @@ export function ScheduleSheet({
     />
   );
   return (
-    <div className="flex flex-col gap-2">
-      <b className="text-[17px]">{t('bar.buttonSchedule')}</b>
+    <div className="flex flex-1 flex-col gap-2">
       <Label>{t('bar.quick')}</Label>
       <Presets items={presets} />
       <Label>{t('bar.show')}</Label>
