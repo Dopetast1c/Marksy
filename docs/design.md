@@ -517,7 +517,7 @@ The question: how long does the child actually work, per day and per subject, ov
 
 **Estimates when the timer was not used.** Children forget the timer, so the evening's "готово" ticks are turned into estimates, honestly labelled:
 - ticks of one day sorted by time; a gap between two consecutive ticks of **3 to 90 minutes** becomes an inferred session for the subject of the later tick, from the earlier tick to the later one, `source = inferred`, shown everywhere with **≈** and a dotted subject bar;
-- the first tick of the evening starts from the last app open if that was within 90 minutes, otherwise it gets no time (an open is the app's session check, `GET /api/auth/me`, stored as `users.last_open_at` and copied onto the tick as `lesson_prep.opened_at`; the ticks of anyone in the family count, since a parent may tick for the child);
+- the first tick of the evening starts from the last app open if that was within 90 minutes, otherwise it gets no time (an open is the app's session check, `GET /api/auth/me`, stored as `users.last_open_at` and copied onto the tick as `lesson_prep.opened_at` only when the child ticks: a tick is the child's and every family that follows the child sees the estimate, so a parent's app open never goes onto it; a parent's tick still counts as a tick, its first one of the evening without time);
 - a gap under 3 minutes is a **batch**: no time is estimated, the fact is shown as it is ("4 отметки «готово» за 2 минуты · время не посчитано"), with no judgement in the copy;
 - a gap over 90 minutes is a break, not studying;
 - where a timer session overlaps the gap, no estimate is made: the timer wins.

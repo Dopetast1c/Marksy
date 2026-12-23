@@ -70,6 +70,9 @@ export const PROTOTYPE_STATES = [
   ['avatar', 'avatarEdit', 'k', { avatarFor: 'm' }],
   ['school-bells', 'school', 'k', { schoolTab: 'bells' }],
   ['school-year', 'school', 'k', { schoolTab: 'year' }],
+  // Study (design.md 5.8) and the first step of its start sheet
+  ['study', 'study', 'k'],
+  ['study-start', 'study', 'k', { openStudyStart: true }],
   // Home (design.md 5.2) with the first quarter's finals posted (the prototype's finals toggle)
   ['home-posted', 'home', 'k', { finals: true }],
   // Tags (tags.title), the editor of the first tag, and the period and filters sheet (bar.button, design.md 5.0) of
@@ -437,6 +440,15 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
         await shot('school-bells');
         await page.goto(`${base}/s/${kid.id}/school?tab=year`);
         await shot('school-year');
+        // Study (screen.study, design.md 5.8) and its start sheet (study.start), opened and closed: nothing is started
+        await page.goto(`${base}/s/${kid.id}/study`);
+        await shot('study');
+        const start = page.getByRole('button', { name: await say(page, 'study.start') });
+        if (await start.count()) {
+          await start.first().click();
+          await shot('study-start');
+          await page.keyboard.press('Escape');
+        }
         // Tags (tags.title) with this child's hits and the editor of the first tag
         await page.goto(`${base}/more/tags`);
         await shot('tags');
@@ -547,7 +559,7 @@ async function shootPrototype(browser, device, dir, log) {
     for (const [name, screen, student, extra] of PROTOTYPE_STATES) {
       await page.evaluate(
         ([s, k, more]) => {
-          /* global state, go, TAGS, openCtxSheet */
+          /* global state, go, TAGS, openCtxSheet, openStudyStart */
           // as the prototype's own rail does: a chosen screen counts as a picked child
           document.getElementById('sheetBg').classList.remove('open');
           state.stack = [];
@@ -558,11 +570,12 @@ async function shootPrototype(browser, device, dir, log) {
           state.finals = false;
           state.filterLevel = '';
           if (k) state.student = k;
-          const { editFirstTag, openCtxSheet: sheet, ...rest } = more ?? {};
+          const { editFirstTag, openCtxSheet: sheet, openStudyStart: study, ...rest } = more ?? {};
           if (editFirstTag) state.editTag = JSON.parse(JSON.stringify(TAGS[0]));
           Object.assign(state, rest);
           go(s, false);
           if (sheet) openCtxSheet();
+          if (study) openStudyStart();
         },
         [screen, student, extra ?? null],
       );
