@@ -6756,6 +6756,30 @@
                         ]
                       }
                     },
+                    "lastYearTerm": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "termKind": {
+                          "type": "string",
+                          "enum": [
+                            "quarter",
+                            "trimester",
+                            "semester",
+                            "other"
+                          ]
+                        },
+                        "termIndex": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "termKind",
+                        "termIndex"
+                      ]
+                    },
                     "holidays": {
                       "type": "array",
                       "items": {
@@ -6816,6 +6840,7 @@
                     "counts",
                     "finals",
                     "terms",
+                    "lastYearTerm",
                     "holidays",
                     "days"
                   ]
@@ -8261,6 +8286,20 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "low",
+                "good",
+                "top"
+              ]
+            },
+            "required": false,
+            "name": "level",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": [
                 "integer",
                 "null"
@@ -8312,6 +8351,406 @@
                     "period",
                     "items",
                     "next"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such child or period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/students/{id}/marks/summary": {
+      "get": {
+        "summary": "Marks' summary card (design.md 5.3a): the period against the previous one of its kind, by average and level",
+        "tags": [
+          "students"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "quarter",
+                "term",
+                "year"
+              ],
+              "default": "week"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 400,
+              "default": 0
+            },
+            "required": false,
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "only",
+                "none"
+              ],
+              "default": "all"
+            },
+            "required": false,
+            "name": "comments",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "tags",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "default": "any"
+            },
+            "required": false,
+            "name": "tagMode",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "$ref": "#/components/schemas/Period"
+                    },
+                    "summary": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "average": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "levels": {
+                          "type": "object",
+                          "properties": {
+                            "critical": {
+                              "type": "number"
+                            },
+                            "low": {
+                              "type": "number"
+                            },
+                            "good": {
+                              "type": "number"
+                            },
+                            "top": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "critical",
+                            "low",
+                            "good",
+                            "top"
+                          ]
+                        },
+                        "prev": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "average": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "levels": {
+                              "type": "object",
+                              "properties": {
+                                "critical": {
+                                  "type": "number"
+                                },
+                                "low": {
+                                  "type": "number"
+                                },
+                                "good": {
+                                  "type": "number"
+                                },
+                                "top": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "critical",
+                                "low",
+                                "good",
+                                "top"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "average",
+                            "count",
+                            "levels"
+                          ]
+                        },
+                        "prevPeriod": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "week",
+                                "month",
+                                "term",
+                                "year",
+                                "custom"
+                              ]
+                            },
+                            "offset": {
+                              "type": "number"
+                            },
+                            "from": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": "string"
+                            },
+                            "termLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "termKind": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "quarter",
+                                "trimester",
+                                "semester",
+                                "other",
+                                null
+                              ]
+                            },
+                            "termIndex": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "offset",
+                            "from",
+                            "to",
+                            "end",
+                            "termLabel",
+                            "termKind",
+                            "termIndex"
+                          ]
+                        },
+                        "lastYear": {
+                          "type": "boolean"
+                        },
+                        "verdict": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "better",
+                                "worse",
+                                "same"
+                              ]
+                            },
+                            "arrow": {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "flat"
+                              ]
+                            },
+                            "slight": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "arrow",
+                            "slight"
+                          ]
+                        },
+                        "shift": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "topRole": {
+                              "type": "string",
+                              "enum": [
+                                "critical",
+                                "low",
+                                "good",
+                                "top"
+                              ]
+                            },
+                            "top": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "more",
+                                "fewer",
+                                null
+                              ]
+                            },
+                            "lowRoles": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "critical",
+                                  "low",
+                                  "good",
+                                  "top"
+                                ]
+                              }
+                            },
+                            "low": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "more",
+                                "fewer",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "topRole",
+                            "top",
+                            "lowRoles",
+                            "low"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "average",
+                        "count",
+                        "levels",
+                        "prev",
+                        "prevPeriod",
+                        "lastYear",
+                        "verdict",
+                        "shift"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "summary"
                   ]
                 }
               }

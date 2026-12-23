@@ -3,15 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
 import { initI18n } from '../../i18n';
-import { useDevice, useMarkFilter, usePeriod } from '../../state/store';
-import { fakeApi, KIDS } from '../../test/fake-api';
+import { useDevice, useMarkFilter, useMarksLevel, usePeriod, useSubjectsPeriod } from '../../state/store';
+import { fakeApi, KIDS, SUMMARY } from '../../test/fake-api';
 
 beforeAll(() => {
   initI18n('en');
 });
 beforeEach(() => {
   usePeriod.setState({ kind: 'week', offset: 0 });
+  useSubjectsPeriod.setState({ kind: 'term', offset: 0 });
   useMarkFilter.setState({ comments: false, tags: [], tagMode: 'any' });
+  useMarksLevel.setState({ level: null });
 });
 
 const [milena, mark] = KIDS as [(typeof KIDS)[number], (typeof KIDS)[number]];
@@ -83,6 +85,138 @@ describe('Marks', () => {
     expect(screen.getByRole('button', { name: 'Period' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /filters/ })).toBeNull();
     expect(api.urls.find((u) => u.includes('/marks?'))).toContain('comments=all');
+  });
+});
+
+describe('Marks, the summary card (design.md 5.3, D69)', () => {
+  const card = () => screen.findByRole('region', { name: 'Summary of the period' });
+
+  it('the average and its verdict against last week, two bars by level, the shift by share', async () => {
+    fakeApi({ signedIn: true });
+    render(<App at={`/s/${milena.id}/marks`} />);
+    const c = await card();
+    expect(within(c).getByText('7.4')).toBeTruthy();
+    expect(within(c).getByText('a bit worse')).toBeTruthy();
+    expect(within(c).getByText('8.2').parentElement!.textContent).toBe('was 8.2');
+    // this week's bar names its parts, best first; last week's bar is a picture
+    expect(within(c).getByText('this week')).toBeTruthy();
+    expect(within(c).getByText('last week')).toBeTruthy();
+    const parts = within(c)
+      .getAllByRole('button', { pressed: false })
+      .map((b) => b.getAttribute('aria-label'));
+    expect(parts).toEqual(['Only excellent: 3', 'Only good: 2', 'Only average: 2', 'Only low: 1']);
+    expect(within(c).getByText('Fewer excellent marks, more low and average ones.')).toBeTruthy();
+    expect(within(c).getByText('Tap a colour to show only those marks')).toBeTruthy();
+  });
+
+  it('each kind compares with the one before of its kind, by its own words', async () => {
+    usePeriod.setState({ kind: 'term', offset: 0 });
+    const api = fakeApi({
+      signedIn: true,
+      marksSummary: { ...SUMMARY, prevPeriod: null, prev: null, verdict: null, shift: null },
+    });
+    render(<App at={`/s/${milena.id}/marks`} />);
+    const c = await card();
+    expect(within(c).getByText('this quarter')).toBeTruthy();
+    expect(within(c).getByText('nothing to compare with')).toBeTruthy();
+    expect(within(c).queryByText('last quarter')).toBeNull();
+    expect(api.urls.some((u) => u.includes('/marks/summary?') && u.includes('period=term'))).toBe(true);
+  });
+
+  it('a level from the bar filters the feed, counts on the button, and is cleared by the bar, "Show all" and Reset', async () => {
+    const api = fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/marks`} />);
+    const c = await card();
+    await user.click(within(c).getByRole('button', { name: 'Only good: 2' }));
+    await waitFor(() => expect(api.urls.some((u) => u.includes('/marks?') && u.includes('level=good'))).toBe(true));
+    expect(within(c).getByRole('button', { name: 'Only good: 2', pressed: true })).toBeTruthy();
+    expect(within(c).getByText(/^Showing only good marks \(\d+–\d+\)$/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Period and filters, filters on: 1' })).toBeTruthy();
+    // the card never counts the level: its own request has none
+    expect(api.urls.filter((u) => u.includes('/marks/summary?')).every((u) => !u.includes('level='))).toBe(true);
+    // the same part again
+    await user.click(within(c).getByRole('button', { name: 'Only good: 2' }));
+    expect(await screen.findByRole('button', { name: 'Period and filters' })).toBeTruthy();
+    // "Show all"
+    await user.click(within(c).getByRole('button', { name: 'Only low: 1' }));
+    await user.click(within(c).getByRole('button', { name: 'Show all' }));
+    expect(useMarksLevel.getState().level).toBeNull();
+    // Reset in the panel
+    await user.click(within(c).getByRole('button', { name: 'Only low: 1' }));
+    await user.click(screen.getByRole('button', { name: 'Period and filters, filters on: 1' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset' }));
+    expect(useMarksLevel.getState().level).toBeNull();
+  });
+
+  it('the level is Marks’ own: Subjects and the subject screen never send it', async () => {
+    const api = fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/marks`} />);
+    await user.click(within(await card()).getByRole('button', { name: 'Only good: 2' }));
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Subjects' }),
+    );
+    await screen.findByText('Алгебра');
+    // the shared filter has nothing on: the button counts nothing there
+    expect(screen.getByRole('button', { name: 'Period and filters' })).toBeTruthy();
+    await user.click(screen.getByText('Алгебра').closest('button')!);
+    await screen.findByRole('heading', { name: 'Алгебра' });
+    const others = api.urls.filter((u) => u.includes('/subjects'));
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((u) => !u.includes('level='))).toBe(true);
+    // back on Marks it is still picked
+    await user.click(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Marks' }));
+    expect(await screen.findByRole('button', { name: 'Period and filters, filters on: 1' })).toBeTruthy();
+  });
+
+  it('tags narrow the card and say so; "Only the teacher’s comments" hides it; a child without marks has none', async () => {
+    useMarkFilter.setState({ tags: ['tag-test'] });
+    const api = fakeApi({ signedIn: true });
+    const { unmount } = render(<App at={`/s/${milena.id}/marks`} />);
+    expect(await card()).toBeTruthy();
+    expect(screen.getByText('Average · filtered')).toBeTruthy();
+    expect(api.urls.some((u) => u.includes('/marks/summary?') && u.includes('tags=tag-test'))).toBe(true);
+    unmount();
+
+    useMarkFilter.setState({ tags: [], comments: true });
+    fakeApi({ signedIn: true });
+    const second = render(<App at={`/s/${milena.id}/marks`} />);
+    expect(await screen.findByText('“Нет домашнего задания”')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Summary of the period' })).toBeNull();
+    second.unmount();
+
+    useMarkFilter.setState({ comments: false });
+    fakeApi({ signedIn: true });
+    render(<App at={`/s/${mark.id}/marks`} />);
+    expect(await screen.findByText('This class gets no marks.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Summary of the period' })).toBeNull();
+  });
+
+  it('simple mode has neither the card nor a level (design.md 5.7)', async () => {
+    useMarksLevel.setState({ level: 'good' });
+    const api = fakeApi({ signedIn: true, role: 'student', uiMode: 'simple' });
+    render(<App at={`/s/${milena.id}/marks`} />);
+    expect(await screen.findAllByText('Алгебра')).not.toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Summary of the period' })).toBeNull();
+    expect(api.urls.filter((u) => u.includes('/marks?')).every((u) => !u.includes('level='))).toBe(true);
+  });
+
+  it('a scale where lower is better: the arrow follows the number, the colour and the word what it means', async () => {
+    fakeApi({
+      signedIn: true,
+      marksSummary: {
+        ...SUMMARY,
+        average: 2.1,
+        prev: { ...SUMMARY.prev, average: 2.8 },
+        verdict: { tone: 'better', arrow: 'down', slight: false },
+      },
+    });
+    render(<App at={`/s/${milena.id}/marks`} />);
+    const c = await card();
+    const badge = within(c).getByText('better');
+    expect(badge.className).toContain('bg-band-good-bg');
+    expect(badge.querySelector('path')!.getAttribute('d')).toBe('M12 5v14M6 13l6 6 6-6');
   });
 });
 

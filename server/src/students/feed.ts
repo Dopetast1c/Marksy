@@ -1,5 +1,5 @@
-import { periodStats, projectFinal } from '@marksy/core';
-import type { MarkKind } from '@marksy/core';
+import { bandOf, periodStats, projectFinal } from '@marksy/core';
+import type { BandRole, MarkKind } from '@marksy/core';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { markEvents, marks, subjects, userSeen } from '../db/schema';
@@ -102,17 +102,27 @@ export async function feedItems(
     tagMode?: 'any' | 'all';
     /** Marks (screen.marks): absences as quiet rows and the finals card on the day they were posted */
     feed?: boolean;
+    /**
+     * The level picked on Marks' summary card (design.md 5.3a): only the marks with a value at that level of the scale,
+     * nothing else; Marks' own filter, never sent by Subjects or the subject screen
+     */
+    level?: BandRole | undefined;
   },
 ): Promise<FeedItem[]> {
   const seen = await lastSeen(deps, ctx);
   const items: FeedItem[] = [];
   const subjectOk = (sid: string | null) => !opts.subjectId || sid === opts.subjectId;
+  const scale = ctx.scale;
+  const level = opts.level && scale ? opts.level : null;
+  // a filter by tags or by level shows only the marks it names
+  const narrowed = !!opts.tags?.length || !!opts.level;
   if (opts.comments !== 'only') {
     // a mark carries its lesson's tags (6.3); with tags asked for, only the marks whose lesson carries them
     const { byLesson, shown } = await lessonTagsIn(deps.db, ctx, range);
     const pass = opts.tags?.length ? tagFilter(shown, opts.tags, opts.tagMode ?? 'any') : null;
     for (const m of await marksIn(deps.db, ctx.student.id, range)) {
       if (!subjectOk(m.subjectId)) continue;
+      if (opts.level && !(level && scale && m.values.some((v) => bandOf(scale, v) === level))) continue;
       const tagIds = (m.lessonId && byLesson.get(m.lessonId)) || [];
       if (pass && !pass(tagIds)) continue;
       items.push({
@@ -131,7 +141,7 @@ export async function feedItems(
       });
     }
   }
-  if (opts.comments !== 'none' && !opts.tags?.length) {
+  if (opts.comments !== 'none' && !narrowed) {
     for (const r of await remarksIn(deps.db, ctx, range)) {
       if (!subjectOk(r.subjectId)) continue;
       items.push({
@@ -145,7 +155,7 @@ export async function feedItems(
       });
     }
   }
-  if (opts.comments !== 'only' && !opts.tags?.length) {
+  if (opts.comments !== 'only' && !narrowed) {
     const since = new Date(ctx.now.getTime() - FEED_CHANGES_DAYS * 86_400_000);
     const changes = await deps.db
       .select({
@@ -175,8 +185,8 @@ export async function feedItems(
       });
     }
   }
-  // only on the unfiltered feed: a filter by tags or to the comments shows what it names
-  const plain = opts.feed && !opts.subjectId && opts.comments !== 'only' && !opts.tags?.length;
+  // only on the unfiltered feed: a filter by tags, by level or to the comments shows what it names
+  const plain = opts.feed && !opts.subjectId && opts.comments !== 'only' && !narrowed;
   if (plain) {
     for (const a of await absencesIn(deps.db, ctx, range)) {
       items.push({

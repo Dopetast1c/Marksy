@@ -9,7 +9,8 @@ import { inHolidays, monthsBetween, monthsOf, monthWeeks, monthYear, weekdayName
 import { numbers } from '../lib/numbers';
 import { kindLabel, monthTitle, nearLabel, roman, schoolYearLabel, termTitle } from '../lib/period';
 import type { Kind } from '../lib/period';
-import { useMarkFilter, usePeriod } from '../state/store';
+import { useScopedPeriod } from '../state/period-scope';
+import { useMarkFilter } from '../state/store';
 import { Button } from './Field';
 import { BackIcon } from './icons';
 import { TagNoteIcon } from './LessonRow';
@@ -213,7 +214,7 @@ const ROW =
 function WeekPicture({ p, select }: { p: Periods; select: (kind: Kind, offset: number) => void }) {
   const t = useT();
   const ds = dateStyle();
-  const { kind, offset } = usePeriod();
+  const { kind, offset } = useScopedPeriod();
   const selected = kind === 'week' ? p.instances.week?.find((i) => i.offset === offset) : undefined;
   const [month, setMonth] = useState(monthStartOf(selected?.from ?? p.today));
   const bands = new Map(p.days.map((d) => [d.date, d.bands]));
@@ -275,7 +276,7 @@ function countText(t: ReturnType<typeof useT>, p: Periods, i: { count: number } 
 function MonthPicture({ p, scale, select }: { p: Periods; scale: GradingScale | null; select: Select }) {
   const t = useT();
   const locale = intlLocale();
-  const { kind, offset } = usePeriod();
+  const { kind, offset } = useScopedPeriod();
   return (
     <div className="grid grid-cols-3 gap-2">
       {monthsOf(p.schoolYear.from, p.schoolYear.to).map((m) => {
@@ -309,7 +310,7 @@ function TermPicture({ p, scale, select }: { p: Periods; scale: GradingScale | n
   const t = useT();
   const ds = dateStyle();
   const locale = intlLocale();
-  const { kind, offset } = usePeriod();
+  const { kind, offset } = useScopedPeriod();
   const terms = p.terms;
   if (!terms.length) return null;
   const y0 = terms[0]!.from;
@@ -396,7 +397,7 @@ function TermPicture({ p, scale, select }: { p: Periods; scale: GradingScale | n
 function YearPicture({ p, scale, select }: { p: Periods; scale: GradingScale | null; select: Select }) {
   const t = useT();
   const ds = dateStyle();
-  const { kind, offset } = usePeriod();
+  const { kind, offset } = useScopedPeriod();
   return (
     <>
       {(p.instances.year ?? []).map((y) => (
@@ -432,7 +433,7 @@ function MarkFilters({ studentId, subjectId, open }: { studentId: string; subjec
   const caps = useCapabilities(studentId);
   const store = useMarkFilter();
   const f = useMarkFilterFor(studentId);
-  const { kind, offset } = usePeriod();
+  const { kind, offset } = useScopedPeriod();
   const tags = useChildTags(studentId).data?.tags ?? [];
   const counts = useTagMarkCounts(studentId, { period: kind, offset }, subjectId, open).data;
   const comments = !!caps?.behaviour && caps.behaviour !== 'none';
@@ -486,22 +487,28 @@ function MarkFilters({ studentId, subjectId, open }: { studentId: string; subjec
   );
 }
 
-/** The period sheet of Home, Attention, Marks, Subjects and the subject screen */
+/** The period sheet of Attention, Marks, Subjects and the subject screen */
 export function PeriodSheet({
   studentId,
   filters,
   subjectId,
+  own,
   onDone,
 }: {
   studentId: string;
   filters: boolean;
   subjectId?: string;
+  /**
+   * The screen's own filter (Marks' level, design.md 5.3): named among the filters while it is on, with "Show all"
+   * (marks.summary.showAll), and cleared by Reset (bar.reset) with the rest
+   */
+  own?: { on: number; reset: () => void; label?: string | null } | undefined;
   onDone: () => void;
 }) {
   const t = useT();
   const periods = usePeriods(studentId);
   const scale = useScale(studentId);
-  const { kind, offset, setKind, setOffset } = usePeriod();
+  const { kind, offset, setKind, setOffset, start, fallback } = useScopedPeriod();
   const store = useMarkFilter();
   const f = useMarkFilterFor(studentId);
   const counts = useTagMarkCounts(studentId, { period: kind, offset }, subjectId, filters).data;
@@ -527,13 +534,15 @@ export function PeriodSheet({
     ...preset('year', 0, t('period.wholeYear')),
   ];
   const shown = counts ? tagMarkCount(counts, f.tags, store.tagMode) : null;
-  const main = !filters
-    ? t('bar.done')
-    : f.comments
-      ? t('bar.showComments')
-      : shown == null
-        ? t('bar.done')
-        : t('filter.tags.show', { count: shown });
+  // the tag counts know nothing of Marks' level: with one picked the button only closes (bar.done)
+  const main =
+    !filters || own?.on
+      ? t('bar.done')
+      : f.comments
+        ? t('bar.showComments')
+        : shown == null
+          ? t('bar.done')
+          : t('filter.tags.show', { count: shown });
   return (
     <div className="flex flex-1 flex-col gap-2">
       <Label>{t('bar.quick')}</Label>
@@ -555,14 +564,24 @@ export function PeriodSheet({
       ) : (
         <YearPicture p={p} scale={scale} select={select} />
       )}
+      {own?.on && own.label ? (
+        <div className="flex items-center justify-between gap-2 rounded-[10px] bg-accent-soft px-2.5 py-1 text-[13px] font-bold">
+          <span>{own.label}</span>
+          <button type="button" onClick={own.reset} className="min-h-11 font-extrabold whitespace-nowrap text-accent">
+            {t('marks.summary.showAll')}
+          </button>
+        </div>
+      ) : null}
       {filters && <MarkFilters studentId={studentId} subjectId={subjectId} open />}
       <Footer
         reset={
-          filters
+          filters || own
             ? () => {
                 store.clear();
                 store.setTagMode('any');
-                select('week', 0);
+                own?.reset();
+                // back to where the screen starts: this week on Marks, the current term on Subjects
+                select(kinds.includes(start) ? start : kinds.includes(fallback) ? fallback : 'week', 0);
               }
             : undefined
         }

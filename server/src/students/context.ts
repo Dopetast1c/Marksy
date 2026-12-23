@@ -105,7 +105,7 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
     ...(s.drop_step != null && { dropStep: s.drop_step }),
     ...(s.call_after != null && { callAfter: s.call_after }),
   };
-  const [{ year, past, termRows, holidayRows }, colorRows, [prefs]] = await Promise.all([
+  const [{ year, past, termRows, holidayRows, lastYearTerm }, colorRows, [prefs]] = await Promise.all([
     calendarOf(db, studentId, today),
     db
       .select({ subjectId: subjectColors.subjectId, color: subjectColors.color })
@@ -143,6 +143,8 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
       schoolYear: year ? { from: year.startDate, to: year.endDate } : { from: today, to: today },
       terms: termRows.map(termOf),
       pastYears: past.map((y) => ({ from: y.startDate, to: y.endDate })),
+      // a school without terms has no term to compare with
+      lastYearTerm: lastYearTerm && termRows.length ? termOf(lastYearTerm) : null,
     },
     colors: new Map(colorRows.map((r) => [r.subjectId, r.color])),
     guidance: prefs?.family.guidance !== false && prefs?.user.guidance !== false,
@@ -185,6 +187,10 @@ async function calendarOf(db: Db, studentId: string, today: ISODate) {
   const termRows = year
     ? await db.select().from(terms).where(eq(terms.schoolYearId, year.id)).orderBy(asc(terms.index))
     : [];
+  // the last term of the year before: what the first term compares with (design.md 5.3, D69)
+  const [lastYearTerm] = past[0]
+    ? await db.select().from(terms).where(eq(terms.schoolYearId, past[0].id)).orderBy(desc(terms.index)).limit(1)
+    : [];
   const holidayRows = year
     ? (
         await db
@@ -194,7 +200,7 @@ async function calendarOf(db: Db, studentId: string, today: ISODate) {
           .orderBy(asc(holidays.startDate))
       ).map((h) => ({ start: h.start, end: h.end, note: h.note, kind: h.kind }))
     : [];
-  return { year, past, termRows, holidayRows };
+  return { year, past, termRows, holidayRows, lastYearTerm: lastYearTerm ?? null };
 }
 
 /** ?period=week|month|quarter|year&offset=N, or ?from=&to= (design.md 9); `quarter` is the term kind */

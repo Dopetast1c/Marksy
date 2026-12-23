@@ -8,21 +8,23 @@ import { dateStyle, intlLocale, useT } from '../i18n';
 import { dayOfMonth } from '../lib/calendar';
 import { backLabel, nearLabel, rangeLabel, wasLine } from '../lib/period';
 import type { Kind } from '../lib/period';
-import { usePeriod } from '../state/store';
+import { useScopedPeriod } from '../state/period-scope';
 import { BottomSheet } from './BottomSheet';
 import { BackIcon, DownIcon, FiltersIcon, TodayIcon } from './icons';
 import { useMarkFilterFor } from './MarkFilter';
 import { PeriodSheet } from './PeriodSheet';
 
 // The period and filters bar (docs/design.md 5.0, ux-principles D66): one sticky row, the first line of the body of
-// every period screen (Home, Attention, Marks, Subjects, the subject screen, Timetable; Study sessions with M7). It
+// every period screen (Attention, Marks, Subjects, the subject screen, Timetable; Study sessions with M7; Home has none,
+// D68). It
 // replaces the kind control, the navigator with its arrows at the screen edges and the filter chips. Left to right:
 // "Period and filters" (bar.button) with the number of filters on; the period chip, which says where the period is
 // from now ("3 weeks ago", schedule.weeksAgo) over its range ("12–18 Oct") and opens the same sheet; only while away from
 // now, the calendar glyph with today's date that comes back (bar.back.*); the two arrows together on the right, far
 // from where "Back" (app.back) lives, so stepping a period never looks like leaving the screen. The arrows never move:
 // the glyph appears before them. The bar owns the swipe over the body ([data-swipe-body]), which never starts on the
-// bar itself ([data-no-swipe]). The kind, offset and filters are shared by every screen and survive a child switch.
+// bar itself ([data-no-swipe]). The kind and offset are the screen's (Marks', or Subjects' own: PeriodScope, D69), the
+// tag and comment filters are shared by the mark screens, and all of them survive a child switch.
 
 /** What the bar shows and does, whoever owns the period: the mark screens (the shared store) or Timetable */
 export interface BarModel {
@@ -49,10 +51,15 @@ type PeriodProps = {
   filters?: boolean;
   /** the subject screen counts that subject's marks */
   subjectId?: string;
-  /** Home, Subjects and the subject screen show "was" (stat.was): the line under the bar says what it refers to */
+  /** Subjects and the subject screen show "was" (stat.was): the line under the bar says what it refers to */
   compare?: boolean;
   /** the subject screen (D45): the row continues the tinted header, rounded below, tinted while sticky */
   accent?: CSSProperties;
+  /**
+   * A filter of this screen alone, set outside the panel (Marks' level, design.md 5.3): the screen has filters, the
+   * button's badge counts it, the panel names it and its Reset (bar.reset) clears it with the rest
+   */
+  own?: { on: number; reset: () => void; label?: string | null };
 };
 
 type CustomProps = {
@@ -70,24 +77,24 @@ export function ContextBar(props: PeriodProps | CustomProps) {
   );
 }
 
-function PeriodContextBar({ studentId, filters = false, subjectId, compare = false, accent }: PeriodProps) {
+function PeriodContextBar({ studentId, filters = false, subjectId, compare = false, accent, own }: PeriodProps) {
   const t = useT();
   const ds = dateStyle();
   const periods = usePeriods(studentId);
-  const { kind, offset, step, setOffset, setKind } = usePeriod();
+  const { kind, offset, step, setOffset, setKind, fallback } = useScopedPeriod();
   const kinds = useMemo(() => (periods.data?.kinds ?? ['week', 'month', 'year']) as Kind[], [periods.data]);
   const list = useMemo(() => periods.data?.instances[kind] ?? [], [periods.data, kind]);
   const termKind = periods.data?.terms[0]?.termKind ?? null;
   const current = list.find((i) => i.offset === offset) ?? list[0];
   const withFilters = useHasFilters(studentId, filters);
   const f = useMarkFilterFor(studentId);
-  const on = withFilters ? f.tags.length + (f.comments ? 1 : 0) : 0;
+  const on = (withFilters ? f.tags.length + (f.comments ? 1 : 0) : 0) + (own?.on ?? 0);
 
-  // a child without terms (or a kind the other child had): back to the default kind; an offset the kind or child
-  // does not have: the oldest one it has
+  // a child without terms (or a kind the other child had): back to the screen's default kind (Marks: Week, Subjects:
+  // the school year); an offset the kind or child does not have: the oldest one it has
   useEffect(() => {
-    if (periods.data && !kinds.includes(kind)) setKind('week');
-  }, [periods.data, kinds, kind, setKind]);
+    if (periods.data && !kinds.includes(kind)) setKind(kinds.includes(fallback) ? fallback : 'week');
+  }, [periods.data, kinds, kind, setKind, fallback]);
   useEffect(() => {
     if (list.length && !list.some((i) => i.offset === offset)) setOffset(list[list.length - 1]!.offset);
   }, [list, offset, setOffset]);
@@ -109,12 +116,16 @@ function PeriodContextBar({ studentId, filters = false, subjectId, compare = fal
   return (
     <BarRow
       model={model}
-      title={withFilters ? t('bar.button') : t('bar.buttonPeriod')}
+      title={withFilters || own ? t('bar.button') : t('bar.buttonPeriod')}
       filtersOn={on}
       accent={accent}
-      under={compare && current ? wasLine(t, list, current, termKind, intlLocale()) : null}
+      under={
+        compare && current && periods.data
+          ? wasLine(t, list, current, termKind, intlLocale(), periods.data.lastYearTerm)
+          : null
+      }
       sheet={(close) => (
-        <PeriodSheet studentId={studentId} filters={withFilters} subjectId={subjectId} onDone={close} />
+        <PeriodSheet studentId={studentId} filters={withFilters} subjectId={subjectId} own={own} onDone={close} />
       )}
     />
   );

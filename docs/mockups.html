@@ -220,6 +220,23 @@ h4 + .hrow { border-top: 0; }
 .hrow .cond { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink3); font-weight: 600; }
 .hrest { font-size: 12.5px; color: var(--ink3); font-weight: 600; padding: 8px 0 0; border-top: 1px solid var(--line); margin: 0; }
 .hcard .btn.ghost { margin-top: 10px; }
+
+.msum .mhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.msum .mhead > div:first-child { display: flex; flex-direction: column; gap: 4px; }
+.msum .ml { font-size: 12.5px; color: var(--ink3); font-weight: 700; }
+.msum .mv { font: 600 34px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.msum .mvd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.msum .mc { font-size: 12.5px; color: var(--ink3); font-weight: 600; } .msum .mc b { color: var(--ink2); }
+.msum .sbars .lb { display: flex; flex-direction: column; line-height: 1.15; font-size: 12px; color: var(--ink3); }
+.msum .sbars .lb b { font-size: 14px; color: var(--ink); }
+.msum .mlv { display: grid; place-items: center; font-size: 12px; font-weight: 800; min-width: 0; overflow: hidden; padding: 0; }
+.msum .mlv.critical { background: var(--band-critical-bg); color: var(--band-critical-fg); } .msum .mlv.low { background: var(--band-low-bg); color: var(--band-low-fg); }
+.msum .mlv.good { background: var(--band-good-bg); color: var(--band-good-fg); } .msum .mlv.top { background: var(--band-top-bg); color: var(--band-top-fg); }
+.msum .mlv.on { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.msum .mshift { font-size: 14px; font-weight: 700; color: var(--ink2); margin: 10px 0 0; }
+.msum .mhint { display: block; font-size: 12px; color: var(--ink3); margin-top: 8px; }
+.msum .mlvon { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; font-weight: 700; }
+.msum .mlvon button { color: var(--accent); font-weight: 800; white-space: nowrap; }
 .pnav.cbar { gap: 8px; }
 .cbar .cbf { position: relative; flex: none; width: 42px; height: 42px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-card); display: grid; place-items: center; color: var(--ink); }
 .cbar .cbf svg { width: 21px; height: 21px; }
@@ -1396,15 +1413,15 @@ function reachedAverage(a, need) { return SCALE.higher ? a >= need : a <= need; 
 function keepMark(need, sum, count) { const raw = need * (count + 1) - sum; const v = SCALE.higher ? Math.ceil(raw / SCALE.step) * SCALE.step : Math.floor(raw / SCALE.step) * SCALE.step; return Math.max(SCALE.min, Math.min(SCALE.max, Math.round(v * 100) / 100)); }
 
 /* ---------- App state ---------- */
-const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, demoPeriod: 'none', cbMonth: null, weekStartPref: 'school', lastOrder: 'new', lastScope: 'year', avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
+const state = { matchChoice: 'follow', demoSchools: 'same', demoShared: false, nowMin: 19 * 60 + 12, schoolTab: 'bells', inboxRead: {}, study: { running: null, extra: [], onlyTimer: false }, targets: {}, look: { theme: 'light', bg: 'color', palette: 'sea', wall: 'cell', wallUrl: null, wallOp: 35, font: 'manrope' }, lkind: 'day', lday: null, lweek: 0, cancelled: {}, hwDone: {}, manualHw: {}, subjectColors: {}, finals: false, finalsMode: 'quarters', offset: 0, sync: 'ok', filterType: 'all', filterTags: [], filterTagMode: 'any', filterBelow: null, alwaysLast: false, demoPeriod: 'none', cbMonth: null, filterLevel: null, marksPer: null, weekStartPref: 'school', lastOrder: 'new', lastScope: 'year', avatarFor: 'k', editAlert: null, screen0: 'pick', guidance: true, uiMode: 'full', editTag: null, role: 'parent', student: 'k', screen: 'home', period: 'week', loginMode: 'login', rescanOpen: false, subjectId: null, target: 8, sort: 'alpha', subjMode: 'period', stack: [] };
 const SCREENS = [
-  ['login', 'Вход'], ['connectMatch', 'Подключение: ребёнок уже в Marksy'], ['pick', 'С кого начнём'], ['home', 'Главная', 'tab'], ['marks', 'Оценки', 'tab'], ['events', 'Внимание'], ['inbox', 'Уведомления'], ['finals', 'Итоговые отметки'], ['subjects', 'Предметы', 'tab'], ['subject', 'Предмет'], ['lessons', 'Расписание', 'tab'], ['school', 'Школа'],
+  ['login', 'Вход'], ['connectMatch', 'Подключение: ребёнок уже в Marksy'], ['pick', 'С кого начнём'], ['home', 'Главная', 'tab'], ['subjects', 'Предметы', 'tab'], ['marks', 'Оценки', 'tab'], ['events', 'Внимание'], ['inbox', 'Уведомления'], ['finals', 'Итоговые отметки'], ['subject', 'Предмет'], ['lessons', 'Расписание', 'tab'], ['school', 'Школа'],
   ['more', 'Ещё', 'tab'], ['notifications', 'Настройки уведомлений'], ['alertEdit', 'Правило уведомления'], ['tags', 'Теги'], ['tagEdit', 'Тег'], ['look', 'Оформление'], ['study', 'Занятия'], ['family', 'Семья'], ['avatarEdit', 'Аватар'], ['sync', 'Синхронизация'],
 ];
 const TABS = [
   ['home', 'Главная', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>'],
-  ['marks', 'Оценки', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'],
   ['subjects', 'Предметы', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'],
+  ['marks', 'Оценки', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'],
   ['lessons', 'Расписание', '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'],
   ['more', 'Ещё', '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>'],
 ];
@@ -1781,7 +1798,7 @@ function ctxMode() {
   return 'period';
 }
 function ctxCount(mode) {
-  if (mode === 'marks') return state.filterTags.length + (state.filterType !== 'all' ? 1 : 0) + (state.filterBelow ? 1 : 0);
+  if (mode === 'marks') return state.filterTags.length + (state.filterType !== 'all' ? 1 : 0) + (state.filterBelow ? 1 : 0) + (state.filterLevel && state.screen === 'marks' ? 1 : 0);
   if (mode === 'study') return state.study.onlyTimer ? 1 : 0;
   return 0;
 }
@@ -2354,8 +2371,10 @@ function selTags() { return state.filterTags.map(id => TAGS.find(t => t.id === i
 function tagChipText() { const sel = selTags(); if (!sel.length) return 'Теги'; if (sel.length === 1) return esc(sel[0].name); return `${esc(sel[0].name)} +${sel.length - 1}`; }
 // the mark filters live in the bar's sheet (ctxBar): «Теги» with any/all and «Только комментарии учителя»
 function filterChips() { return ''; }
-function applyFilters(list) {
+function applyFilters(list, skipLevel = false) {
   let items = list;
+  // the level picked in Оценки' summary bar filters Оценки only; the shared mark filter (D27) carries tags and comments
+  if (state.filterLevel && !skipLevel && state.screen === 'marks') items = items.filter(m => m.values.length && m.values.some(v => band(v) === state.filterLevel));
   if (state.filterTags.length) items = items.filter(m => tagMatch(markTagIds(m)));
   if (state.filterType === 'absent') items = items.filter(m => m.kind === 'ABSENT');
   if (state.filterType === 'comments') items = [];
@@ -2363,7 +2382,7 @@ function applyFilters(list) {
   return items;
 }
 function filterLabel() { return [selTags().map(t => t.name.toLowerCase()).join(state.filterTagMode === 'all' ? ' и ' : ' или '), state.filterType === 'absent' ? 'пропуски' : state.filterType === 'comments' ? 'комментарии учителя' : '', state.filterBelow ? worseLabel(state.filterBelow).toLowerCase() : ''].filter(Boolean).join(', ') || 'все'; }
-function filterIsOff() { return state.filterType === 'all' && !state.filterTags.length && !state.filterBelow; }
+function filterIsOff() { return state.filterType === 'all' && !state.filterTags.length && !state.filterBelow && !state.filterLevel; }
 // The tag sheet: tick one or several tags, choose how several combine, see how many marks that leaves.
 function filterBase() { const d = data(); return d.marks.filter(m => inRange(m.date, selRange()) && (state.screen !== 'subject' || m.subjectId === state.subjectId)); }
 function openTagFilter() {
@@ -2389,6 +2408,37 @@ function finalsCard(range) {
       <span class="muted small" style="display:block;margin-top:8px">${list.length} ${plural(list.length, 'предмет', 'предмета', 'предметов')} · ${diff ? `${diff} ${plural(diff, 'итог отличается', 'итога отличаются', 'итогов отличаются')} от округлённого среднего` : 'все итоги совпали с округлённым средним'} · итоги не входят в средний балл выше</span>
     </div></div>`;
 }
+
+/* Оценки: one compact card for the selected period above the feed (design.md 5.3a). The average with its verdict against
+   the previous period of the same kind, two bars (this period and the previous one) with the number of marks of each level
+   inside, one sentence on the shift. A level in the bar filters the feed to it; tapping it again, or «Показать все»,
+   clears it. It counts what the other filters leave, and says so. The old «Статистика» charts are gone. */
+const PERIOD_PAIR = { week: ['эта неделя', 'прошлая'], month: ['этот месяц', 'прошлый'], quarter: ['эта четверть', 'прошлая'], year: ['этот год', 'прошлый'] };
+const BAND_NAMES = { critical: 'Низкие', low: 'Средние', good: 'Хорошие', top: 'Отличные' };
+function marksSummary(range) {
+  if (state.filterType === 'comments' || cur().level <= 2) return '';
+  const d = data(), base = r => applyFilters(d.marks.filter(m => m.values.length && inRange(m.date, r)), true);
+  const now = base(range), prv = base(selRange(1));
+  if (!now.length && !prv.length) return '';
+  const vNow = valuesOf(now), vPrev = valuesOf(prv), a = avg(vNow), pa = avg(vPrev);
+  const cNow = levelCounts(vNow), cPrev = levelCounts(vPrev);
+  const roles = BAND_ROLES.filter(r => SCALE.bands[r][0] <= SCALE.bands[r][1]).slice().reverse();
+  const bar = (c, click) => `<span class="bar">${roles.map(r => c[r] ? (click ? `<button class="mlv ${r}${state.filterLevel === r ? ' on' : ''}" style="flex:${c[r]}" data-mlevel="${r}" aria-pressed="${state.filterLevel === r}" aria-label="Только ${BAND_NAMES[r].toLowerCase()}: ${c[r]}">${c[r]}</button>` : `<i class="${r}" style="flex:${c[r]}">${c[r]}</i>`) : '').join('')}</span>`;
+  // the shift in words, by each level's share of its period (periods have different numbers of marks)
+  const share = (c, n, rs) => n ? rs.reduce((x, r) => x + (c[r] || 0), 0) / n : 0;
+  const topR = [roles[0]], lowR = BAND_ROLES.slice(0, 2), parts = [];
+  if (vNow.length && vPrev.length) {
+    const dt = share(cNow, vNow.length, topR) - share(cPrev, vPrev.length, topR), dl = share(cNow, vNow.length, lowR) - share(cPrev, vPrev.length, lowR);
+    if (Math.abs(dt) >= .05) parts.push(`${BAND_WORDS[topR[0]]} стало ${dt < 0 ? 'меньше' : 'больше'}`);
+    if (Math.abs(dl) >= .05) parts.push(`${BAND_WORDS.critical.replace('низких', 'низких и средних')} ${parts.length ? '' : 'стало '}${dl < 0 ? 'меньше' : 'больше'}`);
+  }
+  const shift = parts.length ? parts.join(', ').replace(/^./, x => x.toUpperCase()) + '.' : vPrev.length ? 'По уровням примерно как в прошлый раз.' : '';
+  const [l1, l2] = PERIOD_PAIR[state.period] || PERIOD_PAIR.week, v = verdictOf(a, pa);
+  return `<div class="card msum"><div class="mhead"><div><span class="ml">Средняя${filterIsOff() || (state.filterLevel && state.filterType === 'all' && !state.filterTags.length) ? '' : ' · по фильтрам'}</span><span class="mv">${fmtAvg(a)}</span></div><div class="mvd">${vbadge(v)}<span class="mc">${pa != null ? `было <b>${fmtAvg(pa)}</b>` : 'раньше оценок не было'}</span></div></div>
+    <div class="sbars"><span class="lb">${l1}<b>${vNow.length}</b></span>${bar(cNow, true)}${vPrev.length ? `<span class="lb">${l2}<b>${vPrev.length}</b></span>${bar(cPrev, false)}` : ''}</div>
+    ${shift ? `<p class="mshift">${shift}</p>` : ''}
+    ${state.filterLevel ? `<div class="mlvon">Показаны только ${BAND_NAMES[state.filterLevel].toLowerCase()} (${bandLabel(state.filterLevel)}) <button data-mlevel="">Показать все</button></div>` : '<span class="mhint">Нажмите на цвет, чтобы показать только эти оценки</span>'}</div>`;
+}
 function renderMarks() {
   const d = data();
   const range = selRange();
@@ -2402,6 +2452,7 @@ function renderMarks() {
   return `${screenHeader('Оценки', periodSeg() + filterChips())}
   <div class="body">
     ${periodNav()}
+    ${marksSummary(range)}
     ${finalsEntry()}
     ${finalsCard(range)}
     ${groups.length ? groups.map(g => `<div><div class="day-h"><b>${dayLabel(g.date)}</b><span>${fmtDay(g.date)}</span></div>
@@ -3657,7 +3708,13 @@ document.getElementById('syncToggle').addEventListener('click', e => { const b =
 document.getElementById('calToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CAL = CALS[b.dataset.cal]; document.querySelectorAll('#calToggle button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 document.getElementById('scaleToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; SCALE = SCALES[b.dataset.scale]; state.target = SCALE.goals[Math.min(1, SCALE.goals.length - 1)]; state.filterBelow = null; ALERT_RULES = null; rebuildData(); document.querySelectorAll('#scaleToggle button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 document.getElementById('themeToggle').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setTheme(b.dataset.theme || 'system'); applyLook(); if (state.screen === 'look') render(); });
-document.getElementById('tabbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.stack = []; go(b.dataset.tab, false); });
+// Предметы always opens on the current term (the school year without terms) and compares it with the previous one;
+// Оценки keeps the period it was left on (design.md 5.3, D-subjects)
+function openTab(tab) {
+  if (tab === 'subjects') { if (!state.marksPer) state.marksPer = { period: state.period, offset: state.offset }; state.period = CAPS.terms ? 'quarter' : 'year'; state.offset = 0; }
+  else if (state.marksPer && tab !== 'subject') { state.period = state.marksPer.period; state.offset = state.marksPer.offset; state.marksPer = null; }
+}
+document.getElementById('tabbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.stack = []; openTab(b.dataset.tab); go(b.dataset.tab, false); });
 document.getElementById('view').addEventListener('click', e => {
   const t = e.target;
   const subj = t.closest('[data-subject]'); if (subj) { state.subjectId = subj.dataset.subject; go('subject'); return; }
@@ -3680,6 +3737,7 @@ document.getElementById('view').addEventListener('click', e => {
   const stt = t.closest('[data-start]'); if (stt) { state.student = stt.dataset.start; state.unpicked = false; state.stack = []; go('home', false); return; }
   const ss = t.closest('[data-stu-switch]'); if (ss) { switchStudent(ss.dataset.stuSwitch); return; }
   const p = t.closest('[data-period]'); if (p) { state.period = p.dataset.period; state.offset = 0; render(); return; }
+  const mlv = t.closest('[data-mlevel]'); if (mlv) { state.filterLevel = !mlv.dataset.mlevel || state.filterLevel === mlv.dataset.mlevel ? null : mlv.dataset.mlevel; render(); return; }
   if (t.closest('[data-cbopen]')) { state.cbMonth = null; openCtxSheet(); return; }
   if (t.closest('[data-cbnow]')) { if (state.screen === 'lessons') { state.lday = null; state.lweek = 0; } else state.offset = 0; render(); return; }
   const po = t.closest('[data-poff]'); if (po) { state.offset = Math.max(0, state.offset + Number(po.dataset.poff)); render(); return; }
@@ -3796,7 +3854,7 @@ document.getElementById('sheetBg').addEventListener('click', e => {
     else if (ds.cbtimer) state.study.onlyTimer = ds.cbtimer === 'timer';
     else if (ds.cbday) { state.lkind = 'day'; state.lday = sameDay(new Date(+ds.cbday), TODAY) ? null : new Date(+ds.cbday); }
     else if (ds.cblweek != null) { state.lkind = 'week'; state.lweek = +ds.cblweek; }
-    else if (ds.cbreset != null) { state.filterTags = []; state.filterType = 'all'; state.filterBelow = null; state.filterTagMode = 'any'; state.study.onlyTimer = false; state.period = 'week'; state.offset = 0; state.cbMonth = null; }
+    else if (ds.cbreset != null) { state.filterTags = []; state.filterType = 'all'; state.filterBelow = null; state.filterLevel = null; state.filterTagMode = 'any'; state.study.onlyTimer = false; state.period = 'week'; state.offset = 0; state.cbMonth = null; }
     render(); openCtxSheet(); return;   // the sheet stays open; the screen behind it updates live
   }
   if (e.target.closest('[data-cbdone]')) { document.getElementById('sheetBg').classList.remove('open'); render(); return; }

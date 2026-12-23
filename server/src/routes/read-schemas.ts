@@ -23,21 +23,20 @@ export const markChip = registry.register(
 /** A subject on a row: its family colour is a palette key of docs/tokens.json, null for "auto" (color.auto, design.md 6.6) */
 export const subjectRef = z.object({ id: z.string(), name: z.string(), color: z.string().nullable() });
 
-export const periodOut = registry.register(
-  'Period',
-  z.object({
-    kind: z.enum(['week', 'month', 'term', 'year', 'custom']),
-    offset: z.number(),
-    from: z.string(),
-    to: z.string(),
-    end: z.string(),
-    /** The diary's own name of the term, shown as it is */
-    termLabel: z.string().nullable(),
-    /** What a term is called comes from its kind through the app's words (CLAUDE.md, "quarter", term.quarter), never typed */
-    termKind: termKind.nullable(),
-    termIndex: z.number().nullable(),
-  }),
-);
+const periodShape = z.object({
+  kind: z.enum(['week', 'month', 'term', 'year', 'custom']),
+  offset: z.number(),
+  from: z.string(),
+  to: z.string(),
+  end: z.string(),
+  /** The diary's own name of the term, shown as it is */
+  termLabel: z.string().nullable(),
+  /** What a term is called comes from its kind through the app's words (CLAUDE.md, "quarter", term.quarter), never typed */
+  termKind: termKind.nullable(),
+  termIndex: z.number().nullable(),
+});
+
+export const periodOut = registry.register('Period', periodShape);
 
 export const periodOf = (p: ResolvedPeriod) =>
   instanceOut({ ...p, ...(p.instance?.term && { term: p.instance.term }) });
@@ -59,6 +58,35 @@ export const instanceOut = (i: {
   termLabel: i.term?.label ?? null,
   termKind: i.term?.kind ?? null,
   termIndex: i.term?.index ?? null,
+});
+
+export const bandRole = z.enum(['critical', 'low', 'good', 'top']);
+
+const levelsOut = z.object({ critical: z.number(), low: z.number(), good: z.number(), top: z.number() });
+const periodLevelsOut = z.object({ average: z.number().nullable(), count: z.number(), levels: levelsOut });
+
+/**
+ * Marks' summary card (design.md 5.3a, D69): the period and the previous one of its kind, each with its average and
+ * the marks of each level; the verdict on the average (as on Home); whether the best and the lower levels took a larger
+ * or smaller share. Not registered: it is sent nullable (a registered schema made nullable breaks the generated types)
+ */
+export const marksSummaryOut = periodLevelsOut.extend({
+  prev: periodLevelsOut.nullable(),
+  /** The previous period itself, for its label; null when the kind has none before (the first week of the year) */
+  prevPeriod: periodShape.nullable(),
+  /** The first term compares with the last term of the year before */
+  lastYear: z.boolean(),
+  verdict: z
+    .object({ tone: z.enum(['better', 'worse', 'same']), arrow: z.enum(['up', 'down', 'flat']), slight: z.boolean() })
+    .nullable(),
+  shift: z
+    .object({
+      topRole: bandRole,
+      top: z.enum(['more', 'fewer']).nullable(),
+      lowRoles: z.array(bandRole),
+      low: z.enum(['more', 'fewer']).nullable(),
+    })
+    .nullable(),
 });
 
 export const comparison = registry.register(

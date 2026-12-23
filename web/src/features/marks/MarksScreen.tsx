@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import type { FeedItem } from '../../api/queries';
-import { useMarksFeed } from '../../api/queries';
+import { useMarksFeed, usePeriods } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
 import { EmptyState } from '../../components/EmptyState';
 import { CommentRow } from '../../components/CommentRow';
@@ -19,12 +19,15 @@ import { roman } from '../../lib/period';
 import { subjectStyle } from '../../lib/subject-color';
 import { todayIn } from '../../lib/time';
 import { usePeriod } from '../../state/store';
+import { useLevelFor } from './level';
+import { MarksSummaryCard } from './MarksSummaryCard';
 
-// Marks (screen.marks; docs/design.md 5.3, ux-principles D27, D28, D30, D56): the list, nothing else; the average and
-// the bands are on Home (tabs.home). The period bar with the mark filters in its sheet, the finals entry row, then the days,
-// newest first. In a day: the finals card on the day a term's finals were posted, the marks (the work type only when
-// the diary set one, no placeholder), the absences as quiet rows (never marks), the teacher's comments without a mark,
-// the marks the teacher changed or removed. No "new" dot (D28) and no StatBlock (D30).
+// Marks (screen.marks; docs/design.md 5.3, ux-principles D27, D28, D30, D56, D69): the period bar with the mark filters
+// in its sheet, the summary card (the average against the period before and the marks per level, whose parts filter the
+// feed to one level), the finals entry row, then the days, newest first. In a day: the finals card on the day a term's
+// finals were posted, the marks (the work type only when the diary set one, no placeholder), the absences as quiet rows
+// (never marks), the teacher's comments without a mark, the marks the teacher changed or removed. No "new" dot (D28)
+// and no StatBlock (D30).
 
 type Group = { date: string; items: FeedItem[] };
 
@@ -48,7 +51,11 @@ export function MarksScreen() {
   const { kind, offset } = usePeriod();
   const filter = useMarkFilterFor(studentId);
   const tagWords = useTagWords(studentId);
-  const feed = useMarksFeed(studentId, { period: kind, offset }, filter.query);
+  // the level picked on the summary card: Marks' own filter (useLevelFor says when it applies)
+  const { offered, level, setLevel, label: levelLabel } = useLevelFor(studentId);
+  const feed = useMarksFeed(studentId, { period: kind, offset }, filter.query, level);
+  const periods = usePeriods(studentId);
+  const termKind = periods.data?.instances.term?.[0]?.termKind ?? null;
   const ds = dateStyle();
   const today = todayIn(tz);
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
@@ -168,6 +175,11 @@ export function MarksScreen() {
     const pastYear = kind === 'year' && offset > 0 && !!caps?.finalMarks;
     body = filter.comments ? (
       <EmptyState title={t('marks.empty.title')} text={t('marks.empty.comments')} />
+    ) : level ? (
+      <>
+        <EmptyState title={t('marks.empty.title')} text={t('marks.empty.level')} />
+        <MoreButton onClick={() => setLevel(null)}>{t('marks.summary.showAll')}</MoreButton>
+      </>
     ) : filter.tags.length ? (
       <EmptyState
         title={t('marks.empty.title')}
@@ -212,7 +224,12 @@ export function MarksScreen() {
     <Frame studentId={studentId}>
       <ScreenHeader title={t('screen.marks')} studentId={studentId} />
       <Body>
-        <ContextBar studentId={studentId} filters />
+        <ContextBar
+          studentId={studentId}
+          filters
+          own={offered ? { on: level ? 1 : 0, reset: () => setLevel(null), label: levelLabel } : undefined}
+        />
+        <MarksSummaryCard studentId={studentId} kind={kind} offset={offset} termKind={termKind} />
         <FinalsEntry studentId={studentId} />
         <div className={`flex flex-col gap-3 transition-opacity ${feed.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}

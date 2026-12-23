@@ -8,8 +8,9 @@ import { lanAddress, ownAddresses } from './smoke-lan.mjs';
 // fails the run), opens the app the way a phone does,
 // through http://<computer-ip>:5173, in a phone (360 px, touch) and a tablet (820 px), and walks login, "Who first?"
 // (pick.title), Home (screen.home) and Attention (screen.events) for the fictional demo family (pnpm db:seed) and for
-// the owner's family (MARKSY_DEV_EMAIL, MARKSY_DEV_PASSWORD from .env), then every child's Marks (screen.marks),
-// Subjects (screen.subjects), the subject screen, Finals (finals.screen) and Timetable (screen.schedule). The same states of docs/mockups.html are shot at the same sizes,
+// the owner's family (MARKSY_DEV_EMAIL, MARKSY_DEV_PASSWORD from .env), then every child's Subjects (screen.subjects),
+// the subject screen, Marks (screen.marks, with a level of its summary card picked), Finals (finals.screen) and
+// Timetable (screen.schedule). The same states of docs/mockups.html are shot at the same sizes,
 // so every screen has a pair to compare. Screenshots go to data/ui/<run>/ (last three runs kept, never committed);
 // the terminal shows file names, statuses and counts only, never a name from the data. Every shot is checked for text
 // that does not fit (an ellipsis, a spill, a page wider than the screen): a WARN line, quoting the text for the
@@ -48,12 +49,14 @@ export const PROTOTYPE_STATES = [
   ['home-1', 'home', 'k'],
   ['events-1', 'events', 'k'],
   ['home-2', 'home', 'm'],
-  ['marks-1', 'marks', 'k'],
-  ['marks-2', 'marks', 'm'],
+  // in the order of the tabs (D69): Subjects, then Marks with its summary card, with and without a level picked
   ['subjects-1', 'subjects', 'k'],
   ['subjects-2', 'subjects', 'm'],
   ['subject-1', 'subject', 'k', { subjectId: null }],
   ['subject-2', 'subject', 'm', { subjectId: null }],
+  ['marks-1', 'marks', 'k'],
+  ['marks-level', 'marks', 'k', { filterLevel: 'good' }],
+  ['marks-2', 'marks', 'm'],
   ['finals', 'finals', 'k', { finalsMode: 'quarters' }],
   ['finals-years', 'finals', 'k', { finalsMode: 'years' }],
   ['schedule-1', 'lessons', 'k', { lkind: 'day' }],
@@ -372,12 +375,11 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
     for (const [i, kid] of kids.entries()) {
       await page.goto(`${base}/s/${kid.id}`);
       await shot(`home-${i + 1}`);
-      await page.goto(`${base}/s/${kid.id}/marks`);
-      await shot(`marks-${i + 1}`);
+      // in the order of the tabs (D69): Subjects opens on the current term
       await page.goto(`${base}/s/${kid.id}/subjects`);
       await shot(`subjects-${i + 1}`);
       // the first subject of the list, as the prototype opens its first one
-      const first = await (await page.request.get(`${base}/api/students/${kid.id}/subjects?period=week`)).json();
+      const first = await (await page.request.get(`${base}/api/students/${kid.id}/subjects?period=term`)).json();
       const firstId = [...(first.subjects ?? [])].sort((a, b) => a.subject.name.localeCompare(b.subject.name))[0]
         ?.subject.id;
       if (firstId) {
@@ -389,6 +391,19 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
           await shot('subject-settings');
           await page.keyboard.press('Escape');
         }
+      }
+      // Marks (screen.marks) with its summary card (design.md 5.3); for the first child with marks also with the first
+      // level of the bar picked (marks.summary.part), then cleared by "Show all" (marks.summary.showAll)
+      await page.goto(`${base}/s/${kid.id}/marks`);
+      await shot(`marks-${i + 1}`);
+      if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
+        const card = page.getByRole('region', { name: await say(page, 'marks.summary.label'), exact: true });
+        const part = card.locator('button[aria-pressed]').first();
+        if (await part.count()) {
+          await part.click();
+          await shot('marks-level');
+          await card.getByRole('button', { name: await say(page, 'marks.summary.showAll'), exact: true }).click();
+        } else log.push(`WARN ${family.key}/${device}: Marks has no summary card to pick a level on`);
       }
       if (i === 0) {
         await page.goto(`${base}/s/${kid.id}/events`);
@@ -538,6 +553,7 @@ async function shootPrototype(browser, device, dir, log) {
           state.demoSchools = 'same';
           state.period = 'week';
           state.finals = false;
+          state.filterLevel = '';
           if (k) state.student = k;
           const { editFirstTag, openCtxSheet: sheet, ...rest } = more ?? {};
           if (editFirstTag) state.editTag = JSON.parse(JSON.stringify(TAGS[0]));

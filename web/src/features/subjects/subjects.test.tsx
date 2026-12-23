@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../app/App';
 import { initI18n } from '../../i18n';
-import { useMarkFilter, usePeriod, useSubjectSort } from '../../state/store';
+import { useMarkFilter, useMarksLevel, usePeriod, useSubjectSort, useSubjectsPeriod } from '../../state/store';
 import { fakeApi, KIDS, SUBJECT } from '../../test/fake-api';
 
 beforeAll(() => {
@@ -11,11 +11,90 @@ beforeAll(() => {
 });
 beforeEach(() => {
   usePeriod.setState({ kind: 'week', offset: 0 });
+  useSubjectsPeriod.setState({ kind: 'term', offset: 0 });
   useMarkFilter.setState({ comments: false, tags: [], tagMode: 'any' });
+  useMarksLevel.setState({ level: null });
   useSubjectSort.setState({ sort: 'alpha' });
 });
 
 const [milena, mark] = KIDS as [(typeof KIDS)[number], (typeof KIDS)[number]];
+const chip = (name: string) => screen.findByRole('button', { name: `Period and filters: ${name}` });
+const tab = (name: string) => within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name });
+
+describe('Subjects and Marks, each with its own period (design.md 5.3, D69)', () => {
+  it('the tabs: Home, Subjects, Marks, Timetable, More', async () => {
+    fakeApi({ signedIn: true });
+    render(<App at={`/s/${milena.id}/subjects`} />);
+    await screen.findByText('Алгебра');
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Home', 'Subjects', 'Marks', 'Timetable', 'More']);
+  });
+
+  it('the Subjects tab always lands on the current term; Marks keeps the period chosen there', async () => {
+    const api = fakeApi({ signedIn: true });
+    const user = userEvent.setup();
+    render(<App at={`/s/${milena.id}/marks`} />);
+    await user.click(await screen.findByRole('button', { name: 'Earlier' }));
+    expect(await chip('Last week, 12–18 Oct')).toBeTruthy();
+    await user.click(tab('Subjects'));
+    expect(await chip('This quarter, Quarter I')).toBeTruthy();
+    await waitFor(() => expect(api.urls.some((u) => u.includes('/subjects?') && u.includes('period=term'))).toBe(true));
+    // another period on Subjects
+    await user.click(screen.getByRole('button', { name: 'Period and filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Period and filters' });
+    await user.click(within(sheet).getByRole('button', { name: 'This month' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(await chip('This month, October')).toBeTruthy();
+    // Marks' own period is untouched
+    await user.click(tab('Marks'));
+    expect(await chip('Last week, 12–18 Oct')).toBeTruthy();
+    // and the tab puts Subjects back on the term
+    await user.click(tab('Subjects'));
+    expect(await chip('This quarter, Quarter I')).toBeTruthy();
+  });
+
+  it('a subject and back keeps the period chosen on Subjects', async () => {
+    const user = userEvent.setup();
+    fakeApi({ signedIn: true });
+    // the browser's own history, so that Back (header.back) steps back as on a phone
+    window.history.replaceState(null, '', `/s/${milena.id}/subjects`);
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Period and filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Period and filters' });
+    await user.click(within(sheet).getByRole('button', { name: 'This month' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(await chip('This month, October')).toBeTruthy();
+    await user.click(screen.getByText('Алгебра').closest('button')!);
+    expect(await screen.findByRole('heading', { name: 'Алгебра' })).toBeTruthy();
+    // the subject shows Subjects' period, not Marks' week
+    expect(await chip('This month, October')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Subjects' })).toBeTruthy();
+    expect(await chip('This month, October')).toBeTruthy();
+    expect(usePeriod.getState()).toMatchObject({ kind: 'week', offset: 0 });
+  });
+
+  it('switching the child on a subject opened from Subjects keeps Subjects’ period', async () => {
+    const user = userEvent.setup();
+    fakeApi({ signedIn: true });
+    useSubjectsPeriod.setState({ kind: 'month', offset: 0 });
+    window.history.replaceState(null, '', `/s/${milena.id}/subjects`);
+    render(<App />);
+    await user.click((await screen.findByText('Алгебра')).closest('button')!);
+    expect(await screen.findByRole('heading', { name: 'Алгебра' })).toBeTruthy();
+    expect(await chip('This month, October')).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: mark.name }));
+    // the other child has no such subject: their Subjects, and the navigation still says whose period it is
+    await waitFor(() => expect(window.location.pathname).toBe(`/s/${mark.id}/subjects`));
+    expect((window.history.state as { usr?: unknown } | null)?.usr).toEqual({ periodScope: 'subjects' });
+    expect(useSubjectsPeriod.getState()).toMatchObject({ kind: 'month', offset: 0 });
+    expect(usePeriod.getState()).toMatchObject({ kind: 'week', offset: 0 });
+  });
+});
 
 describe('Subjects', () => {
   it('every subject: last marks, the average with "was", a dash and words when there are none; the order sheet', async () => {
@@ -27,7 +106,7 @@ describe('Subjects', () => {
     const english = screen.getByText('Английский язык').closest('button')!;
     expect(within(english).getByText('adv.')).toBeTruthy();
     expect(within(english).getByText('—')).toBeTruthy();
-    expect(within(english).getByText('no marks over the week')).toBeTruthy();
+    expect(within(english).getByText('no marks over the quarter')).toBeTruthy();
     expect(screen.getByText(/^The arrow compares/)).toBeTruthy();
     // the order is a sheet, never a native select
     await userEvent.click(screen.getByRole('button', { name: 'Order of subjects' }));
@@ -43,7 +122,7 @@ describe('Subjects', () => {
     render(<App at={`/s/${milena.id}/subjects`} />);
     expect(await screen.findByText('2 comments')).toBeTruthy();
     expect(screen.getByText('no comments')).toBeTruthy();
-    expect(screen.queryByText('no marks over the week')).toBeNull();
+    expect(screen.queryByText('no marks over the quarter')).toBeNull();
   });
 
   it('a class without marks: lessons and homework, the next lesson, no filter and no order', async () => {

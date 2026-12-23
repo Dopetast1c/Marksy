@@ -1,3 +1,4 @@
+import type { BandRole } from '@marksy/core';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SubjectSort } from '../state/store';
 import { api, ApiFailure, data } from './client';
@@ -125,18 +126,39 @@ export type YearFinals =
 type FilterQuery = { comments: 'all' | 'only'; tags?: string; tagMode?: 'any' | 'all' };
 const FEED_PAGE = 100;
 
-/** Marks (screen.marks): the feed of the period under the mark filter, a page at a time */
-export const useMarksFeed = (id: string, q: PeriodQuery, f: FilterQuery) =>
+export type Level = BandRole;
+
+/**
+ * Marks (screen.marks): the feed of the period under the mark filter, a page at a time; `level` is Marks' own filter
+ * from the summary card (design.md 5.3), never sent by another screen
+ */
+export const useMarksFeed = (id: string, q: PeriodQuery, f: FilterQuery, level: Level | null = null) =>
   useInfiniteQuery({
-    queryKey: ['marks', id, q.period, q.offset, f.comments, f.tags ?? '', f.tagMode ?? 'any'],
+    queryKey: ['marks', id, q.period, q.offset, f.comments, f.tags ?? '', f.tagMode ?? 'any', level ?? ''],
     queryFn: ({ pageParam }) =>
       data(
         api.GET('/api/students/{id}/marks', {
-          params: { path: { id }, query: { ...q, ...f, cursor: pageParam, limit: FEED_PAGE } },
+          params: {
+            path: { id },
+            query: { ...q, ...f, ...(level && { level }), cursor: pageParam, limit: FEED_PAGE },
+          },
         }),
       ),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next ?? undefined,
+    placeholderData: sameChild(id),
+  });
+
+export type MarksSummary = NonNullable<
+  paths['/api/students/{id}/marks/summary']['get']['responses'][200]['content']['application/json']['summary']
+>;
+
+/** Marks' summary card (design.md 5.3): the period against the one before of its kind, under the tag filter */
+export const useMarksSummary = (id: string, q: PeriodQuery, f: FilterQuery) =>
+  useQuery({
+    queryKey: ['marks-summary', id, q.period, q.offset, f.comments, f.tags ?? '', f.tagMode ?? 'any'],
+    queryFn: () =>
+      data(api.GET('/api/students/{id}/marks/summary', { params: { path: { id }, query: { ...q, ...f } } })),
     placeholderData: sameChild(id),
   });
 

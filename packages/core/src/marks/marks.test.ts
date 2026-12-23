@@ -86,6 +86,30 @@ describe('periods', () => {
     expect(periodInstance({ ...ctx, today: '2026-11-10' }, 'term', 1)?.term?.index).toBe(1);
   });
 
+  it("the first term compares with last year's last term when Marksy has it; the navigator never goes there", () => {
+    const q4: Term = {
+      externalId: 'y25q4',
+      kind: 'quarter',
+      index: 4,
+      label: 'IV',
+      start: '2026-03-30',
+      end: '2026-05-31',
+    };
+    const withLast = { ...ctx, lastYearTerm: q4 };
+    const q1 = periodInstance(withLast, 'term', 0)!;
+    expect(previousInstance(withLast, q1)).toMatchObject({
+      kind: 'term',
+      offset: 1,
+      from: '2026-03-30',
+      to: '2026-05-31',
+    });
+    expect(previousInstance(withLast, q1)?.term?.index).toBe(4);
+    expect(periodInstance(withLast, 'term', 1)).toBeNull();
+    // the second term compares with the first, as always
+    const q2 = periodInstance({ ...withLast, today: '2026-11-10' }, 'term', 0)!;
+    expect(previousInstance({ ...withLast, today: '2026-11-10' }, q2)?.term?.index).toBe(1);
+  });
+
   it('years: the current one to today, earlier ones from what Marksy has', () => {
     expect(periodInstance(ctx, 'year', 0)).toMatchObject({ from: '2026-09-01', to: '2026-10-14' });
     expect(periodInstance(ctx, 'year', 1)).toMatchObject({ from: '2025-09-01', to: '2026-05-31' });
