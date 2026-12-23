@@ -1,4 +1,4 @@
-import { addDays, weekStartOf } from '@marksy/core';
+import { addDays, diaryWeekStart, weekStartOf } from '@marksy/core';
 import { eq } from 'drizzle-orm';
 import type { ISODate, ProviderManifest } from '@marksy/core';
 import type { SeedCalendar, SeedStudent } from '@marksy/demo-diary';
@@ -133,7 +133,7 @@ export async function insertDemoDiaries(
     const term =
       cal.terms.find((t) => t.start <= today && today <= t.end) ?? cal.terms.filter((t) => t.end < today).at(-1);
     if (lastOk && term) {
-      const weekStart = manifest.calendar.weekStart;
+      const weekStart = diaryWeekStart(manifest.calendar);
       const thisWeek = weekStartOf(today, weekStart);
       const weeks: ISODate[] = [];
       for (let w = weekStartOf(term.start, weekStart); w <= addDays(thisWeek, 7) && w <= term.end; w = addDays(w, 7))

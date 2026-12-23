@@ -53,6 +53,37 @@ export const SlidersIcon = line(
     <circle cx="10" cy="17" r="2" />
   </>,
 );
+/** "Period and filters" (bar.button): three sliders */
+export const FiltersIcon = line(
+  <>
+    <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="10" cy="12" r="2" />
+    <circle cx="18" cy="18" r="2" />
+  </>,
+);
+
+/** "Back to now" (bar.back.*): a calendar page with today's date in it; the number is data, the page is drawn */
+export function TodayIcon({ day, size = 25 }: { day: number; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 26 26"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-hidden="true"
+    >
+      <rect x="3" y="5" width="20" height="18" rx="4" />
+      <path d="M3 10h20M8.5 2.5v4M17.5 2.5v4" strokeLinecap="round" />
+      <text x="13" y="20.2" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="currentColor" stroke="none">
+        {day}
+      </text>
+    </svg>
+  );
+}
+
 export const SyncIcon = line(
   <>
     <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />

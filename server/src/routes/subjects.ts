@@ -120,7 +120,7 @@ const subjectRowOut = z.object({
   count: z.number(),
   last: z.array(markChip),
   absences: z.number().nullable(),
-  /** The teacher's comments without a mark in the period (D56): what the row says while the filter is Comments (filter.comments) */
+  /** The teacher's comments without a mark in the period (D56): what the row says while the comments filter is on (filter.commentsOnly) */
   comments: z.number().nullable(),
   /** "final I: 8" (subjects.final) in place of "was" (stat.was) while the term's finals are news (the next term has not started) */
   final: z.object({ term: termRefOut, raw: z.string(), mark: markChip }).nullable(),

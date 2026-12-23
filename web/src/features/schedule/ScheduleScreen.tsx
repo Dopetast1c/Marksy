@@ -2,19 +2,21 @@ import { addDays, daysBetween, lessonPassed, shortRange, weekdayOf, weekStartOf 
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Schedule, ScheduleLesson } from '../../api/queries';
-import { useSchedule, useScheduleDays, useSchool } from '../../api/queries';
+import { usePeriods, useSchedule, useScheduleDays, useSchool } from '../../api/queries';
 import { Body, Frame } from '../../app/Frame';
+import { ContextBar } from '../../components/ContextBar';
+import type { BarModel } from '../../components/ContextBar';
 import { EmptyState } from '../../components/EmptyState';
 import { AttentionCard, HintRow } from '../../components/HintRow';
 import { SchoolIcon, SunIcon } from '../../components/icons';
 import { DayLessons, TagNoteIcon } from '../../components/LessonRow';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
-import type { NavModel } from '../../components/PeriodControls';
+import { ScheduleSheet } from '../../components/PeriodSheet';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useClock } from '../../hooks/useClock';
 import { useCapabilities, useSchoolTz } from '../../hooks/useStudent';
 import { dateStyle, intlLocale, useT } from '../../i18n';
 import type { TFunction } from 'i18next';
+import { dayOfMonth } from '../../lib/calendar';
 import { dayCaption } from '../../lib/days';
 import { holidayName } from '../../lib/holidays';
 import { tagHitText } from '../../lib/tag-hit';
@@ -22,9 +24,10 @@ import { todayIn } from '../../lib/time';
 import { useScheduleView } from '../../state/store';
 import type { ScheduleKind } from '../../state/store';
 
-// Timetable (screen.schedule; docs/design.md 5.5, ux-principles D2, D33 to D41): the same two period controls as
-// everywhere, with the kinds Day / Week (schedule.day, period.week) and a navigator that also goes forward: a day
-// steps over days without lessons, a week by calendar weeks while the diary has lessons in them (or holidays). "Worth
+// Timetable (screen.schedule; docs/design.md 5.0, 5.5, ux-principles D2, D33 to D41, D66): the same period bar as
+// everywhere, with the kinds Day / Week (schedule.day, period.week) in its sheet, and arrows that also go forward: a
+// day steps over days without lessons, a week by the person's own weeks while the diary has lessons in them (or
+// holidays). The weekend is the school's, so a week that starts on Sunday still lists Monday first. "Worth
 // a look" (subject.attention) covers exactly the selected range (the lessons still ahead that carry a tag; hidden
 // without one): in Day under the line of counts, in Week above the days. Then "From lesson 2" (schedule.startsLater*)
 // and the lessons as one two-bar list with gaps (DayLessons). Week shows every
@@ -152,6 +155,7 @@ export function ScheduleScreen() {
     setSearch({}, { replace: true });
   }, [linked, showDay, setSearch]);
   const days = useScheduleDays(studentId);
+  const periods = usePeriods(studentId);
   const school = useSchool(studentId);
   const today = days.data?.today ?? todayIn(tz);
   const weekStart = days.data?.weekStart ?? 1;
@@ -174,55 +178,39 @@ export function ScheduleScreen() {
   };
   const schedule = useSchedule(studentId, view.kind === 'day' ? { day } : { week: view.week });
 
-  const kindModel = {
-    label: t('schedule.kind'),
-    value: view.kind,
-    options: [
-      { value: 'day', label: t('schedule.day') },
-      { value: 'week', label: t('period.week') },
-    ],
-    // Day keeps the day in view: the week that holds it; a week back to Day opens today when it is this week
-    onChange: (k: string) => {
-      if ((k as ScheduleKind) === 'week')
-        view.showWeek(Math.round(daysBetween(weekStartOf(today, weekStart), weekStartOf(day, weekStart)) / 7));
-      else {
-        const from = monday(view.week);
-        const first = lessonDays.find((d) => d.date >= from && d.date <= addDays(from, 6));
-        view.showDay(view.week === 0 || !first ? null : first.date);
-      }
-    },
+  // Day keeps the day in view: the week that holds it; a week back to Day opens today when it is this week
+  const setKind = (k: ScheduleKind) => {
+    if (k === view.kind) return;
+    if (k === 'week')
+      view.showWeek(Math.round(daysBetween(weekStartOf(today, weekStart), weekStartOf(day, weekStart)) / 7));
+    else {
+      const from = monday(view.week);
+      const first = lessonDays.find((d) => d.date >= from && d.date <= addDays(from, 6));
+      view.showDay(view.week === 0 || !first ? null : first.date);
+    }
   };
 
-  let nav: NavModel | null = null;
+  // the period bar (design.md 5.0): "Today", "Tomorrow", "Friday" over the date in Day; "This week", "Next week" over
+  // its dates in Week. It goes forward as far as the diary has lessons (holiday weeks included)
+  let bar: BarModel | null = null;
   if (days.data) {
     if (view.kind === 'day') {
       const older = [...lessonDays].reverse().find((d) => d.date < day);
       const newer = lessonDays.find((d) => d.date > day);
       const caption = dayCaption(t, day, today, ds);
-      const near = lessonDays.filter((d) => d.date >= addDays(today, -7) && d.date <= addDays(today, 14));
-      nav = {
-        title: caption.label,
-        sub: caption.date,
+      bar = {
+        near: caption.label,
+        range: caption.date,
+        away: day !== today,
+        back: t('bar.back.today'),
+        todayDay: dayOfMonth(today),
         olderOk: !!older,
         newerOk: !!newer,
         step: (delta) => {
           const to = delta === 1 ? older : newer;
           if (to) view.showDay(to.date);
         },
-        sheet: {
-          label: t('schedule.pickDay'),
-          options: near.map((d) => {
-            const c = dayCaption(t, d.date, today, ds);
-            return {
-              key: d.date,
-              title: c.label,
-              sub: c.date,
-              value: t('lessons.count', { count: d.held }),
-              selected: d.date === day,
-              onSelect: () => view.showDay(d.date),
-            };
-          }),
-        },
+        toNow: () => view.showDay(null),
       };
     } else {
       const weekTitle = (w: number) =>
@@ -235,32 +223,18 @@ export function ScheduleScreen() {
               : w > 1
                 ? t('schedule.weeksAhead', { count: w })
                 : t('schedule.weeksAgo', { count: -w });
-      const count = (w: number) =>
-        lessonDays
-          .filter((d) => d.date >= monday(w) && d.date <= addDays(monday(w), 6))
-          .reduce((n, d) => n + d.held, 0);
       const reachable = (w: number) =>
         lessonDays.some((d) => d.date >= monday(w) && d.date <= addDays(monday(w), 6)) || !!holidayWeek(w);
-      const range: number[] = [];
-      for (let w = -3; w <= 2; w++) if (count(w) > 0 || w === view.week) range.push(w);
-      nav = {
-        title: weekTitle(view.week),
-        sub: shortRange(monday(view.week), addDays(monday(view.week), 6), ds),
-        // a week steps while the diary has lessons in the weeks behind or ahead (holiday weeks included)
+      bar = {
+        near: weekTitle(view.week),
+        range: shortRange(monday(view.week), addDays(monday(view.week), 6), ds),
+        away: view.week !== 0,
+        back: t('bar.back.week'),
+        todayDay: dayOfMonth(today),
         olderOk: lessonDays.some((d) => d.date < monday(view.week)),
         newerOk: reachable(view.week + 1),
         step: (delta) => view.showWeek(view.week - delta),
-        sheet: {
-          label: t('schedule.pickWeek'),
-          options: range.map((w) => ({
-            key: String(w),
-            title: weekTitle(w),
-            sub: shortRange(monday(w), addDays(monday(w), 6), ds),
-            value: t('lessons.count', { count: count(w) }),
-            selected: w === view.week,
-            onSelect: () => view.showWeek(w),
-          })),
-        },
+        toNow: () => view.showWeek(0),
       };
     }
   }
@@ -330,11 +304,36 @@ export function ScheduleScreen() {
 
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={t('screen.schedule')} studentId={studentId}>
-        {timetable && <PeriodBar model={kindModel} />}
-      </ScreenHeader>
+      <ScreenHeader title={t('screen.schedule')} studentId={studentId} />
       <Body>
-        {timetable && <PeriodNav model={nav} />}
+        {timetable && (
+          <ContextBar
+            model={bar}
+            title={t('bar.buttonSchedule')}
+            sheet={(close) =>
+              days.data && (
+                <ScheduleSheet
+                  data={{
+                    today,
+                    weekStart,
+                    weekend: days.data.weekend,
+                    days: lessonDays,
+                    yearFrom: periods.data?.schoolYear.from ?? lessonDays[0]?.date ?? today,
+                    holidays: periods.data?.holidays,
+                  }}
+                  kind={view.kind}
+                  day={day}
+                  week={view.week}
+                  setKind={setKind}
+                  showDay={view.showDay}
+                  showWeek={view.showWeek}
+                  caption={(d) => dayCaption(t, d, today, ds).label}
+                  onDone={close}
+                />
+              )
+            }
+          />
+        )}
         <div
           lang={locale}
           className={`flex flex-col gap-3.5 transition-opacity ${schedule.isPlaceholderData ? 'opacity-50' : ''}`}

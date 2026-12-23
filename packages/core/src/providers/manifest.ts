@@ -84,7 +84,11 @@ export const providerManifest = z
      */
     contentLanguages: z.array(z.string().regex(/^[a-z]{2}$/)).min(1),
     calendar: z.object({
-      weekStart: weekday,
+      /**
+       * The first day of the diary's week. Optional: a diary that does not say has "As at school" follow the person's
+       * locale (resolveWeekStart) and is read in weeks from Monday (diaryWeekStart).
+       */
+      weekStart: weekday.optional(),
       weekend: z.array(weekday),
       schoolDays: z.array(weekday).min(1),
     }),

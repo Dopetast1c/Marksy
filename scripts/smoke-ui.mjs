@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lanAddress, ownAddresses } from './smoke-lan.mjs';
 
-// `pnpm smoke:ui [--host <ip>] [--url <production address>] [--only seed|own] [--lang <code>|qps]`: with `pnpm dev:lan`
+// `pnpm smoke:ui [--host <ip>] [--url <production address>] [--only seed|own] [--lang <code>|qps] [--dark]`: with `pnpm dev:lan`
 // running (or, with --url, the production stack at its base path, under its real security policy: any CSP violation
 // fails the run), opens the app the way a phone does,
 // through http://<computer-ip>:5173, in a phone (360 px, touch) and a tablet (820 px), and walks login, "Who first?"
@@ -14,12 +14,14 @@ import { lanAddress, ownAddresses } from './smoke-lan.mjs';
 // the terminal shows file names, statuses and counts only, never a name from the data. Every shot is checked for text
 // that does not fit (an ellipsis, a spill, a page wider than the screen): a WARN line, quoting the text for the
 // fictional family only. --lang shows the app in another language (qps: the pseudo-locale) through the development
-// override, so no user changes; then a WARN fails the run.
+// override, so no user changes; then a WARN fails the run. --dark shows the app in the dark theme the same way.
 
 const PORT = 5173;
 const OUT = fileURLToPath(new URL('../data/ui', import.meta.url));
 const MOCKUPS = new URL('../docs/mockups.html', import.meta.url).href;
 const KEEP = 3;
+/** Set by the command line: --dark shows the app in the dark theme */
+const options = { dark: false };
 
 export const DEVICES = {
   phone: { viewport: { width: 360, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -65,10 +67,13 @@ export const PROTOTYPE_STATES = [
   ['avatar', 'avatarEdit', 'k', { avatarFor: 'm' }],
   ['school-bells', 'school', 'k', { schoolTab: 'bells' }],
   ['school-year', 'school', 'k', { schoolTab: 'year' }],
-  // Tags (tags.title), the editor of the first tag, and the mark filter's tag sheet (filter.tags)
+  // Tags (tags.title), the editor of the first tag, and the period and filters sheet (bar.button, design.md 5.0) of
+  // Marks, of Home on Month and of the timetable on Week
   ['tags', 'tags', 'k'],
   ['tag-edit', 'tagEdit', 'k', { editFirstTag: true }],
-  ['tag-filter', 'marks', 'k', { openTagFilter: true }],
+  ['period-sheet', 'marks', 'k', { openCtxSheet: true }],
+  ['period-sheet-month', 'home', 'k', { period: 'month', openCtxSheet: true }],
+  ['schedule-sheet', 'lessons', 'k', { lkind: 'week', openCtxSheet: true }],
   // last: they leave the prototype in student mode
   // the seed's student has picked a wallpaper
   ['student-home', 'home', 'k', { role: 'student', uiMode: 'full', look: STUDENT_LOOK }],
@@ -185,6 +190,16 @@ function prune() {
 async function appContext(browser, device, lang) {
   const context = await browser.newContext({ ...DEVICES[device], locale: 'ru-RU' });
   if (lang) await context.addInitScript((lng) => localStorage.setItem('marksy.lang.override', lng), lang);
+  // --dark: the dark theme in this browser only, whatever the user chose: the signed-in user's appearance
+  // (/api/auth/me, user.appearance.theme) is answered as dark, and the user's saved setting is never touched
+  if (options.dark)
+    await context.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      const body = await response.json();
+      if (body.user) body.user.appearance = { ...(body.user.appearance ?? {}), theme: 'dark' };
+      return route.fulfill({ response, json: body });
+    });
   // every blocked script, style, picture or font the page meets (the production CSP, docker/web/web.Caddyfile)
   /* global location */
   await context.addInitScript(() =>
@@ -212,8 +227,9 @@ export function watchCsp(page, label, log) {
 
 /** Shoots the screen and notes what does not fit; texts are printed for the fictional family only */
 function shooter(page, settle, { dir, family, device, lang, log }) {
-  const file = (name) => join(dir, `app-${family}-${device}${lang ? `-${lang}` : ''}-${name}.png`);
-  const label = (name) => `${family}/${device}${lang ? `/${lang}` : ''}/${name}`;
+  const dark = options.dark ? '-dark' : '';
+  const file = (name) => join(dir, `app-${family}-${device}${lang ? `-${lang}` : ''}${dark}-${name}.png`);
+  const label = (name) => `${family}/${device}${lang ? `/${lang}` : ''}${dark ? '/dark' : ''}/${name}`;
   return async (name) => {
     await settle();
     await page.screenshot({ path: file(name), fullPage: true });
@@ -314,7 +330,11 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
           await shot('lesson-menu');
           await page.keyboard.press('Escape');
         }
+        // the bar's sheet (bar.buttonSchedule, design.md 5.0): Week (period.week) there, then the week itself
+        await page.getByRole('button', { name: await say(page, 'bar.buttonSchedule'), exact: true }).click();
         await page.getByRole('button', { name: await say(page, 'period.week'), exact: true }).click();
+        await shot('schedule-sheet');
+        await page.keyboard.press('Escape');
         await shot('schedule-week');
       }
       // School (more.school) of the first child: its bells and its school year
@@ -333,24 +353,19 @@ async function shootApp(browser, base, family, device, dir, log, lang) {
           await shot('tag-edit');
         }
       }
-      // the marks' tag sheet (filter.tags) of the first child with marks
+      // the period and filters sheet (bar.button, design.md 5.0) of the first child with marks: on Marks with its
+      // filters, then on Home with Month (period.month) for the month tiles
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
         await page.goto(`${base}/s/${kid.id}/marks`);
-        // the chip comes once the child's tags have loaded
-        const chip = page.getByRole('button', { name: await say(page, 'filter.tags') });
-        if (
-          await chip
-            .first()
-            .waitFor({ timeout: 5_000 })
-            .then(
-              () => true,
-              () => false,
-            )
-        ) {
-          await chip.first().click();
-          await shot('tag-filter');
-          await page.keyboard.press('Escape');
-        }
+        await page.getByRole('button', { name: await say(page, 'bar.button'), exact: true }).click();
+        await shot('period-sheet');
+        await page.keyboard.press('Escape');
+        await page.goto(`${base}/s/${kid.id}`);
+        await page.getByRole('button', { name: await say(page, 'bar.buttonPeriod'), exact: true }).click();
+        await page.getByRole('button', { name: await say(page, 'period.month'), exact: true }).click();
+        await shot('period-sheet-month');
+        await page.getByRole('button', { name: await say(page, 'period.week'), exact: true }).click();
+        await page.keyboard.press('Escape');
       }
       // Finals (finals.screen) of the first child with marks (a year without marks has none)
       if (kid.gradingScale && kid === kids.find((k) => k.gradingScale)) {
@@ -413,19 +428,20 @@ async function shootPrototype(browser, device, dir, log) {
     for (const [name, screen, student, extra] of PROTOTYPE_STATES) {
       await page.evaluate(
         ([s, k, more]) => {
-          /* global state, go, TAGS, openTagFilter */
+          /* global state, go, TAGS, openCtxSheet */
           // as the prototype's own rail does: a chosen screen counts as a picked child
           document.getElementById('sheetBg').classList.remove('open');
           state.stack = [];
           state.unpicked = false;
           state.loginMode = 'login';
           state.demoSchools = 'same';
+          state.period = 'week';
           if (k) state.student = k;
-          const { editFirstTag, openTagFilter: sheet, ...rest } = more ?? {};
+          const { editFirstTag, openCtxSheet: sheet, ...rest } = more ?? {};
           if (editFirstTag) state.editTag = JSON.parse(JSON.stringify(TAGS[0]));
           Object.assign(state, rest);
           go(s, false);
-          if (sheet) openTagFilter();
+          if (sheet) openCtxSheet();
         },
         [screen, student, extra ?? null],
       );
@@ -446,6 +462,7 @@ async function main() {
   const host = at >= 0 ? args[at + 1] : lanAddress();
   const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
   const lang = args.includes('--lang') ? args[args.indexOf('--lang') + 1] : null;
+  options.dark = args.includes('--dark');
   // --url: the production stack instead of the dev server, at its base path (http://localhost/marksy)
   const url = args.includes('--url') ? args[args.indexOf('--url') + 1]?.replace(/\/+$/, '') : null;
   if (lang !== null && !/^[a-z]{2,3}$/.test(lang ?? '')) {

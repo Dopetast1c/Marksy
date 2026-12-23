@@ -52,7 +52,7 @@ describe('the shell', () => {
     const user = userEvent.setup();
     render(<App at={`/s/${milena.id}/events`} />);
     expect(await screen.findByRole('heading', { name: 'Attention' })).toBeTruthy();
-    await user.click(await screen.findByRole('button', { name: 'Previous period' }));
+    await user.click(await screen.findByRole('button', { name: 'Earlier' }));
     expect(await screen.findByText('Last week')).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: mark.name }));
     await waitFor(() => expect(screen.getByText('Марк · 1 «Д»')).toBeTruthy());

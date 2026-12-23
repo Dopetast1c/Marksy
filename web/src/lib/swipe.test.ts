@@ -20,4 +20,12 @@ describe('the period swipe', () => {
     expect(swipeIgnored(document.getElementById('text'), root)).toBe(true);
     delete document.body.dataset.sheetOpen;
   });
+
+  it('never starts on the period bar (data-no-swipe), its arrows and chip included', () => {
+    document.body.innerHTML =
+      '<main id="root"><div data-period-bar data-no-swipe><button id="arrow">‹</button></div><p id="text">t</p></main>';
+    const root = document.getElementById('root')!;
+    expect(swipeIgnored(document.getElementById('arrow'), root)).toBe(true);
+    expect(swipeIgnored(document.getElementById('text'), root)).toBe(false);
+  });
 });

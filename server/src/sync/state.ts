@@ -1,5 +1,5 @@
 import type { Calendar, ISODate, ProviderManifest, SyncCadence } from '@marksy/core';
-import { addDays, weekStartOf, weekdayOf } from '@marksy/core';
+import { addDays, diaryWeekStart, weekStartOf, weekdayOf } from '@marksy/core';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import {
@@ -131,7 +131,8 @@ export function weekContext(
 ): WeekContext {
   const tz = manifest.timezone;
   return {
-    weekStart: manifest.calendar.weekStart,
+    // the diary's own weeks: what is read is never personal (D66)
+    weekStart: diaryWeekStart(manifest.calendar),
     schoolDays: manifest.calendar.schoolDays,
     noSchoolDates: family.no_school_dates ?? [],
     now,

@@ -13,8 +13,8 @@ import { CommentRow } from '../../components/CommentRow';
 import { CommentIcon } from '../../components/icons';
 import { LessonRow } from '../../components/LessonRow';
 import { MarkChip } from '../../components/MarkChip';
-import { MarkFilter, useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
+import { ContextBar } from '../../components/ContextBar';
+import { useMarkFilterFor, useTagWords } from '../../components/MarkFilter';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, SectionHeader } from '../../components/Section';
 import { BandCard, LessonTiles, StatTiles } from '../../components/StatBlock';
@@ -289,12 +289,9 @@ export function SubjectScreen() {
 
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={d?.subject.name ?? ''} titleIsData studentId={studentId} back accent={accent}>
-        <PeriodBar studentId={studentId} />
-        {scale && <MarkFilter studentId={studentId} subjectId={subjectId} />}
-      </ScreenHeader>
+      <ScreenHeader title={d?.subject.name ?? ''} titleIsData studentId={studentId} back accent={accent} />
       <Body>
-        <PeriodNav studentId={studentId} accent={accent} compare />
+        <ContextBar studentId={studentId} filters subjectId={subjectId} accent={accent} compare />
         <div className={`flex flex-col gap-3.5 transition-opacity ${subject.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}
         </div>

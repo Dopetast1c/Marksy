@@ -11,8 +11,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { FinalsEntry } from '../../components/FinalsEntry';
 import { DownIcon } from '../../components/icons';
 import { MarkChip } from '../../components/MarkChip';
-import { MarkFilter, useMarkFilterFor } from '../../components/MarkFilter';
-import { PeriodBar, PeriodNav } from '../../components/PeriodControls';
+import { ContextBar } from '../../components/ContextBar';
+import { useMarkFilterFor } from '../../components/MarkFilter';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ListCard, Note } from '../../components/Section';
 import { SubjectRow } from '../../components/SubjectRow';
@@ -85,7 +85,7 @@ export function SubjectsScreen() {
             </span>
           ) : (
             <span className="text-small text-ink3">
-              {/* the filter Comments (filter.comments) shows the teacher's comments, so the row counts them, short: the chip and the
+              {/* the comments filter (filter.commentsOnly) shows the teacher's comments, so the row counts them, short: the chip and the
                   navigator already say what and when (D56, design 5.3a) */}
               {filter.comments
                 ? r.comments
@@ -204,12 +204,9 @@ export function SubjectsScreen() {
 
   return (
     <Frame studentId={studentId}>
-      <ScreenHeader title={t('screen.subjects')} studentId={studentId}>
-        <PeriodBar studentId={studentId} />
-        {scale && <MarkFilter studentId={studentId} />}
-      </ScreenHeader>
+      <ScreenHeader title={t('screen.subjects')} studentId={studentId} />
       <Body>
-        <PeriodNav studentId={studentId} compare />
+        <ContextBar studentId={studentId} filters compare />
         <FinalsEntry studentId={studentId} />
         <div className={`flex flex-col gap-3 transition-opacity ${list.isPlaceholderData ? 'opacity-50' : ''}`}>
           {body}

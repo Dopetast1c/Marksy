@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { weekStartPref } from '@marksy/core';
 import { CONSENT_VERSION } from '@marksy/i18n';
 import { Router } from 'express';
 import { and, eq, sql } from 'drizzle-orm';
@@ -140,10 +141,14 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
       method: 'patch',
       path: '/api/me/settings',
       summary:
-        'Your own settings: Tips (more.guidance, design.md 5.6) and Appearance (look.title, 5.6a), any part of it',
+        'Your own settings: Tips (more.guidance, design.md 5.6), Appearance (look.title, 5.6a), any part of it, and the first day of the week (look.weekStart, D66)',
       tags: ['auth'],
       access: 'session',
-      body: z.object({ guidance: z.boolean().optional(), appearance: appearanceIn.optional() }),
+      body: z.object({
+        guidance: z.boolean().optional(),
+        appearance: appearanceIn.optional(),
+        weekStart: weekStartPref.optional(),
+      }),
       response: meResponse,
     },
     async (req, { body }) => {
@@ -153,6 +158,7 @@ export function authRoutes(deps: AppDeps, limiters: Limiters): Router {
       const settings = {
         ...before,
         ...(body.guidance !== undefined && { guidance: body.guidance }),
+        ...(body.weekStart !== undefined && { weekStart: body.weekStart }),
         ...(body.appearance && {
           appearance: { ...((before.appearance as object | undefined) ?? {}), ...body.appearance },
         }),

@@ -120,6 +120,26 @@ describe('Appearance', () => {
     expect(screen.queryByText(/always for the current/)).toBeNull();
   });
 
+  it('Calendar: the first day of the week is the person’s own; "As at school" says what it means now (D66)', async () => {
+    useDevice.setState({ pick: { id: milena.id, lastActive: FIXTURE_NOW.getTime() }, alwaysLast: false });
+    const api = fakeApi({ signedIn: true, schoolWeekStart: 1 });
+    render(<App at="/more/look" />);
+    const user = userEvent.setup();
+    const days = await screen.findByRole('group', { name: 'Week starts on' });
+    expect(within(days).getByRole('button', { name: 'As at school', pressed: true })).toBeTruthy();
+    expect(
+      within(days)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['As at school', 'Mon', 'Sun', 'Sat']);
+    expect(screen.getByText(/“As at school” now means Monday\. It only changes the day weeks start on/)).toBeTruthy();
+    await user.click(within(days).getByRole('button', { name: 'Sun' }));
+    expect(api.bodies['PATCH /api/me/settings']).toEqual({ weekStart: 0 });
+    expect(within(days).getByRole('button', { name: 'Sun', pressed: true })).toBeTruthy();
+    await user.click(within(days).getByRole('button', { name: 'As at school' }));
+    expect(api.bodies['PATCH /api/me/settings']).toEqual({ weekStart: 'school' });
+  });
+
   it('without a picked child there is no subject list', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/more/look" />);

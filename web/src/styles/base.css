@@ -22,8 +22,8 @@
   }
 }
 
-/* The period stepped (PeriodNav, ux-principles D2): the content under the navigator slides in a short way from the side
-   the new period lies on, older from the left, newer from the right; the navigator and what is above it (the "Now" card) stay. */
+/* The period stepped (ContextBar, ux-principles D2, D66): the content under the bar slides in a short way from the side
+   the new period lies on, older from the left, newer from the right; the bar and what is above it (the "Now" card) stay. */
 @keyframes period-from-older {
   from {
     transform: translateX(calc(-1 * var(--slide-distance)));
@@ -36,15 +36,22 @@
     opacity: 0.4;
   }
 }
-[data-swipe-body][data-slide='older'] > [data-period-nav] ~ * {
+[data-swipe-body][data-slide='older'] > [data-period-bar] ~ * {
   animation: period-from-older var(--slide-duration) ease-out;
 }
-[data-swipe-body][data-slide='newer'] > [data-period-nav] ~ * {
+[data-swipe-body][data-slide='newer'] > [data-period-bar] ~ * {
   animation: period-from-newer var(--slide-duration) ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-swipe-body][data-slide] > [data-period-nav] ~ * {
+  [data-swipe-body][data-slide] > [data-period-bar] ~ * {
     animation: none;
+  }
+}
+/* The bar's "back to now" glyph (bar.back.*) appears with a short pop (none with reduced motion, motion-reduce) */
+@keyframes cbpop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
   }
 }
 
@@ -71,11 +78,11 @@ html[data-wall] #root {
   position: relative;
   z-index: 1;
 }
-html[data-wall] [data-period-nav]:not(.subject-accent) {
+html[data-wall] [data-period-bar]:not(.subject-accent) {
   background: color-mix(in oklab, var(--bg) 70%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
-html[data-wall] [data-period-nav]:not(.subject-accent)::after {
+html[data-wall] [data-period-bar]:not(.subject-accent)::after {
   display: none;
 }

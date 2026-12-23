@@ -16,12 +16,20 @@ export function Field({ label, ...input }: { label: string } & InputHTMLAttribut
 }
 
 /** The app's main button (.btn) and its quiet variant on the second surface (.btn.ghost) */
-export function Button({ ghost = false, ...rest }: { ghost?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Button({
+  ghost = false,
+  fit = false,
+  ...rest
+}: {
+  ghost?: boolean;
+  /** as wide as its text, beside a full button (the period sheet's Reset, bar.reset) */
+  fit?: boolean;
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
       {...rest}
-      className={`flex min-h-12 w-full items-center justify-center rounded-md px-4 text-[15px] font-extrabold disabled:opacity-60 ${ghost ? 'bg-surface2 text-ink' : 'bg-accent text-accent-ink'}`}
+      className={`flex min-h-12 items-center justify-center rounded-md px-4 text-[15px] font-extrabold disabled:opacity-60 ${fit ? 'flex-none' : 'w-full'} ${ghost ? 'bg-surface2 text-ink' : 'bg-accent text-accent-ink'}`}
     />
   );
 }

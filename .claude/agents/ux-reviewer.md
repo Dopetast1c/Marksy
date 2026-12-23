@@ -8,8 +8,8 @@ You review UI changes in `web/` for Marksy. Read `docs/ux-principles.md` (princi
 
 Check:
 - Block order, empty and partial states, the class-without-marks variant, student mode, capabilities that may be missing.
-- One kind of information, one component (`CLAUDE.md`): StatBlock, TrendCard, MarkChip, SubjectRow, LessonRow, LessonNote, LessonMenu, StudyBar, SessionRow, MarkFilter, PeriodBar plus PeriodNav. No local copies of these.
-- Every period screen has PeriodBar and PeriodNav; switching a child keeps screen, period and filters.
+- One kind of information, one component (`CLAUDE.md`): StatBlock, TrendCard, MarkChip, SubjectRow, LessonRow, LessonNote, LessonMenu, StudyBar, SessionRow, ContextBar and its PeriodSheet. No local copies of these.
+- Every period screen has the ContextBar as the first line of its body (arrows together on the right, D66); switching a child keeps screen, period and filters.
 - Colours only from tokens; subject colour for wayfinding, band colours for judgement, never swapped; 3 px square stripes.
 - Copy: i18n keys, Russian values match the prototype, neutral wording about study time and ready ticks, the Russian spelling of Belarusian from `packages/i18n/src/locales/GLOSSARY.md`.
 - Touch targets, 360 px width, no horizontal scroll.

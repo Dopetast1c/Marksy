@@ -5,10 +5,12 @@ import {
   comparePeriods,
   holidayKind,
   listInstances,
+  markBand,
   movers,
   periodInstance,
   periodStats,
   previousInstance,
+  termKind,
 } from '@marksy/core';
 import type { PeriodKind } from '@marksy/core';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -195,46 +197,122 @@ export function studentRoutes(deps: AppDeps): Router {
     {
       method: 'get',
       path: '/api/students/:id/periods',
-      summary: 'The period kinds the child has and every instance of each (the navigator)',
+      summary:
+        'The period kinds the child has, every instance of each, and the pictures of the period sheet (design.md 5.0)',
       tags: ['students'],
       access: 'member',
       params: childParams,
       response: z.object({
         today: z.string(),
+        /**
+         * The first day of the week for this person, 0 = Sunday (users.settings.weekStart, else the school's, D66):
+         * every week instance starts there, and so do the rows of the sheet's calendar
+         */
+        weekStart: z.number(),
+        /** The school's weekend, 0 = Sunday (manifest.calendar), whatever the person's week start */
+        weekend: z.array(z.number()),
+        /** The current school year: the month tiles and the term strip span it */
+        schoolYear: z.object({ from: z.string(), to: z.string() }),
         kinds: z.array(z.enum(['week', 'month', 'term', 'year'])),
-        /** Each instance with what the picker shows next to it (D2): its marks, or its lessons in a year without marks */
-        instances: z.record(z.string(), z.array(periodOut.extend({ count: z.number() }))),
+        /**
+         * Each instance with its count (D2): its marks, or its lessons in a year without marks; and its average over
+         * every mark (null without marks or without a scale): the month tiles and the term rows of the sheet
+         */
+        instances: z.record(
+          z.string(),
+          z.array(periodOut.extend({ count: z.number(), average: z.number().nullable() })),
+        ),
         /** What the counts are */
         counts: z.enum(['marks', 'lessons']),
         /** The finals entry row on Marks and Subjects (design.md 5.3); null without terms or finals */
         finals: finalsStateOut.nullable(),
+        /**
+         * Every term of the current school year, the ones ahead too (offset below 0: "ahead", period.ahead), for the
+         * strip and the rows of the sheet's term picture; empty without terms
+         */
+        terms: z.array(
+          z.object({
+            offset: z.number(),
+            from: z.string(),
+            to: z.string(),
+            termLabel: z.string().nullable(),
+            termShort: z.string().nullable(),
+            termKind: termKind,
+            termIndex: z.number(),
+            count: z.number(),
+            average: z.number().nullable(),
+          }),
+        ),
+        /** The school's holidays inside the school year: tinted in the sheet's calendar and the term strip */
+        holidays: z.array(z.object({ from: z.string(), to: z.string() })),
+        /**
+         * The days of the school year with marks, each with the bands of its first three marks (a dot per mark in the
+         * week calendar); empty in a year without marks
+         */
+        days: z.array(
+          z.object({ date: z.string(), bands: z.array(z.enum(['critical', 'low', 'good', 'top']).nullable()) }),
+        ),
       }),
       errors: { 404: 'No such child' },
     },
     async (req, { params }) => {
       const ctx = await child(req, params.id);
       const kinds = availableKinds(ctx.period);
+      const use = ctx.scale ? ('marks' as const) : ('lessons' as const);
       // one read of the year, counted per instance
+      const marks = ctx.scale ? (await marksIn(deps.db, ctx.student.id)).filter((m) => m.values.length) : [];
       const dates = ctx.scale
-        ? (await marksIn(deps.db, ctx.student.id)).filter((m) => m.values.length).map((m) => m.date)
+        ? marks.map((m) => m.date)
         : (await lessonsIn(deps.db, ctx, { from: ctx.period.schoolYear.from, to: ctx.period.schoolYear.to }))
             .filter((l) => !l.cancelled)
             .map((l) => l.date);
+      const facts = marks.map(factOf);
       const countIn = (from: string, to: string) => dates.filter((d) => d >= from && d <= to).length;
+      const averageIn = (from: string, to: string) =>
+        ctx.scale ? periodStats(ctx.scale, facts, { from, to }).average : null;
+      const year = ctx.period.schoolYear;
+      // the week grid's dots: this school year only (the earlier years count for Year, never for a dot)
+      const byDay = new Map<string, (typeof marks)[number][]>();
+      for (const m of marks)
+        if (m.date >= year.from && m.date <= year.to) byDay.set(m.date, [...(byDay.get(m.date) ?? []), m]);
+      const current = listInstances(ctx.period, 'term', use)[0];
+      const currentIndex = current ? ctx.period.terms.indexOf(current.term!) : -1;
       return {
         today: ctx.today,
+        weekStart: ctx.period.weekStart,
+        weekend: ctx.manifest.calendar.weekend,
+        schoolYear: year,
         kinds,
-        counts: ctx.scale ? ('marks' as const) : ('lessons' as const),
+        counts: use,
         finals: ctx.scale ? finalsState(ctx, await finalsOf(deps.db, ctx)) : null,
         instances: Object.fromEntries(
           kinds.map((k: PeriodKind) => [
             k,
-            listInstances(ctx.period, k, ctx.scale ? 'marks' : 'lessons').map((i) => ({
+            listInstances(ctx.period, k, use).map((i) => ({
               ...instanceOut(i),
               count: countIn(i.from, i.to),
+              average: averageIn(i.from, i.to),
             })),
           ]),
         ),
+        terms: ctx.period.terms.map((t, i) => ({
+          offset: currentIndex - i,
+          from: t.start,
+          to: t.end,
+          termLabel: t.label ?? null,
+          termShort: t.shortLabel ?? null,
+          termKind: t.kind,
+          termIndex: t.index,
+          count: t.start <= ctx.today ? countIn(t.start, t.end) : 0,
+          average: t.start <= ctx.today ? averageIn(t.start, t.end) : null,
+        })),
+        holidays: ctx.holidayRows
+          .filter((h) => h.end >= year.from && h.start <= year.to)
+          .map((h) => ({ from: h.start, to: h.end })),
+        days: [...byDay].map(([date, ms]) => ({
+          date,
+          bands: ms.slice(0, 3).map((m) => (ctx.scale ? markBand(ctx.scale, m.values) : null)),
+        })),
       };
     },
   );

@@ -1,5 +1,4 @@
-import { capabilities } from '@marksy/core';
-import { gradingScale } from '@marksy/core';
+import { capabilities, gradingScale, schoolWeekStart, weekStartPref, weekStartPrefOf } from '@marksy/core';
 import { getProvider } from '@marksy/registry';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -32,6 +31,11 @@ export const studentSummary = registry.register(
     timezone: z.string(),
     providerId: z.string(),
     capabilities,
+    /**
+     * What "As at school" (look.weekStart.school) means for this child, 0 = Sunday: the diary's calendar, else the
+     * person's locale (D66)
+     */
+    schoolWeekStart: z.number(),
     /** null: a year without marks (ux-principles D49) */
     gradingScale: gradingScale.nullable(),
     /** traits or a photo; null: the neutral look until the family sets one */
@@ -56,6 +60,11 @@ export const meResponse = registry.register(
       guidance: z.boolean(),
       /** Appearance (look.title, 5.6a): personal, applied on every device the person signs in on */
       appearance: appearanceOut,
+      /**
+       * The first day of the week (look.weekStart; users.settings.weekStart, D66): 'school' follows the child's diary,
+       * else a day, 0 = Sunday. Personal; the school's days and weekend stay the school's.
+       */
+      weekStart: weekStartPref,
     }),
     memberships: z.array(z.object({ familyId: z.string(), familyName: z.string(), role })),
     family: z.object({ id: z.string(), name: z.string(), role }).nullable(),
@@ -120,6 +129,7 @@ export async function buildMe(
         manifest.capabilities,
         await schoolTermRows(db, student.id, localTime(now, timezone).date),
       ),
+      schoolWeekStart: schoolWeekStart(manifest.calendar, user.locale),
       gradingScale: await studentScale(db, student.id),
       avatar: avatarOf(student.avatar, student.id),
     });
@@ -134,6 +144,7 @@ export async function buildMe(
       uiMode: user.uiMode,
       guidance: user.settings.guidance !== false,
       appearance: appearanceOf(user.settings, ownWallpaper?.id ?? null),
+      weekStart: weekStartPrefOf(user.settings.weekStart),
     },
     memberships: rows,
     family: current ? { id: current.familyId, name: current.familyName, role: current.role } : null,

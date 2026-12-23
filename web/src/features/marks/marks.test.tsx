@@ -52,14 +52,25 @@ describe('Marks', () => {
     expect(await screen.findByRole('heading', { name: 'Finals' })).toBeTruthy();
   });
 
-  it('Comments asks for the teacher’s comments only; a child whose diary has none gets no filter row', async () => {
+  it('"Only the teacher’s comments" in the sheet asks for them, counts on the button and is reset', async () => {
     const api = fakeApi({ signedIn: true });
+    const user = userEvent.setup();
     render(<App at={`/s/${milena.id}/marks`} />);
     await screen.findByText('Квадратные уравнения');
-    expect(screen.getByRole('button', { name: 'All', pressed: true })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Comments' }));
+    await user.click(screen.getByRole('button', { name: 'Period and filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Period and filters' });
+    await user.click(within(sheet).getByRole('switch', { name: 'Only the teacher’s comments' }));
     await waitFor(() => expect(api.urls.some((u) => u.includes('/marks?') && u.includes('comments=only'))).toBe(true));
-    expect(screen.getByRole('button', { name: 'Comments', pressed: true })).toBeTruthy();
+    // the main button says what the list now shows
+    await user.click(within(sheet).getByRole('button', { name: 'Show the comments' }));
+    // the badge counts the filters on, and the button's name says so
+    expect(await screen.findByRole('button', { name: 'Period and filters, filters on: 1' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Period and filters, filters on: 1' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset' }));
+    expect(screen.getByRole('switch', { name: 'Only the teacher’s comments' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('button', { name: 'Period and filters' })).toBeTruthy();
   });
 
   it('the shared filter never strands a child without comments: no row, all marks asked for', async () => {
@@ -68,7 +79,9 @@ describe('Marks', () => {
     const api = fakeApi({ signedIn: true, tags: [] });
     render(<App at={`/s/${mark.id}/marks`} />);
     expect(await screen.findByText('This class gets no marks.')).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Which marks' })).toBeNull();
+    // nothing to filter: the bar's button is the period only (bar.buttonPeriod)
+    expect(screen.getByRole('button', { name: 'Period' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /filters/ })).toBeNull();
     expect(api.urls.find((u) => u.includes('/marks?'))).toContain('comments=all');
   });
 });
