@@ -900,6 +900,30 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
   return written;
 }
 
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/** Times among a notice's parameters as the inbox shows them (web/src/lib/inbox.ts, readableParams) */
+export function readableParams(
+  params: Record<string, string | number>,
+  timeZone: string,
+  locale: string,
+): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(params))
+    out[key] =
+      typeof value === 'string' && ISO_TIME.test(value)
+        ? new Intl.DateTimeFormat(locale, {
+            timeZone,
+            day: 'numeric',
+            month: 'long',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          }).format(new Date(value))
+        : value;
+  return out;
+}
+
 /**
  * Sends an inbox row to every device the user turned push on for (design.md 11), in the user's language, the child's
  * name first for anyone who sees more than one child. A rule may name its channel: one meant for Telegram only does not
@@ -910,6 +934,8 @@ export async function pushOut(
   row: typeof notifications.$inferSelect,
   ruleIds: string[],
   now: Date,
+  /** an admin notice's zone: a time among its parameters ("after {until}") is written as the inbox writes it */
+  timeZone?: string,
 ): Promise<void> {
   const sender = pushSender();
   if (!sender) return;
@@ -959,8 +985,9 @@ export async function pushOut(
   const ready = devices.filter((d) => !stale.includes(d));
   if (!ready.length) return;
   const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.id, row.userId));
-  const t = translator(user?.locale ?? 'en');
-  const params = row.params ?? {};
+  const locale = user?.locale ?? 'en';
+  const t = translator(locale);
+  const params = timeZone ? readableParams(row.params ?? {}, timeZone, locale) : (row.params ?? {});
   let title = t(row.title, params);
   if (row.studentId && row.familyId) {
     const seen = await visibleStudents(db, row.userId, row.familyId);

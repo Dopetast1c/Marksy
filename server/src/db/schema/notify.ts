@@ -43,6 +43,7 @@ export const notifications = pgTable(
     link: text('link'),
     channels: text('channels').array().notNull().default([]),
     createdAt: createdAt(),
+    /** When push took the row (channels says whether a device got it); an admin notice without it still waits for its push */
     sentAt: ts('sent_at'),
     readAt: ts('read_at'),
   },

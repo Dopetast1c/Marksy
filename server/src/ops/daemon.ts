@@ -5,6 +5,7 @@ import type { Db } from '../db/client';
 import { backupRuns } from '../db/schema';
 import type { BackupKind } from '../db/schema';
 import { errorSummary, log } from '../log';
+import { notifyHost } from '../notify/admin';
 import { appVersion } from '../runtime/version';
 import { recordedBackup, rotateBackups } from './backup';
 
@@ -77,12 +78,19 @@ export async function backupDaemon(cfg: DaemonConfig): Promise<void> {
   let failedAt = 0;
   const tick = async () => {
     try {
-      // after a failure, the next try waits an hour (the failure is recorded; M9 alerts the admin)
+      // after a failure, the next try waits an hour (the failure is recorded, and the admin told)
       if (Date.now() - failedAt < 3_600_000) return;
       if (dailyDue(now(), cfg.time, await lastDaily())) await take('daily');
     } catch (err) {
       failedAt = Date.now();
       log.error('daily backup failed', { reason: errorSummary(err) });
+      // the instance's admins hear of it once a day, whatever the hourly tries do (design.md 11)
+      await notifyHost(cfg.db, {
+        eventKey: `host:backup:${now().toISOString().slice(0, 10)}`,
+        severity: 'warning',
+        title: 'notification.backupFailed.title',
+        body: 'notification.backupFailed.body',
+      }).catch((e: unknown) => log.warn('backup alert failed', { reason: errorSummary(e) }));
     }
   };
   // the first check two minutes after start: a host that was off at BACKUP_TIME catches up soon after it is back

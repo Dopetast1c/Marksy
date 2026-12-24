@@ -70,7 +70,8 @@ export function NowCard({ studentId, now, tz }: { studentId: string; now: NonNul
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11.5px] font-extrabold tracking-[0.05em] text-accent uppercase">{head}</span>
         <b className="truncate text-[16.5px]">{main}</b>
-        {sub && <span className="truncate text-small text-ink2">{sub}</span>}
+        {/* two lines at most: a long subject name never pushes the room out of sight on a phone */}
+        {sub && <span className="line-clamp-2 text-small text-ink2">{sub}</span>}
       </span>
       <ChevIcon className="flex-none text-ink3" />
     </button>

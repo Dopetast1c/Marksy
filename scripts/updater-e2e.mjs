@@ -284,12 +284,16 @@ async function main() {
   const dumpsBefore = dumps();
 
   step('quiet hours and an open collector run hold 1.2.1 back');
-  // without the updater image: `update now` below answers before a self-update could stop it
-  release('1.2.1', { only: ['server', 'web'] });
   const hour = new Date().getHours();
   const quiet = `${String(hour).padStart(2, '0')}:00-${String((hour + 2) % 24).padStart(2, '0')}:00`;
+  // the updater with quiet hours first, then the release: the updater still polling without them could otherwise start
+  // 1.2.1 in between, and `up` waits for a running update to finish before it replaces the updater
   compose(['up', '-d', '--no-deps', 'updater'], { env: { UPDATE_QUIET_HOURS: quiet } });
-  await sleep(80_000);
+  await waitFor('the updater with quiet hours', async () => updaterSettled('1.2.0'), 180_000);
+  // without the updater image: `update now` below answers before a self-update could stop it
+  release('1.2.1', { only: ['server', 'web'] });
+  // a poll comes every 60 to 72 seconds: at least one falls inside this wait
+  await sleep(100_000);
   check((await serverVersion()) === '1.2.0', `nothing installed inside quiet hours ${quiet}`);
   check(
     history().some((a) => a.to === '1.2.1' && a.outcome === 'waiting_quiet_hours'),
