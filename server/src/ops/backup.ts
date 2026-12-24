@@ -166,7 +166,7 @@ export async function takeBackup(opts: BackupOptions): Promise<BackupResult> {
   }
 }
 
-/** A backup recorded in backup_runs, success or failure (the status command and, from M9, the admin alert read it) */
+/** A backup recorded in backup_runs, success or failure (the status command reads it; the daemon tells the admins) */
 export async function recordedBackup(db: Db, opts: BackupOptions & { kind: BackupKind }): Promise<BackupResult> {
   const startedAt = opts.now ?? new Date();
   try {

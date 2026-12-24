@@ -4,6 +4,7 @@ import { masterKey } from './crypto/credentials';
 import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
+import { pushAdminNotices } from './notify/admin';
 import { deliverDue } from './notify/engine';
 import { queueHomeworkDigests } from './notify/homework';
 import { queueWeeklySummaries } from './notify/summary';
@@ -120,6 +121,10 @@ export async function serve(): Promise<void> {
         log.warn('homework digests failed', { error: errorSummary(err) }),
       );
       await deliverDue(jobs, now);
+      // the admins' notes (the diary, an update, a backup) go by push once quiet hours allow
+      await pushAdminNotices(jobs, now).catch((err: unknown) =>
+        log.warn('admin notices failed', { error: errorSummary(err) }),
+      );
     })().catch((err: unknown) => log.warn('notifications failed', { error: errorSummary(err) }));
   timers.push(setInterval(deliver, 300_000).unref());
 

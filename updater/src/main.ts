@@ -2,6 +2,7 @@ import { statfs } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { connect, createServer as createNetServer } from 'node:net';
+import { updateAlert } from './alert';
 import { readSettings } from './config';
 import type { Settings } from './config';
 import { dockerClient } from './docker';
@@ -24,11 +25,6 @@ import { cosignVerifier } from './verify';
 //   healthcheck
 
 const VERSION = process.env.MARKSY_VERSION ?? 'dev';
-
-/** The M9 alert attaches here: every failed or refused update passes through once */
-export function onUpdateFailed(a: Attempt): void {
-  log.error('update needs attention', { from: a.from, to: a.to, outcome: a.outcome });
-}
 
 function serverApi(s: Settings): ServerApi {
   const auth = { authorization: `Bearer ${s.internalToken}` };
@@ -124,6 +120,8 @@ async function service(s: Settings): Promise<void> {
   if (s.testForward) forwardTestRegistry(s.prefix, s.testForward);
   const docker = dockerClient(s.guardUrl);
   const store = stateStore(s.stateDir);
+  // every failed or refused update passes through once: the log, and the admins' inbox through the server
+  const alert = updateAlert(s.serverInternalUrl, s.internalToken);
   const self = await docker.inspectContainer(process.env.HOSTNAME ?? '');
   const project = self?.Config.Labels?.['com.docker.compose.project'];
   if (!self || !project) throw new Error('the updater must run as a service of the Marksy compose project');
@@ -148,7 +146,7 @@ async function service(s: Settings): Promise<void> {
       backup: (from, to) => takeBackup(s, from, to),
       store,
       freeMb: () => freeMb(s.stateDir),
-      onFailed: onUpdateFailed,
+      onFailed: (a) => void alert(a),
       now: Date.now,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     },
