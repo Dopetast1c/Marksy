@@ -439,9 +439,10 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
             touched.filter((s) => inScope(reader, s)),
           ).map((move) => ({
             move,
-            // once per rule's period, subject, instance and direction: an average that keeps falling all week says so
-            // once; the key stays in the delivered row's facts, which is how a later run knows
-            key: `average:${reader.familyId}:${c.period}:${move.subjectId}:${move.from}:${move.worse ? 'down' : 'up'}`,
+            // once per rule, period, subject, instance and direction: an average that keeps falling all week says so
+            // once, and a second average rule of the same person says its own; the key stays in the delivered row's
+            // facts, which is how a later run knows (a rule belongs to one family, so families never mix)
+            key: `average:${reader.ruleId}:${c.period}:${move.subjectId}:${move.from}:${move.worse ? 'down' : 'up'}`,
           }));
           const sent = moves.length
             ? new Set(

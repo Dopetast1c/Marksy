@@ -125,7 +125,7 @@ describe('the average rule (design.md 11)', () => {
       .where(and(eq(notificationQueue.userId, parent.id), eq(notificationQueue.kind, 'averages')));
     expect(queued).toHaveLength(1);
     expect(queued[0]).toMatchObject({
-      eventKey: `average:${parent.familyId}:week:${subject!.id}:2026-10-12:down`,
+      eventKey: `average:${queued[0]!.ruleId}:week:${subject!.id}:2026-10-12:down`,
       severity: 'warning',
     });
     expect(queued[0]!.item).toMatchObject({ subject: subject!.name, decimals: '1' });
