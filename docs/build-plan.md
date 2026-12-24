@@ -342,3 +342,42 @@ The owner set a queue and the release conditions in advance and asked not to be 
 - 2026-12-24, M9, admin alerts: every admin note (the collector's too, which were inbox-only) is pushed by the 5-minute tick outside the admin's quiet hours, at most a day late; several notes of one kind are one push, the newest; an update failure once per version and outcome, a backup failure once a day. No setting turns them off. Why: CLAUDE.md, "pushed to the family admin"; a night's backup failure must not wake anyone; a diary that changes many fields at once must not send many pushes. Undo: `pushAdminNotices` and its step in `server/src/serve.ts`.
 - 2026-12-24, Home: the "now" card's second line ("next 6. Physical education · gym", `nowCard.next`) wraps to two lines instead of being cut on a 360 px phone. Why: smoke:ui found the room cut off when a long subject is next; the room is the point of the line; the prototype's names are short enough for one line, so it is unchanged. Undo: `line-clamp-2` back to `truncate` in `web/src/components/NowCard.tsx`.
 - 2026-12-24, CI: the update end-to-end test of v1.13.0 failed once in "quiet hours hold 1.2.1 back": the test published 1.2.1 before the updater had its quiet hours, and the updater still polling without them took it. The same code had passed on `main`; the failed job was run again, and the test now sets the quiet hours first. Undo: the order in `scripts/updater-e2e.mjs`.
+- 2026-12-24, progress: M9 admin alerts merged into `main`; 1.14.0 released (Release workflow and the updater end-to-end test on the tag green). M9 is done except Telegram (parked above).
+
+### Report of the run (stopped 2026-12-24, 14:15 Minsk)
+
+The run stopped because the queue was done: everything from the owner's earlier messages was merged and released, M7, M8 and M9 were built, and T1 (the runbook after the move to a Pi or a NAS) waits for that move, so it cannot start. No CI failure was hit twice, no permission was missing, and production was never touched.
+
+**Released** (each with its Release workflow and the updater end-to-end test on the tag green):
+
+- 1.3.0: school periods of every kind, the term average under a lesson and a projected year.
+- 1.4.0, 1.4.1: one bar for the period and the filters, the personal first day of the week; the period panel opens full screen.
+- 1.5.0: Home answers how things are now, around the current term.
+- 1.6.0: Subjects is the second tab and opens on the term, Marks starts with a summary card, the period bar names a term "Quarter II".
+- 1.7.0: the study timer and the Study screen; a forgotten timer is estimated from the evening's "ready" ticks, marked ≈.
+- 1.8.0: the app installs on the phone's home screen and opens offline with the last data it had.
+- 1.9.0: the inbox behind the bell, per-child rules with their editor, quiet hours.
+- 1.10.0: notifications as push messages ("Push on this phone" in More, Notification settings).
+- 1.11.0: Attention says when a notification about a row came, by push or in Notifications.
+- 1.12.0: reminders about lessons with a tag, the weekly summary.
+- 1.13.0: the average rule, and tomorrow's lessons with homework every evening at 19:00.
+- 1.14.0: the admins get a push when an automatic update or the nightly backup fails, or when the diary stops answering; the "now" card on Home keeps the room of the next lesson.
+
+**Merged but not released:** only this report (docs). Nothing a user sees.
+
+**Parked, with the questions for the owner** (each line above has the detail):
+
+1. M7 manual sessions: where do "add a session" and "delete a session" live (a button on Study with a small form, delete from a ⋯ on a session row, or elsewhere)? May a child delete a session a parent added?
+2. M7 forgotten timer: should a running timer stop on its own (after how long, or at the end of the school's day), and should the time it records be capped?
+3. M9 D Telegram: is it wanted at all? If yes, may messages carry the diary's words (marks, comments) as push does, or only "new marks, open the app"? Long polling from production now, or a webhook once the tunnel exists?
+
+**Decisions taken without the owner:** every line of this section dated 23 or 24 Dec that is not a progress line, a parked item or marked "owner"; each says why and how to undo it.
+
+**To check on the production laptop and the phone:**
+
+- Production should have taken 1.14.0 by itself; `marksy status` names the version, and the updater log shows each update since the version it ran before the run, with its health check. Migrations 0018 to 0023 (all expand-only) ran on the way.
+- Set `VAPID_SUBJECT` in `.env.production` to your own address (docs/running.md 13); the keys are already there.
+- Push reaches a phone only over https: on the home network it waits for the tunnel. To try it now, run `pnpm dev:lan:https` on the development computer and open it on the phone. An iPhone shows push only for the app added to the home screen.
+- Homework rules that were already switched on start sending every evening at 19:00 (by the school's clock) from 1.13.0; switch them off in Notification settings if that is too much.
+- Host alerts (a failed update or backup) go to the admins of the oldest family only; never restore a development database into production without `--without-demo`, or the demo family may become the oldest and take them.
+- Walk the new screens on the phone: Study (start and stop the timer), Notification settings (a rule, quiet hours, "Push on this phone"), the bell and the inbox, More, "Install the app".
