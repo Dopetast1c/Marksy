@@ -5,6 +5,7 @@ import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
 import { deliverDue } from './notify/engine';
+import { queueWeeklySummaries } from './notify/summary';
 import { queueAllTagMoments } from './notify/tag-moments';
 import { configurePush, createPushSender, readPushConfig } from './notify/push';
 import { dailyJanitor, readRetention } from './retention';
@@ -102,13 +103,17 @@ export async function serve(): Promise<void> {
 
   // what waits for its moment (the evening digest, the end of quiet hours) is delivered on a 5-minute tick, whether the
   // collector is on or not (design.md 11)
-  // the tag rules' moments are queued on the same tick: a rule or a tag edited since gets its moments ahead
+  // the tag rules' moments are queued on the same tick (a rule or a tag edited since gets its moments ahead), and so
+  // are the weekly summaries whose moment has come
   const deliver = () =>
     void (async () => {
       const now = new Date();
-      // a failing tag query never holds back what is already due
+      // a failing tag or summary query never holds back what is already due
       await queueAllTagMoments(jobs, now).catch((err: unknown) =>
         log.warn('tag reminders failed', { error: errorSummary(err) }),
+      );
+      await queueWeeklySummaries(jobs, now).catch((err: unknown) =>
+        log.warn('weekly summaries failed', { error: errorSummary(err) }),
       );
       await deliverDue(jobs, now);
     })().catch((err: unknown) => log.warn('notifications failed', { error: errorSummary(err) }));

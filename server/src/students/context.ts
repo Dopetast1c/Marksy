@@ -70,8 +70,21 @@ export interface ChildContext {
 
 /** The child of a /api/students/:id/* route, or 404 (never telling whether the child exists elsewhere) */
 export async function loadChild(deps: AppDeps, req: Request, studentId: string): Promise<ChildContext> {
-  const m = memberOf(req);
-  const { db } = deps;
+  const ctx = await childContextOf(deps.db, deps.now?.() ?? new Date(), memberOf(req), studentId);
+  if (!ctx) throw new HttpError(404, 'not_found', 'No such child');
+  return ctx;
+}
+
+/**
+ * The child as this member of this family sees them, or null: the same reach as a route (an active link and the
+ * person's own access), for work outside a request (the weekly summary, design.md 11)
+ */
+export async function childContextOf(
+  db: Db,
+  now: Date,
+  m: { userId: string; familyId: string; role: ChildContext['role'] },
+  studentId: string,
+): Promise<ChildContext | null> {
   const [row] = await db
     .select({ student: students, settings: familyStudents.settings })
     .from(students)
@@ -93,8 +106,7 @@ export async function loadChild(deps: AppDeps, req: Request, studentId: string):
     )
     .where(eq(students.id, studentId));
   const manifest = row && getProvider(row.student.providerId)?.manifest;
-  if (!row || !manifest) throw new HttpError(404, 'not_found', 'No such child');
-  const now = deps.now?.() ?? new Date();
+  if (!row || !manifest) return null;
   const timezone = row.student.timezone ?? manifest.timezone;
   const today = localTime(now, timezone).date;
   const scale = await studentScale(db, studentId);

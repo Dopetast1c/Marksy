@@ -52,7 +52,7 @@ const EVENING = 19 * 60;
 const MAX_LINES = 8;
 
 /** One inbox row per reader, child and kind; the tag kinds are the tag rule's moments (tag-moments.ts) */
-export type Kind = 'marks' | 'changes' | 'absences' | 'comments' | 'tags' | 'tagsSoon' | 'tagsWeek';
+export type Kind = 'marks' | 'changes' | 'absences' | 'comments' | 'tags' | 'tagsSoon' | 'tagsWeek' | 'summary';
 export const TAG_KINDS: readonly Kind[] = ['tags', 'tagsSoon', 'tagsWeek'];
 export type When = 'now' | 'evening' | 'weekly';
 
@@ -534,6 +534,9 @@ function line(kind: Kind, item: Record<string, string>, locale: string): string 
       return item.subject ?? '';
     case 'comments':
       return item.subject ? `${item.subject}: ${item.text}` : (item.text ?? '');
+    case 'summary':
+      // written in the reader's language when its moment came (summary.ts)
+      return item.text ?? '';
   }
 }
 
@@ -559,7 +562,7 @@ export function messageOf(
     // a tag line is a lesson (two moments of one lesson are one line); the other kinds count their facts
     params: { count: TAG_KINDS.includes(kind) ? lines.length : items.length, list: shown, ...(more && { more }) },
     link:
-      kind === 'marks'
+      kind === 'marks' || kind === 'summary'
         ? `/s/${studentId}/marks`
         : TAG_KINDS.includes(kind)
           ? `/s/${studentId}/schedule${first ? `?day=${first}` : ''}`
