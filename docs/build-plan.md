@@ -21,7 +21,7 @@ The order in which Marksy is built with Claude Code, what each milestone must de
 | M6 | Tags | `m6-tags` | done |
 | M7 | Study time | `m7-study` | done |
 | M8 | PWA: install, offline, service worker | `m8-pwa` | done (the install from the Cloudflare address waits for the tunnel) |
-| M9 | Notifications: inbox, rules, Web Push, Telegram | `m9-notify` | todo |
+| M9 | Notifications: inbox, rules, Web Push, Telegram | `m9-notify` | done except Telegram (parked, see the decisions of 23–27 Dec 2026) |
 | T1 | The guides (`running.md`, `adding-a-diary.md`) in twelve languages, once the runbook is stable after the move to a Pi or a NAS | `t1-guides` | todo |
 
 R1 comes right after M5 because the app is already useful to the owner's family: from R1 on it runs at home every day and updates itself within minutes of each release, and every later milestone ships through that production setup without changing it. M9 comes last on purpose: the app is complete and usable without it (Внимание on Главная already shows what matters).
