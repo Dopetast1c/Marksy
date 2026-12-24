@@ -17,7 +17,7 @@ import { absencesIn, factOf, marksIn, subjectsOf } from '../students/data';
 import { localTime } from '../sync/time';
 import { outOfQuiet, readersOf } from './engine';
 
-// The weekly summary (docs/design.md 11): at 18:00 on the last day of the reader's week ("Sunday 18:00" where the week
+// The weekly summary (docs/design.md 11): at 18:00 (school time) on the last day of the reader's week ("Sunday 18:00" where the week
 // starts on Monday), one message per reader and child about the week that ends that day, the "Week" period of Marks
 // for that reader: the marks, their average against the week before, the subjects whose average moved by the family's
 // step on enough marks (as on Attention), and the absences. A week with no mark and no absence sends nothing. Written
@@ -121,12 +121,14 @@ export async function queueWeeklySummaries(db: Db, now: Date): Promise<number> {
       if (!who) continue;
       const ctx = await childContextOf(db, now, { ...reader, role: who.role }, studentId);
       const week = ctx && periodInstance(ctx.period, 'week', 0);
-      if (!week) continue;
-      // the moment: 18:00 on the week's last day by the reader's clock, and not after that day
-      const local = localTime(now, reader.timeZone);
+      if (!ctx || !week) continue;
+      // the moment: 18:00 on the week's last day by the school's clock, the clock the week is cut by, and not after
+      // that day (quiet hours are the reader's own)
+      const local = localTime(now, ctx.timezone);
       if (local.date !== week.end || local.minutes < SUMMARY_AT) continue;
-      // once per reader, child and week: waiting in the queue, or already in the inbox
-      const eventKey = `summary:${studentId}:${week.from}`;
+      // once per reader, family, child and week (a person in two families that both follow the child gets each
+      // family's): waiting in the queue, or already in the inbox
+      const eventKey = `summary:${reader.familyId}:${studentId}:${week.from}`;
       const [queuedBefore] = await db
         .select({ id: notificationQueue.id })
         .from(notificationQueue)

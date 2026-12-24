@@ -58,7 +58,8 @@ describe('the weekly summary (design.md 11)', () => {
     // the tick asks again five minutes later: nothing twice
     expect(await queueWeeklySummaries(db, minsk(SUNDAY, 18, 10))).toBe(0);
     const rows = await db.select().from(notificationQueue);
-    expect(rows.every((r) => r.kind === 'summary' && r.eventKey.endsWith(':2026-10-12'))).toBe(true);
+    expect(rows.every((r) => r.kind === 'summary' && r.eventKey.endsWith(`:${r.studentId}:2026-10-12`))).toBe(true);
+    expect(rows.every((r) => r.eventKey.startsWith(`summary:${r.familyId}:`))).toBe(true);
     // the student's own summary rule is off by default
     expect(rows.some((r) => r.userId === kid.userId)).toBe(false);
 
