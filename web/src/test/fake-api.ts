@@ -1294,9 +1294,15 @@ export function fakeApi(start: Partial<FakeState> = {}) {
       return json(state.quietHours);
     }
     if (route === 'POST /api/notifications/rules/check') {
-      // a fixed answer: a mark rule would have fired twice, anything else never
+      // a fixed answer: a mark rule would have fired twice, a tag rule finds one lesson ahead, anything else never
       const body = state.bodies[route] as { event: string };
-      return json(body.event === 'mark' ? { count: 2, lines: ['Maths 4', 'History 5'] } : { count: 0, lines: [] });
+      return json(
+        body.event === 'mark'
+          ? { count: 2, lines: ['Maths 4', 'History 5'] }
+          : body.event === 'tag'
+            ? { count: 1, lines: ['Алгебра: Контрольная'] }
+            : { count: 0, lines: [] },
+      );
     }
     if (route === 'POST /api/notifications/rules') {
       const body = state.bodies[route] as {

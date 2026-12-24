@@ -8,6 +8,7 @@ import { decryptCredentials, masterKey } from '../crypto/credentials';
 import { notifyAdmins } from '../notify/admin';
 import type { AdminNotice } from '../notify/admin';
 import { deliverDue, queueFound } from '../notify/engine';
+import { queueTagMoments } from '../notify/tag-moments';
 import { cadenceOf, calendarDue, finalsDue, readStampsOf, readToday, schoolDue } from './cadence';
 import { runCollector } from './collector';
 import type { RunReads, WeekRequest } from './collector';
@@ -390,10 +391,12 @@ async function execute(opts: RunSyncOptions, r: Running): Promise<RunSyncResult>
   }
   // what the run found, against everyone's rules (design.md 11); a failure here never fails the run
   try {
-    await queueFound(
-      db,
-      collected.students.map((s) => s.id),
-      finished,
+    const kids = collected.students.map((s) => s.id);
+    await queueFound(db, kids, finished);
+    // the tag rules' moments of what the run found: "when it first appears", and the ones still ahead
+    // (a failing tag query never holds back what is already due)
+    await queueTagMoments(db, kids, finished, { found: true }).catch((err: unknown) =>
+      opts.log?.warn('tag reminders failed', { error: err instanceof Error ? err.name : 'unknown' }),
     );
     await deliverDue(db, finished);
   } catch (err) {

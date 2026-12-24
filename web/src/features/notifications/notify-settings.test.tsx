@@ -50,6 +50,30 @@ describe('how a rule reads (design.md 11)', () => {
     );
     expect(ruleSub(t, { ...evening, when: 'now', subjects: [] }, null, 'en-GB')).toBe('at once');
   });
+
+  it('a tag rule: the family’s tags it names (a default rule by preset), and its moments for when', () => {
+    const tags = [
+      { id: 'tag-test', name: 'Test', presetKey: 'test' },
+      { id: 'tag-poem', name: 'Poem', presetKey: 'poem' },
+      { id: 'tag-own', name: 'Dictation', presetKey: null },
+    ];
+    const preset = {
+      event: 'tag',
+      condition: { presetKeys: ['test', 'poem'], moments: ['saturday', 'new', 'evening'] },
+      when: 'now',
+      subjects: [],
+    };
+    expect(ruleTitle(t, preset, null, 'en-GB', tags)).toBe('Tags: Test, Poem');
+    expect(ruleSub(t, preset, 'Milena', 'en-GB')).toBe(
+      'as soon as it appears, the evening before, in the weekend list of the week ahead · Milena',
+    );
+    const own = { ...preset, condition: { tags: ['tag-own'], moments: ['before'], daysBefore: 2 } };
+    expect(ruleTitle(t, own, null, 'en-GB', tags)).toBe('Tags: Dictation');
+    expect(ruleSub(t, own, null, 'en-GB')).toBe('2 days before');
+    expect(ruleTitle(t, { ...own, condition: { tags: [], moments: ['new'] } }, null, 'en-GB', tags)).toBe(
+      'Tags: none picked',
+    );
+  });
 });
 
 describe('Notification settings (notify.settings.title)', () => {
@@ -110,6 +134,37 @@ describe('Notification settings (notify.settings.title)', () => {
     await waitFor(() => expect(state.alertRules).toHaveLength(2));
     expect(new Set(state.alertRules!.map((r) => r.studentId))).toEqual(new Set(['kid-milena', 'kid-mark']));
     expect(state.alertRules!.every((r) => r.event === 'changed')).toBe(true);
+  });
+
+  it('a tag rule: the default names presets; the editor picks tags, moments and the days before, and looks ahead', async () => {
+    const state = fakeApi({
+      signedIn: true,
+      alertRules: [
+        rule('r1', {
+          event: 'tag',
+          presetKey: 'tag.test-poem',
+          condition: { presetKeys: ['test'], moments: ['new', 'evening'] },
+        }),
+      ],
+    });
+    render(<App at="/more/notifications" />);
+    await userEvent.click(await screen.findByRole('button', { name: /Tags: Контрольная/ }));
+    expect(await screen.findByRole('heading', { name: 'Rule' })).toBeTruthy();
+    // its moments say when: no "when to send"
+    expect(screen.queryByText('When to send')).toBeNull();
+    expect(await screen.findByText('1 lesson in the next two weeks: Алгебра: Контрольная')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Стихотворение' }));
+    await userEvent.click(screen.getByRole('button', { name: '3 days before' }));
+    await userEvent.click(screen.getByRole('button', { name: '2 days' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      // by id now (the family's order), the moments in the editor's order
+      expect(state.alertRules![0]!.condition).toEqual({
+        tags: ['tag-poem', 'tag-test'],
+        moments: ['new', 'before', 'evening'],
+        daysBefore: 2,
+      }),
+    );
   });
 
   it('deleting asks once', async () => {

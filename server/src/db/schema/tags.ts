@@ -56,6 +56,11 @@ export const lessonTagHits = pgTable(
     snippet: text('snippet'),
     createdAt: createdAt(),
     removedAt: ts('removed_at'),
+    /**
+     * When the notification rules looked at the hit (design.md 11, the tag moment "when it first appears"): null only
+     * for a hit a sync just found; a hit made by editing a tag, and every hit made before this column, counts as seen
+     */
+    notifiedAt: ts('notified_at').defaultNow(),
   },
   (t) => [
     unique('lesson_tag_hits_tag_due_key').on(t.tagId, t.dueLessonId),

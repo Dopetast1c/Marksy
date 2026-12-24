@@ -1,9 +1,9 @@
-import { and, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, notInArray } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
 import { resetDb, testDb } from '../../test/db';
-import { marks } from '../db/schema';
+import { lessonTags, marks } from '../db/schema';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoStudents, seedDemo } from '../seed/seed';
 const db = testDb();
 const NOW = new Date('2026-10-15T09:00:00Z');
@@ -96,6 +96,26 @@ describe('notification settings (design.md 11, 5.6)', () => {
     expect(
       (await kid.post('/api/notifications/rules').send({ studentIds: [sibling.id], event: 'absence' })).status,
     ).toBe(404);
+  });
+
+  it('a tag rule names only the family’s own tags', async () => {
+    const parent = await signIn(DEMO_LOGINS.parent);
+    const kids = await demoStudents(db);
+    const own = ((await parent.get('/api/tags')).body.tags as { id: string }[]).map((t) => t.id);
+    const foreign = (await db.select({ id: lessonTags.id }).from(lessonTags).where(notInArray(lessonTags.id, own)))
+      .map((t) => t.id)
+      .concat('00000000-0000-4000-8000-000000000000');
+    const post = (tags: string[]) =>
+      parent
+        .post('/api/notifications/rules')
+        .send({ studentIds: [kids[0]!.id], event: 'tag', condition: { tags, moments: ['evening'] } });
+    const made = await post([own[0]!]);
+    expect(made.status).toBe(201);
+    for (const id of foreign) expect((await post([own[0]!, id])).status).toBe(400);
+    const patch = await parent
+      .patch(`/api/notifications/rules/${made.body.rules[0].id as string}`)
+      .send({ condition: { tags: [foreign[0]!], moments: ['new'] } });
+    expect(patch.status).toBe(400);
   });
 
   it('checks a draft rule on the last two weeks of the child’s data', async () => {
