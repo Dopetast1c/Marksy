@@ -1,5 +1,5 @@
 import { getProvider } from '@marksy/registry';
-import { and, asc, desc, eq, gte, inArray, isNull, notLike } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, like, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { diaryAccounts, families, memberships, notifications, users } from '../db/schema';
 import { outOfQuiet, pushOut, quietHoursOf } from './engine';
@@ -64,6 +64,12 @@ export async function notifyHost(db: Db, notice: AdminNotice): Promise<number> {
   return first ? notifyAdmins(db, first.id, { link: '/more', ...notice }) : 0;
 }
 
+/**
+ * The notes that are pushed, by the start of their event key: the collector's (a pause or a refused login, drift,
+ * another family following a child) and the host's. A row of any other kind is never pushed from here.
+ */
+const ADMIN_KEYS = ['sync', 'drift', 'follow', 'host'] as const;
+
 /** The older addresses a notice may still carry, as the app has them now (web/src/lib/inbox.ts) */
 const MOVED: Record<string, string> = { '/sync': '/more/sync', '/family': '/more/family' };
 
@@ -77,13 +83,22 @@ export async function pushAdminNotices(db: Db, now: Date): Promise<number> {
     .select({ row: notifications, timezone: users.timezone, settings: users.settings })
     .from(notifications)
     .innerJoin(users, eq(users.id, notifications.userId))
+    // only to someone who is still an admin of the note's family (a demoted admin keeps the row, not the push)
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.userId, notifications.userId),
+        eq(memberships.familyId, notifications.familyId),
+        eq(memberships.role, 'admin'),
+      ),
+    )
     .where(
       and(
         isNull(notifications.ruleId),
         isNull(notifications.studentId),
         isNull(notifications.sentAt),
         isNull(notifications.readAt),
-        notLike(notifications.eventKey, 'notify:%'),
+        or(...ADMIN_KEYS.map((prefix) => like(notifications.eventKey, `${prefix}:%`))),
         gte(notifications.createdAt, new Date(now.getTime() - PUSH_WITHIN_MS)),
       ),
     )
@@ -96,6 +111,7 @@ export async function pushAdminNotices(db: Db, now: Date): Promise<number> {
         .select({ providerId: diaryAccounts.providerId })
         .from(diaryAccounts)
         .where(eq(diaryAccounts.familyId, familyId))
+        .orderBy(asc(diaryAccounts.createdAt), asc(diaryAccounts.id))
         .limit(1);
       zones.set(familyId, (account && getProvider(account.providerId)?.manifest.timezone) || 'UTC');
     }

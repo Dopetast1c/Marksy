@@ -15,8 +15,8 @@ const MAX_HOLD_MINUTES = 30;
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-/** A version as the updater names it: "1.13.0", "dev", a pre-release */
-const VERSION = /^[\w.+-]{1,40}$/;
+/** A version as the updater names it: "1.13.0", "dev", a pre-release, a digest channel's "edge@1a2b3c4d5e6f" */
+const VERSION = /^[\w.+@-]{1,60}$/;
 
 /** What the updater reports (updater/src/history.ts, Outcome), and how it reads in the admin's inbox */
 const UPDATE_OUTCOMES: Record<string, { severity: 'warning' | 'critical'; body: string }> = {
@@ -59,7 +59,10 @@ export function createInternalApp(deps: { db: Db; token: string; syncEnv: boolea
     const version = (v: unknown) => (typeof v === 'string' && VERSION.test(v) ? v : null);
     const from = version(body.from);
     const to = version(body.to);
-    const outcome = typeof body.outcome === 'string' ? UPDATE_OUTCOMES[body.outcome] : undefined;
+    const outcome =
+      typeof body.outcome === 'string' && Object.hasOwn(UPDATE_OUTCOMES, body.outcome)
+        ? UPDATE_OUTCOMES[body.outcome]
+        : undefined;
     if (body.kind !== 'update' || !from || !to || !outcome)
       return res.status(400).json({ error: { code: 'invalid', message: 'kind, from, to and outcome required' } });
     try {

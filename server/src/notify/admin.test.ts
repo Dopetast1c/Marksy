@@ -136,6 +136,13 @@ describe('admin notices by push (notify/admin.ts)', () => {
     const drift = await db.select().from(notifications).where(eq(notifications.title, 'notification.drift.title'));
     expect(drift.every((n) => n.sentAt)).toBe(true);
     expect(await pushAdminNotices(db, NOW)).toBe(0);
+
+    // an admin made a parent keeps the row, never the push
+    await notifyAdmins(db, admin.familyId, paused('sync:paused:a:3', '2026-10-15T11:00:00.000Z'));
+    await db.update(memberships).set({ role: 'parent' }).where(eq(memberships.userId, admin.id));
+    sender.sent.length = 0;
+    expect(await pushAdminNotices(db, NOW)).toBe(0);
+    expect(sender.sent).toEqual([]);
   });
 
   it('a note about the host goes to the admins of the first family only', async () => {
@@ -196,11 +203,17 @@ describe('admin notices by push (notify/admin.ts)', () => {
       { ...body, outcome: 'updated' },
       { ...body, to: '1.13.0; drop table' },
       { ...body, from: undefined },
+      // names of the object's prototype are not outcomes
+      { ...body, outcome: 'constructor' },
+      { ...body, outcome: '__proto__' },
     ])
       expect((await alert(bad)).status).toBe(400);
     expect((await alert(body)).body).toEqual({ sent: 1 });
     expect((await alert(body)).body).toEqual({ sent: 0 });
     expect((await alert({ ...body, outcome: 'refused_signature' })).body).toEqual({ sent: 1 });
+    // a digest channel names its target by tag and digest
+    expect((await alert({ ...body, from: 'edge@0123456789ab', to: 'edge@ba9876543210' })).body).toEqual({ sent: 1 });
+    await db.delete(notifications).where(eq(notifications.eventKey, 'host:update:edge@ba9876543210:rolled_back'));
 
     const rows = await db.select().from(notifications).where(eq(notifications.userId, first.id));
     expect(rows.map((r) => [r.title, r.body, r.severity, r.params]).sort()).toEqual([
