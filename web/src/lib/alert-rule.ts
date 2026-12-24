@@ -6,8 +6,10 @@ import { numbers } from './numbers';
 // waits for, in the child's own scale ("A mark below 5" where higher is better, "worse than 4" where 1 is best), and
 // when it sends.
 
-/** The events the app sends today; the others (homework, averages, the week's summary) are listed once they do */
-export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'tag'] as const;
+/** The events the app sends today; the others (homework, averages) are listed once they do */
+export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'tag', 'summary'] as const;
+/** The weekly summary's hour on the last day of the person's week (the server's SUMMARY_AT) */
+export const SUMMARY_TIME = '18:00';
 
 /** A tag rule's moments, in the prototype's order (TAG_MOMENTS) */
 export const TAG_MOMENTS = ['new', 'before', 'evening', 'saturday'] as const;
@@ -101,9 +103,11 @@ export function ruleSub(t: TFunction, rule: RuleView, child: string | null, loca
               : t(`notify.moment.${m}.sub`),
           )
           .join(', ')
-      : rule.when === 'evening'
-        ? t('notify.when.evening', { time: clockTime('19:00', locale) })
-        : t('notify.when.now');
+      : rule.event === 'summary'
+        ? t('notify.when.weekly', { time: clockTime(SUMMARY_TIME, locale) })
+        : rule.when === 'evening'
+          ? t('notify.when.evening', { time: clockTime('19:00', locale) })
+          : t('notify.when.now');
   return [timing, child, rule.subjects.length ? t('notify.rule.subjects', { count: rule.subjects.length }) : null]
     .filter(Boolean)
     .join(' · ');

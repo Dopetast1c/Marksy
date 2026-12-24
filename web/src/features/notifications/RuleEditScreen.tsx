@@ -130,6 +130,7 @@ export function RuleEditScreen() {
     });
   const tagCondition = { tags: pickedTags, moments, daysBefore };
   const condition = d.event === 'mark' ? cond : d.event === 'tag' ? tagCondition : {};
+  const weekly = d.event === 'summary';
   const check = useRuleCheck({
     studentId: childId,
     event: d.event,
@@ -399,65 +400,70 @@ export function RuleEditScreen() {
           )}
         </section>
 
-        <section className={card}>
-          {!existing && kids.length > 1 && (
-            <div className="flex flex-col gap-1.5">
-              <FieldLabel>{t('notify.edit.for')}</FieldLabel>
-              <div className="flex flex-wrap gap-1.5">
-                <Pill on={d.target === 'all'} onClick={() => setTarget('all')}>
-                  {t('notify.edit.for.all')}
-                </Pill>
-                {kids.map((k) => (
-                  <Pill key={k.id} on={d.target === k.id} onClick={() => setTarget(k.id)}>
-                    {k.name}
-                  </Pill>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel>{t('notify.edit.subjects')}</FieldLabel>
-            {d.target === 'all' ? (
-              <FieldHint>{t('notify.edit.subjectsOne')}</FieldHint>
-            ) : (
-              <>
+        {(!weekly || (!existing && kids.length > 1)) && (
+          <section className={card}>
+            {!existing && kids.length > 1 && (
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.for')}</FieldLabel>
                 <div className="flex flex-wrap gap-1.5">
-                  {subjectList.map((s) => (
-                    <Pill
-                      key={s.id}
-                      on={d.subjects.includes(s.id)}
-                      onClick={() =>
-                        set({
-                          subjects: d.subjects.includes(s.id)
-                            ? d.subjects.filter((x) => x !== s.id)
-                            : [...d.subjects, s.id],
-                        })
-                      }
-                    >
-                      {s.name}
+                  <Pill on={d.target === 'all'} onClick={() => setTarget('all')}>
+                    {t('notify.edit.for.all')}
+                  </Pill>
+                  {kids.map((k) => (
+                    <Pill key={k.id} on={d.target === k.id} onClick={() => setTarget(k.id)}>
+                      {k.name}
                     </Pill>
                   ))}
                 </div>
-                <FieldHint>{t('notify.edit.subjectsNote')}</FieldHint>
-              </>
+              </div>
             )}
-          </div>
-          {/* a tag rule's moments say when it sends */}
-          {d.event !== 'tag' && (
-            <div className="flex flex-col gap-1.5">
-              <FieldLabel>{t('notify.edit.when')}</FieldLabel>
-              <SegmentedControl
-                label={t('notify.edit.when')}
-                value={d.when}
-                onChange={(when) => set({ when })}
-                options={[
-                  { value: 'now', label: t('notify.edit.when.now') },
-                  { value: 'evening', label: t('notify.edit.when.evening', { time: clockTime('19:00', locale) }) },
-                ]}
-              />
-            </div>
-          )}
-        </section>
+            {/* the weekly summary is about the whole week: every subject, at its own moment */}
+            {!weekly && (
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.subjects')}</FieldLabel>
+                {d.target === 'all' ? (
+                  <FieldHint>{t('notify.edit.subjectsOne')}</FieldHint>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-1.5">
+                      {subjectList.map((s) => (
+                        <Pill
+                          key={s.id}
+                          on={d.subjects.includes(s.id)}
+                          onClick={() =>
+                            set({
+                              subjects: d.subjects.includes(s.id)
+                                ? d.subjects.filter((x) => x !== s.id)
+                                : [...d.subjects, s.id],
+                            })
+                          }
+                        >
+                          {s.name}
+                        </Pill>
+                      ))}
+                    </div>
+                    <FieldHint>{t('notify.edit.subjectsNote')}</FieldHint>
+                  </>
+                )}
+              </div>
+            )}
+            {/* a tag rule's moments say when it sends; the summary comes at the end of the week (its sub says so) */}
+            {d.event !== 'tag' && !weekly && (
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.when')}</FieldLabel>
+                <SegmentedControl
+                  label={t('notify.edit.when')}
+                  value={d.when}
+                  onChange={(when) => set({ when })}
+                  options={[
+                    { value: 'now', label: t('notify.edit.when.now') },
+                    { value: 'evening', label: t('notify.edit.when.evening', { time: clockTime('19:00', locale) }) },
+                  ]}
+                />
+              </div>
+            )}
+          </section>
+        )}
 
         {child && (
           <>
@@ -465,7 +471,7 @@ export function RuleEditScreen() {
             <section className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3.5 shadow-card">
               <b className="text-[14px]">{ruleTitle(t, preview, scale, locale, familyTags)}</b>
               <span className="text-[12.5px] text-ink3">{ruleSub(t, preview, null, locale)}</span>
-              {ready && check.data && (
+              {ready && !weekly && check.data && (
                 <span className={`pt-1.5 text-[13px] ${check.data.count ? 'text-accent' : 'text-ink3'}`}>
                   {/* a tag rule looks two weeks ahead, the others two weeks back */}
                   {check.data.count
