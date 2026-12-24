@@ -29,6 +29,8 @@ function RuleRow({ rule, child }: { rule: AlertRule; child: string | null }) {
   // a tag rule is titled by the family's tags it names
   const tags = useTags().data?.tags ?? [];
   const title = ruleTitle(t, rule, scale, locale, tags);
+  // an average rule over a term names the child's own term (quarter, semester...)
+  const terms = useMe().data?.students.find((k) => k.id === rule.studentId)?.capabilities.terms;
   return (
     <div className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
       <button
@@ -37,7 +39,7 @@ function RuleRow({ rule, child }: { rule: AlertRule; child: string | null }) {
         className="flex min-w-0 flex-1 flex-col text-left"
       >
         <b className={`text-[14px] ${rule.enabled ? '' : 'text-ink3'}`}>{title}</b>
-        <span className="text-[12.5px] text-ink3">{ruleSub(t, rule, child, locale)}</span>
+        <span className="text-[12.5px] text-ink3">{ruleSub(t, rule, child, locale, terms)}</span>
       </button>
       <Switch checked={rule.enabled} onChange={(on) => change.mutate({ id: rule.id, enabled: on })} label={title} />
     </div>

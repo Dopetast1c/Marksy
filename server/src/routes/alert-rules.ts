@@ -267,6 +267,7 @@ export function alertRuleRoutes(deps: AppDeps): Router {
         { event: body.event, condition, subjects: body.subjects ?? [] },
         now(),
         me.familyId,
+        me.userId,
       );
     },
   );

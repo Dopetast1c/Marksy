@@ -1,3 +1,4 @@
+import { scaleUnit } from '@marksy/core';
 import type { GradingScale } from '@marksy/core';
 import type { TFunction } from 'i18next';
 import { numbers } from './numbers';
@@ -6,8 +7,41 @@ import { numbers } from './numbers';
 // waits for, in the child's own scale ("A mark below 5" where higher is better, "worse than 4" where 1 is best), and
 // when it sends.
 
-/** The events the app sends today; the others (homework, averages) are listed once they do */
-export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'tag', 'summary'] as const;
+/** The events the app sends today; the others (homework) are listed once they do */
+export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'average', 'tag', 'summary'] as const;
+
+/** An average rule's step in scale units (one by-10 point, the prototype's choices); stored in the scale's numbers */
+export const AVERAGE_STEPS = [0.3, 0.5, 1, 1.5, 2] as const;
+/** The least marks in the period for an average to count (the prototype's choices) */
+export const AVERAGE_MIN_MARKS = [1, 2, 3, 5] as const;
+export const AVERAGE_PERIODS = ['week', 'month', 'term', 'year'] as const;
+export type AveragePeriod = (typeof AVERAGE_PERIODS)[number];
+
+export interface AverageCond {
+  dir: 'down' | 'up' | 'any';
+  step: number;
+  period: AveragePeriod;
+  minMarks: number;
+}
+
+/** An average rule's condition as stored, with the default rule's values for anything missing */
+export function averageCondOf(condition: Record<string, unknown>, unit: number): AverageCond {
+  const c = condition;
+  return {
+    dir: c.dir === 'up' || c.dir === 'any' ? c.dir : 'down',
+    step: typeof c.step === 'number' && c.step > 0 ? c.step : 0.5 * unit,
+    period: (AVERAGE_PERIODS as readonly string[]).includes(c.period as string) ? (c.period as AveragePeriod) : 'week',
+    minMarks: typeof c.minMarks === 'number' && c.minMarks >= 1 ? c.minMarks : 2,
+  };
+}
+
+/** "0.5", "1": a step as a plain number in the reader's locale */
+export const stepText = (step: number, locale: string) =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(step);
+
+/** "fell" where higher is better, "got worse" where 1 is best: the word follows what the change means */
+export const averageDirKey = (dir: AverageCond['dir'], higherIsBetter: boolean) =>
+  dir === 'any' ? 'any' : higherIsBetter ? dir : dir === 'down' ? 'worse' : 'better';
 /** The weekly summary's hour on the last day of the person's week (the server's SUMMARY_AT) */
 export const SUMMARY_TIME = '18:00';
 
@@ -59,6 +93,12 @@ export function ruleTitle(
     const names = ruleTags(rule.condition, tags).map((x) => x.name);
     return names.length ? t('notify.rule.tag', { names: names.join(', ') }) : t('notify.rule.tag.none');
   }
+  if (rule.event === 'average') {
+    const c = averageCondOf(rule.condition, scale ? scaleUnit(scale) : 1);
+    return t(`notify.rule.average.${averageDirKey(c.dir, scale?.higherIsBetter ?? true)}`, {
+      step: stepText(c.step, locale),
+    });
+  }
   if (rule.event !== 'mark') return t(`notify.rule.${rule.event}`);
   const c = rule.condition;
   if (c.dir === 'band' && typeof c.band === 'string') {
@@ -91,8 +131,26 @@ export function clockTime(hhmm: string, locale: string): string {
   );
 }
 
+/** "the week against the week before · at least 2 marks": what an average rule compares */
+function averageParts(t: TFunction, rule: RuleView, termKind: string | null | undefined): string[] {
+  if (rule.event !== 'average') return [];
+  const c = averageCondOf(rule.condition, 1);
+  const vs =
+    c.period === 'term'
+      ? `notify.average.vs.term.${termKind && termKind !== 'none' ? termKind : 'other'}`
+      : `notify.average.vs.${c.period}`;
+  return [t(vs), t('notify.average.minMarks', { count: c.minMarks })];
+}
+
 /** "in the evening at 19:00 · Milena · 2 subjects" */
-export function ruleSub(t: TFunction, rule: RuleView, child: string | null, locale: string): string {
+export function ruleSub(
+  t: TFunction,
+  rule: RuleView,
+  child: string | null,
+  locale: string,
+  /** the child's word for a term (quarter, semester...), for an average rule over a term */
+  termKind?: string | null,
+): string {
   // a tag rule's timing is its moments: "as soon as it appears, the evening before"
   const timing =
     rule.event === 'tag'
@@ -108,7 +166,12 @@ export function ruleSub(t: TFunction, rule: RuleView, child: string | null, loca
         : rule.when === 'evening'
           ? t('notify.when.evening', { time: clockTime('19:00', locale) })
           : t('notify.when.now');
-  return [timing, child, rule.subjects.length ? t('notify.rule.subjects', { count: rule.subjects.length }) : null]
+  return [
+    ...averageParts(t, rule, termKind),
+    timing,
+    child,
+    rule.subjects.length ? t('notify.rule.subjects', { count: rule.subjects.length }) : null,
+  ]
     .filter(Boolean)
     .join(' · ');
 }
