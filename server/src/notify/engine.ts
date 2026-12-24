@@ -181,19 +181,27 @@ function markHit(r: Reader, scale: GradingScale | null, m: MarkFact): Hit | null
       kind: 'marks',
       eventKey: `mark:${m.id}`,
       severity: condition.dir === 'worse' ? 'warning' : 'info',
-      item: { subject: m.subject, mark: m.raw },
+      item: { subject: m.subject, mark: m.raw, fact: `mark:${m.markId}` },
     };
   }
   if (r.event === 'changed' && m.kind !== 'new') {
     const from = m.kind === 'restored' ? '—' : (m.diff?.raw?.[0] ?? m.raw);
     const to = m.kind === 'removed' ? '—' : (m.diff?.raw?.[1] ?? m.raw);
-    return { kind: 'changes', eventKey: `mark:${m.id}`, severity: 'info', item: { subject: m.subject, from, to } };
+    return {
+      kind: 'changes',
+      eventKey: `mark:${m.id}`,
+      severity: 'info',
+      item: { subject: m.subject, from, to, fact: `mark:${m.markId}` },
+    };
   }
   return null;
 }
 
 interface MarkFact {
+  /** the mark event: what is sent once */
   id: string;
+  /** the mark itself: the fact Attention shows ("came in") */
+  markId: string;
   kind: 'new' | 'changed' | 'removed' | 'restored';
   diff: MarkDiff | null;
   raw: string;
@@ -225,6 +233,7 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
       const found: MarkFact[] = await db
         .select({
           id: markEvents.id,
+          markId: markEvents.markId,
           kind: markEvents.kind,
           diff: markEvents.diff,
           raw: marks.raw,
@@ -571,6 +580,13 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
           studentId: head.studentId,
           ruleId: head.ruleId,
           eventKey: `notify:${head.eventKey}`,
+          // the facts as Attention names them: the mark (not its event), the absence, the comment; a mark hit queued
+          // before facts were kept names only its event, which Attention never shows, so it is left out
+          facts: [
+            ...new Set(
+              rows.flatMap((r) => (r.item.fact ? [r.item.fact] : r.eventKey.startsWith('mark:') ? [] : [r.eventKey])),
+            ),
+          ],
           severity: rows.some((r) => r.severity === 'warning') ? 'warning' : 'info',
           ...message,
           createdAt: now,

@@ -120,6 +120,55 @@ describe('the inbox (design.md 5.2b, 11)', () => {
     expect((await agent.post(`/api/notifications/${hidden.id}/read`)).status).toBe(404);
   });
 
+  it('"came in" on Attention: the row of a fact the reader was notified about, for that reader only', async () => {
+    type Row = { kind: string; facts: { mark?: { id: string } }; sent?: { at: string; channels: string[] } | null };
+    const parent = await userOf(DEMO_LOGINS.parent);
+    const student = await userOf(DEMO_LOGINS.student);
+    const elsewhere = await userOf(DEMO_LOGINS.otherParent);
+    expect(elsewhere.familyId).not.toBe(parent.familyId);
+    const mama = await signIn(DEMO_LOGINS.parent);
+    const self = await signIn(DEMO_LOGINS.student);
+    // the student's own child, whom the parent sees too
+    const kid = (await self.get('/api/auth/me')).body.students[0].id as string;
+    const list = async (agent: Agent) =>
+      (await agent.get(`/api/students/${kid}/events?period=year`)).body.items as Row[];
+    const low = (await list(mama)).find((e) => e.kind === 'low_mark');
+    expect(low).toBeDefined();
+    expect(low!.sent).toBeNull();
+    const fact = `mark:${low!.facts.mark!.id}`;
+    const told = async (who: { id: string }, familyId: string, min: number, channels: string[]) => {
+      const [row] = await db
+        .insert(notifications)
+        .values({
+          userId: who.id,
+          familyId,
+          studentId: kid,
+          eventKey: `notify:${who.id}:${familyId}`,
+          facts: [fact],
+          severity: 'warning',
+          title: 'notify.marks.title',
+          channels,
+          createdAt: at(min),
+        })
+        .returning();
+      return row!;
+    };
+    const sentOf = (rows: Row[]) =>
+      rows.find((e) => e.kind === 'low_mark' && e.facts.mark?.id === low!.facts.mark!.id)!;
+
+    // the student was told, and the parent was told in another family: neither is the parent's here
+    const theirs = await told(student, student.familyId, -3, []);
+    await told(parent, elsewhere.familyId, -1, ['push']);
+    expect(sentOf(await list(mama)).sent).toBeNull();
+    // the parent's own message in this family
+    const mine = await told(parent, parent.familyId, -5, ['push']);
+    const rows = await list(mama);
+    expect(sentOf(rows).sent).toEqual({ at: mine.createdAt.toISOString(), channels: ['push'] });
+    expect(rows.filter((e) => e.sent)).toHaveLength(1);
+    // and the student sees only their own
+    expect(sentOf(await list(self)).sent).toEqual({ at: theirs.createdAt.toISOString(), channels: [] });
+  });
+
   it('needs a session', async () => {
     expect((await request(testApp({ now: () => NOW })).get('/api/notifications')).status).toBe(401);
   });

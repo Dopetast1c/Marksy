@@ -1,15 +1,18 @@
 import { useNavigate } from 'react-router';
+import { useMe } from '../api/queries';
 import type { ChildEvent } from '../api/queries';
 import { useScale } from '../hooks/useStudent';
-import { dateStyle, useT } from '../i18n';
-import { eventText } from '../lib/events';
+import { dateStyle, intlLocale, useT } from '../i18n';
+import { eventText, sentText } from '../lib/events';
 import type { Kind } from '../lib/period';
+import { BellIcon } from './icons';
 import { TagNoteIcon } from './LessonRow';
 import { Row, Stripe } from './Section';
 
 // One row of Attention (screen.events; docs/design.md 5.2a), on Home (tabs.home) and on the Attention screen alike: the
 // severity stripe, the fact in two lines, and a tap to where it belongs (the subject, the day in Timetable
-// (screen.schedule), School (more.school)). A "sent to Telegram" line joins the row with the inbox (M9).
+// (screen.schedule), School (more.school)). When the person was notified about the fact, a quiet third line says how
+// and when ("came by push, 14:02", event.sent.push), joining the row with the inbox (docs/design.md 11).
 
 export function EventRow({
   studentId,
@@ -31,6 +34,9 @@ export function EventRow({
   const scale = useScale(studentId);
   const kind = window;
   const { title, sub } = eventText(t, event, { scale, ds: dateStyle(), kind, termWord });
+  const me = useMe();
+  const tz = me.data?.user.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const came = sentText(t, event.sent, tz, intlLocale());
   // a lesson with a tag (6.3) carries the tag's icon, as under the lesson
   const tag = event.kind === 'tag' ? (event.facts.tag as { icon: string | null } | undefined) : undefined;
   const go = () => {
@@ -48,6 +54,14 @@ export function EventRow({
       sub={sub}
       onClick={go}
       wrap={event.kind === 'teacher_comment'}
+      {...(came && {
+        extra: (
+          <span className="inline-flex items-center gap-1 text-[11.5px] text-ink3">
+            <BellIcon size={12} />
+            {came}
+          </span>
+        ),
+      })}
       {...(tag && {
         lead: (
           <span className="flex-none text-ink3">

@@ -1844,6 +1844,27 @@
             "required": [
               "screen"
             ]
+          },
+          "sent": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "at",
+              "channels"
+            ]
           }
         },
         "required": [

@@ -61,6 +61,15 @@ describe('the shell', () => {
     expect(screen.getByText('Last week')).toBeTruthy();
   });
 
+  it('an Attention row the person was notified about says how and when it came (design.md 11)', async () => {
+    fakeApi({ signedIn: true });
+    render(<App at={`/s/${milena.id}/events`} />);
+    expect(await screen.findByText(/^came by push, .*\d{2}:\d{2}$/)).toBeTruthy();
+    expect(screen.getByText(/^came to Notifications, .*\d{2}:\d{2}$/)).toBeTruthy();
+    // the other rows say nothing
+    expect(screen.getAllByText(/^came (by push|to Notifications)/)).toHaveLength(2);
+  });
+
   it('a child this person does not see is never opened', async () => {
     fakeApi({ signedIn: true });
     render(<App at="/s/someone-else" />);

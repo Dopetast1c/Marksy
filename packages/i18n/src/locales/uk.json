@@ -418,6 +418,8 @@
   "period.for.year": "за рік",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "надійшло push, {{when}}",
+  "event.sent.inbox": "надійшло в Сповіщення, {{when}}",
   "event.avgDown": "{{subject}}: середній бал знижується",
   "event.avgUp": "{{subject}}: середній бал зростає",
   "event.avgChange": "було {{prev}}, стало {{cur}} {{forPeriod}}",

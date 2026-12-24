@@ -396,6 +396,8 @@
   "period.for.year": "жыл ішінде",
 
   "event.lowMark": "{{subject}}: {{mark}}",
+  "event.sent.push": "push келді, {{when}}",
+  "event.sent.inbox": "Хабарландыруларға келді, {{when}}",
   "event.avgDown": "{{subject}}: орташа баға төмендеп барады",
   "event.avgUp": "{{subject}}: орташа баға өсіп барады",
   "event.avgChange": "{{forPeriod}} бұрын {{prev}}, қазір {{cur}}",
