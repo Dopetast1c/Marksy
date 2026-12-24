@@ -30,6 +30,7 @@ import {
   averageDirKey,
   clockTime,
   daysBeforeOf,
+  DIGEST_EVENTS,
   stepText,
   ruleMoments,
   ruleSub,
@@ -143,8 +144,18 @@ export function RuleEditScreen() {
   const termKind = child?.capabilities.terms;
   const termWord = termKind && termKind !== 'none' ? termKind : null;
   const condition =
-    d.event === 'mark' ? cond : d.event === 'tag' ? tagCondition : d.event === 'average' ? { ...avg } : {};
-  const weekly = d.event === 'summary';
+    d.event === 'mark'
+      ? cond
+      : d.event === 'tag'
+        ? tagCondition
+        : d.event === 'average'
+          ? { ...avg }
+          : // the homework digest keeps its time
+            d.event === 'homework'
+            ? (d.condition ?? {})
+            : {};
+  // a digest (the weekly summary, the homework for tomorrow) is about the whole day or week, at its own moment
+  const weekly = DIGEST_EVENTS.includes(d.event);
   const check = useRuleCheck({
     studentId: childId,
     event: d.event,
@@ -504,7 +515,7 @@ export function RuleEditScreen() {
                 </div>
               </div>
             )}
-            {/* the weekly summary is about the whole week: every subject, at its own moment */}
+            {/* a digest is about the whole week or day: every subject, at its own moment */}
             {!weekly && (
               <div className="flex flex-col gap-1.5">
                 <FieldLabel>{t('notify.edit.subjects')}</FieldLabel>

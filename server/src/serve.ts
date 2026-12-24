@@ -5,6 +5,7 @@ import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
 import { deliverDue } from './notify/engine';
+import { queueHomeworkDigests } from './notify/homework';
 import { queueWeeklySummaries } from './notify/summary';
 import { queueAllTagMoments } from './notify/tag-moments';
 import { configurePush, createPushSender, readPushConfig } from './notify/push';
@@ -114,6 +115,9 @@ export async function serve(): Promise<void> {
       );
       await queueWeeklySummaries(jobs, now).catch((err: unknown) =>
         log.warn('weekly summaries failed', { error: errorSummary(err) }),
+      );
+      await queueHomeworkDigests(jobs, now).catch((err: unknown) =>
+        log.warn('homework digests failed', { error: errorSummary(err) }),
       );
       await deliverDue(jobs, now);
     })().catch((err: unknown) => log.warn('notifications failed', { error: errorSummary(err) }));

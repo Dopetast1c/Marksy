@@ -7,8 +7,12 @@ import { numbers } from './numbers';
 // waits for, in the child's own scale ("A mark below 5" where higher is better, "worse than 4" where 1 is best), and
 // when it sends.
 
-/** The events the app sends today; the others (homework) are listed once they do */
-export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'average', 'tag', 'summary'] as const;
+/** The events the app sends today */
+export const SENT_EVENTS = ['mark', 'changed', 'absence', 'comment', 'average', 'tag', 'homework', 'summary'] as const;
+/** The homework digest's time when its rule does not say (the server's DIGEST_AT) */
+export const DIGEST_TIME = '19:00';
+/** The events that are a digest at their own moment: no subjects, no "when", no check */
+export const DIGEST_EVENTS: readonly string[] = ['summary', 'homework'];
 
 /** An average rule's step in scale units (one by-10 point, the prototype's choices); stored in the scale's numbers */
 export const AVERAGE_STEPS = [0.3, 0.5, 1, 1.5, 2] as const;
@@ -163,9 +167,18 @@ export function ruleSub(
           .join(', ')
       : rule.event === 'summary'
         ? t('notify.when.weekly', { time: clockTime(SUMMARY_TIME, locale) })
-        : rule.when === 'evening'
-          ? t('notify.when.evening', { time: clockTime('19:00', locale) })
-          : t('notify.when.now');
+        : rule.event === 'homework'
+          ? t('notify.when.daily', {
+              time: clockTime(
+                typeof rule.condition.time === 'string' && /^\d{2}:\d{2}$/.test(rule.condition.time)
+                  ? rule.condition.time
+                  : DIGEST_TIME,
+                locale,
+              ),
+            })
+          : rule.when === 'evening'
+            ? t('notify.when.evening', { time: clockTime('19:00', locale) })
+            : t('notify.when.now');
   return [
     ...averageParts(t, rule, termKind),
     timing,

@@ -63,7 +63,16 @@ const MAX_LINES = 8;
 
 /** One inbox row per reader, child and kind; the tag kinds are the tag rule's moments (tag-moments.ts) */
 export type Kind =
-  'marks' | 'changes' | 'absences' | 'comments' | 'averages' | 'tags' | 'tagsSoon' | 'tagsWeek' | 'summary';
+  | 'marks'
+  | 'changes'
+  | 'absences'
+  | 'comments'
+  | 'averages'
+  | 'tags'
+  | 'tagsSoon'
+  | 'tagsWeek'
+  | 'summary'
+  | 'homework';
 export const TAG_KINDS: readonly Kind[] = ['tags', 'tagsSoon', 'tagsWeek'];
 export type When = 'now' | 'evening' | 'weekly';
 
@@ -712,7 +721,8 @@ function line(kind: Kind, item: Record<string, string>, locale: string): string 
     case 'comments':
       return item.subject ? `${item.subject}: ${item.text}` : (item.text ?? '');
     case 'summary':
-      // written in the reader's language when its moment came (summary.ts)
+    case 'homework':
+      // written in the reader's language when its moment came (summary.ts, homework.ts)
       return item.text ?? '';
     case 'averages': {
       // "Physics 8.1 → 7.4", in the reader's numbers with the scale's decimals
@@ -750,7 +760,7 @@ export function messageOf(
         ? `/s/${studentId}/marks`
         : kind === 'averages'
           ? `/s/${studentId}/subjects`
-          : TAG_KINDS.includes(kind)
+          : TAG_KINDS.includes(kind) || kind === 'homework'
             ? `/s/${studentId}/schedule${first ? `?day=${first}` : ''}`
             : `/s/${studentId}/events`,
   };
