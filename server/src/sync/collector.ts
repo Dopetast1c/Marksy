@@ -500,7 +500,8 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
       // change matches again
       try {
         // its own transaction (a savepoint when the run is inside one), so a failure leaves the run's writes alone
-        await db.transaction((tx) => recomputeStudentTags(tx, student.id, now()));
+        // a hit the run found is new to the notification rules (the tag moment "when it first appears")
+        await db.transaction((tx) => recomputeStudentTags(tx, student.id, now(), { fresh: true }));
       } catch (err) {
         opts.log?.warn('tag hits not recomputed', { reason: describeError(err) });
       }

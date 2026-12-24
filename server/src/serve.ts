@@ -5,6 +5,7 @@ import { createDb, migrateDb } from './db/client';
 import { JOBS, runJobs } from './jobs/runner';
 import { errorSummary, log } from './log';
 import { deliverDue } from './notify/engine';
+import { queueAllTagMoments } from './notify/tag-moments';
 import { configurePush, createPushSender, readPushConfig } from './notify/push';
 import { dailyJanitor, readRetention } from './retention';
 import { readRuntimeConfig } from './runtime/config';
@@ -101,10 +102,16 @@ export async function serve(): Promise<void> {
 
   // what waits for its moment (the evening digest, the end of quiet hours) is delivered on a 5-minute tick, whether the
   // collector is on or not (design.md 11)
+  // the tag rules' moments are queued on the same tick: a rule or a tag edited since gets its moments ahead
   const deliver = () =>
-    void deliverDue(jobs, new Date()).catch((err: unknown) =>
-      log.warn('notifications failed', { error: errorSummary(err) }),
-    );
+    void (async () => {
+      const now = new Date();
+      // a failing tag query never holds back what is already due
+      await queueAllTagMoments(jobs, now).catch((err: unknown) =>
+        log.warn('tag reminders failed', { error: errorSummary(err) }),
+      );
+      await deliverDue(jobs, now);
+    })().catch((err: unknown) => log.warn('notifications failed', { error: errorSummary(err) }));
   timers.push(setInterval(deliver, 300_000).unref());
 
   // long data changes of this release, after the server answers; a stop leaves them at their last step

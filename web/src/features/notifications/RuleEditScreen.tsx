@@ -4,7 +4,14 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { api, data } from '../../api/client';
 import type { AlertRule } from '../../api/queries';
-import { useMe, useNotifySettings, useNotifySettingsChange, useRuleCheck, useSubjects } from '../../api/queries';
+import {
+  useMe,
+  useNotifySettings,
+  useNotifySettingsChange,
+  useRuleCheck,
+  useSubjects,
+  useTags,
+} from '../../api/queries';
 import { Frame } from '../../app/Frame';
 import { useContinueChild } from '../../app/guards';
 import { errorText } from '../auth/errors';
@@ -15,7 +22,17 @@ import { SectionHeader } from '../../components/Section';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { useScale } from '../../hooks/useStudent';
 import { intlLocale, useT } from '../../i18n';
-import { clockTime, ruleSub, ruleTitle, SENT_EVENTS } from '../../lib/alert-rule';
+import {
+  clockTime,
+  daysBeforeOf,
+  ruleMoments,
+  ruleSub,
+  ruleTags,
+  ruleTitle,
+  SENT_EVENTS,
+  TAG_MOMENTS,
+} from '../../lib/alert-rule';
+import type { TagMoment } from '../../lib/alert-rule';
 import { numbers } from '../../lib/numbers';
 
 // A notification rule (notify.edit.title / notify.edit.new; docs/design.md 11, the prototype's renderAlertEdit): the
@@ -39,6 +56,8 @@ interface Draft {
 
 /** Up to this many values are pills; a finer scale takes a number */
 const MAX_VALUE_PILLS = 12;
+/** "How many days before the lesson" (the prototype's choices) */
+const DAYS_CHOICES = [1, 2, 3, 4, 5, 7];
 
 export function RuleEditScreen() {
   const t = useT();
@@ -95,10 +114,26 @@ export function RuleEditScreen() {
   const first = scale?.thresholds[0];
   const cond = d.condition ?? (!mixed && first !== undefined ? { dir: 'worse', value: first } : { dir: 'any' });
   const subjects = useSubjects(childId, { period: 'year', offset: 0 }, { comments: 'all' }, 'alpha');
+  // a tag rule: the family's tags it names (a default rule names presets), its moments, and N for "N days before"
+  const familyTags = useTags().data?.tags ?? [];
+  const tagCond = d.condition ?? {};
+  const pickedTags = ruleTags(tagCond, familyTags).map((x) => x.id);
+  const moments = ruleMoments(tagCond);
+  const daysBefore = daysBeforeOf(tagCond);
+  const setTagCond = (patch: { tags?: string[]; moments?: TagMoment[]; daysBefore?: number }) =>
+    set({
+      condition: {
+        tags: patch.tags ?? pickedTags,
+        moments: patch.moments ?? moments,
+        daysBefore: patch.daysBefore ?? daysBefore,
+      },
+    });
+  const tagCondition = { tags: pickedTags, moments, daysBefore };
+  const condition = d.event === 'mark' ? cond : d.event === 'tag' ? tagCondition : {};
   const check = useRuleCheck({
     studentId: childId,
     event: d.event,
-    condition: d.event === 'mark' ? cond : {},
+    condition,
     subjects: d.target === 'all' ? [] : d.subjects,
   });
 
@@ -143,7 +178,10 @@ export function RuleEditScreen() {
         ]),
     ...(bands.length ? [{ value: 'band' as Dir, label: t('notify.edit.dir.band') }] : []),
   ];
-  const ready = dir === 'any' || dir === 'band' ? true : value !== null;
+  const ready =
+    d.event === 'tag'
+      ? pickedTags.length > 0 && moments.length > 0
+      : d.event !== 'mark' || dir === 'any' || dir === 'band' || value !== null;
 
   const back = () => navigate('/more/notifications', { replace: true });
   const act = async (fn: () => Promise<unknown>) => {
@@ -159,7 +197,6 @@ export function RuleEditScreen() {
       setBusy(false);
     }
   };
-  const condition = d.event === 'mark' ? cond : {};
   const save = () =>
     void act(() =>
       existing
@@ -213,7 +250,22 @@ export function RuleEditScreen() {
                 role="radio"
                 aria-checked={d.event === e}
                 disabled={!!existing && d.event !== e}
-                onClick={() => set({ event: e, condition: e === 'mark' ? { dir: 'any' } : {} })}
+                onClick={() =>
+                  set({
+                    event: e,
+                    condition:
+                      e === 'mark'
+                        ? { dir: 'any' }
+                        : e === 'tag'
+                          ? // the prototype's new tag rule: the test, as soon as it appears and the evening before
+                            {
+                              tags: familyTags.filter((x) => x.presetKey === 'test').map((x) => x.id),
+                              moments: ['new', 'evening'],
+                              daysBefore,
+                            }
+                          : {},
+                  })
+                }
                 className="flex min-h-12 items-center gap-3 border-t border-line py-2 text-left first:border-t-0 disabled:opacity-50"
               >
                 <span
@@ -285,6 +337,63 @@ export function RuleEditScreen() {
               )}
               {mixed && <FieldHint>{t('notify.edit.mixedScales')}</FieldHint>}
             </>
+          ) : d.event === 'tag' ? (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.tags')}</FieldLabel>
+                {familyTags.length ? (
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('notify.edit.tags')}>
+                    {familyTags.map((x) => (
+                      <Pill
+                        key={x.id}
+                        on={pickedTags.includes(x.id)}
+                        onClick={() =>
+                          setTagCond({
+                            tags: pickedTags.includes(x.id)
+                              ? pickedTags.filter((id) => id !== x.id)
+                              : [...pickedTags, x.id],
+                          })
+                        }
+                      >
+                        {x.name}
+                      </Pill>
+                    ))}
+                  </div>
+                ) : (
+                  <FieldHint>{t('notify.edit.noTags')}</FieldHint>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.moments')}</FieldLabel>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('notify.edit.moments')}>
+                  {TAG_MOMENTS.map((m) => (
+                    <Pill
+                      key={m}
+                      on={moments.includes(m)}
+                      onClick={() =>
+                        setTagCond({
+                          moments: moments.includes(m) ? moments.filter((x) => x !== m) : [...moments, m],
+                        })
+                      }
+                    >
+                      {m === 'before' ? t('notify.moment.before', { count: daysBefore }) : t(`notify.moment.${m}`)}
+                    </Pill>
+                  ))}
+                </div>
+              </div>
+              {moments.includes('before') && (
+                <div className="flex flex-col gap-1.5">
+                  <FieldLabel>{t('notify.edit.daysBefore')}</FieldLabel>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DAYS_CHOICES.map((n) => (
+                      <Pill key={n} on={daysBefore === n} onClick={() => setTagCond({ daysBefore: n })}>
+                        {t('notify.edit.days', { count: n })}
+                      </Pill>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <FieldHint>{t('notify.edit.noCondition')}</FieldHint>
           )}
@@ -333,34 +442,44 @@ export function RuleEditScreen() {
               </>
             )}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <FieldLabel>{t('notify.edit.when')}</FieldLabel>
-            <SegmentedControl
-              label={t('notify.edit.when')}
-              value={d.when}
-              onChange={(when) => set({ when })}
-              options={[
-                { value: 'now', label: t('notify.edit.when.now') },
-                { value: 'evening', label: t('notify.edit.when.evening', { time: clockTime('19:00', locale) }) },
-              ]}
-            />
-          </div>
+          {/* a tag rule's moments say when it sends */}
+          {d.event !== 'tag' && (
+            <div className="flex flex-col gap-1.5">
+              <FieldLabel>{t('notify.edit.when')}</FieldLabel>
+              <SegmentedControl
+                label={t('notify.edit.when')}
+                value={d.when}
+                onChange={(when) => set({ when })}
+                options={[
+                  { value: 'now', label: t('notify.edit.when.now') },
+                  { value: 'evening', label: t('notify.edit.when.evening', { time: clockTime('19:00', locale) }) },
+                ]}
+              />
+            </div>
+          )}
         </section>
 
         {child && (
           <>
             <SectionHeader title={t('notify.check.title')} note={child.name} />
             <section className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3.5 shadow-card">
-              <b className="text-[14px]">{ruleTitle(t, preview, scale, locale)}</b>
+              <b className="text-[14px]">{ruleTitle(t, preview, scale, locale, familyTags)}</b>
               <span className="text-[12.5px] text-ink3">{ruleSub(t, preview, null, locale)}</span>
               {ready && check.data && (
                 <span className={`pt-1.5 text-[13px] ${check.data.count ? 'text-accent' : 'text-ink3'}`}>
+                  {/* a tag rule looks two weeks ahead, the others two weeks back */}
                   {check.data.count
-                    ? t(check.data.count > check.data.lines.length ? 'notify.check.hitsMore' : 'notify.check.hits', {
-                        count: check.data.count,
-                        list: check.data.lines.join(', '),
-                      })
-                    : t('notify.check.none')}
+                    ? t(
+                        d.event === 'tag'
+                          ? check.data.count > check.data.lines.length
+                            ? 'notify.check.aheadMore'
+                            : 'notify.check.ahead'
+                          : check.data.count > check.data.lines.length
+                            ? 'notify.check.hitsMore'
+                            : 'notify.check.hits',
+                        { count: check.data.count, list: check.data.lines.join(', ') },
+                      )
+                    : t(d.event === 'tag' ? 'notify.check.aheadNone' : 'notify.check.none')}
                 </span>
               )}
             </section>

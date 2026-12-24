@@ -199,6 +199,8 @@ export async function recomputeTagHits(
   familyId: string,
   studentId: string,
   now = new Date(),
+  /** a sync found the lessons: a new hit waits for the rules' "when it first appears" (notified_at null) */
+  opts: { fresh?: boolean } = {},
 ): Promise<{ hits: number; removed: number }> {
   const from = addDays(isoDay(now), -hitWindowDays());
   const [link] = await db
@@ -242,9 +244,10 @@ export async function recomputeTagHits(
       snippet: h.snippet,
       removedAt: null,
     };
+    // a hit that comes back keeps whether the rules saw it; only a new one from a sync is unseen
     await db
       .insert(lessonTagHits)
-      .values(values)
+      .values({ ...values, ...(opts.fresh && { notifiedAt: null }) })
       .onConflictDoUpdate({ target: [lessonTagHits.tagId, lessonTagHits.dueLessonId], set: values });
   }
   return { hits: wanted.length, removed: gone.length };
@@ -254,7 +257,12 @@ export async function recomputeTagHits(
  * Recomputes a child's hits in every family that follows the child or still has hits for them (a link that went):
  * after a sync of the child, a lesson that will not take place or is back, and a change of the child's links.
  */
-export async function recomputeStudentTags(db: Db, studentId: string, now = new Date()): Promise<void> {
+export async function recomputeStudentTags(
+  db: Db,
+  studentId: string,
+  now = new Date(),
+  opts: { fresh?: boolean } = {},
+): Promise<void> {
   const linked = await db
     .select({ familyId: familyStudents.familyId })
     .from(familyStudents)
@@ -264,7 +272,7 @@ export async function recomputeStudentTags(db: Db, studentId: string, now = new 
     .from(lessonTagHits)
     .where(and(eq(lessonTagHits.studentId, studentId), isNull(lessonTagHits.removedAt)));
   for (const familyId of new Set([...linked, ...withHits].map((r) => r.familyId)))
-    await recomputeTagHits(db, familyId, studentId, now);
+    await recomputeTagHits(db, familyId, studentId, now, opts);
 }
 
 /** Recomputes a family's hits for every child linked to it: after one of its tags changed */

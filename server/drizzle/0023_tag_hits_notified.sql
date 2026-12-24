@@ -1,0 +1,1 @@
+ALTER TABLE "lesson_tag_hits" ADD COLUMN "notified_at" timestamp with time zone DEFAULT now();

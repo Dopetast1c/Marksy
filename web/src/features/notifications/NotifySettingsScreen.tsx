@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { AlertRule } from '../../api/queries';
-import { useMe, useNotifySettings, useNotifySettingsChange, usePushConfig } from '../../api/queries';
+import { useMe, useNotifySettings, useNotifySettingsChange, usePushConfig, useTags } from '../../api/queries';
 import { Frame } from '../../app/Frame';
 import { Button } from '../../components/Field';
 import { BackIcon, PushIcon } from '../../components/icons';
@@ -26,7 +26,9 @@ function RuleRow({ rule, child }: { rule: AlertRule; child: string | null }) {
   const scale = useScale(rule.studentId);
   const { rule: change } = useNotifySettingsChange();
   const locale = intlLocale();
-  const title = ruleTitle(t, rule, scale, locale);
+  // a tag rule is titled by the family's tags it names
+  const tags = useTags().data?.tags ?? [];
+  const title = ruleTitle(t, rule, scale, locale, tags);
   return (
     <div className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
       <button

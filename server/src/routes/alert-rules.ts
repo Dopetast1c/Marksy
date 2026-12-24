@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notLike } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
-import { alertRules, notificationQueue, users } from '../db/schema';
+import { alertRules, lessonTags, notificationQueue, users } from '../db/schema';
 import type { AppDeps } from '../http/context';
 import { memberOf } from '../http/context';
 import { HttpError } from '../http/errors';
@@ -98,6 +98,17 @@ export function alertRuleRoutes(deps: AppDeps): Router {
   /** The children this person sees in their current family (design.md 7.1) */
   const seen = async (userId: string, familyId: string) =>
     (await visibleStudents(deps.db, userId, familyId)).map((s) => s.student.id);
+
+  /** A tag rule names only its own family's tags (matching is scoped anyway; this keeps a foreign id out of the row) */
+  async function ownTags(familyId: string, condition: Record<string, unknown>) {
+    const ids = Array.isArray(condition.tags) ? [...new Set(condition.tags as string[])] : [];
+    if (!ids.length) return;
+    const found = await deps.db
+      .select({ id: lessonTags.id })
+      .from(lessonTags)
+      .where(and(eq(lessonTags.familyId, familyId), inArray(lessonTags.id, ids)));
+    if (found.length !== ids.length) throw new HttpError(400, 'bad_condition', 'The condition does not fit the event');
+  }
 
   async function ruleOf(userId: string, familyId: string, id: string) {
     const ids = await seen(userId, familyId);
@@ -207,6 +218,7 @@ export function alertRuleRoutes(deps: AppDeps): Router {
       const ids = await seen(me.userId, me.familyId);
       if (body.studentIds.some((id) => !ids.includes(id))) throw new HttpError(404, 'not_found', 'No such child');
       const condition = conditionOf(body.event, body.condition);
+      await ownTags(me.familyId, condition);
       const rows = await deps.db
         .insert(alertRules)
         .values(
@@ -249,7 +261,13 @@ export function alertRuleRoutes(deps: AppDeps): Router {
       const ids = await seen(me.userId, me.familyId);
       if (!ids.includes(body.studentId)) throw new HttpError(404, 'not_found', 'No such child');
       const condition = conditionOf(body.event, body.condition);
-      return ruleCheck(deps.db, body.studentId, { event: body.event, condition, subjects: body.subjects ?? [] }, now());
+      return ruleCheck(
+        deps.db,
+        body.studentId,
+        { event: body.event, condition, subjects: body.subjects ?? [] },
+        now(),
+        me.familyId,
+      );
     },
   );
 
@@ -274,19 +292,28 @@ export function alertRuleRoutes(deps: AppDeps): Router {
     async (req, { params, body }) => {
       const me = memberOf(req);
       const rule = await ruleOf(me.userId, me.familyId, params.rid);
+      const condition = body.condition !== undefined ? conditionOf(rule.event, body.condition) : undefined;
+      if (condition) await ownTags(me.familyId, condition);
       const [row] = await deps.db
         .update(alertRules)
         .set({
           ...(body.enabled !== undefined && { enabled: body.enabled }),
-          ...(body.condition !== undefined && { condition: conditionOf(rule.event, body.condition) }),
+          ...(condition && { condition }),
           ...(body.subjects !== undefined && { scope: { ...rule.scope, subjects: body.subjects } }),
           ...(body.when !== undefined && rule.event !== 'summary' && { when: body.when }),
           updatedAt: now(),
         })
         .where(eq(alertRules.id, rule.id))
         .returning();
-      // what a rule switched off had matched does not come later
+      // what a rule switched off had matched does not come later; a tag rule's moments ahead follow its new condition
+      // (the next tick queues them again). An "as soon as it appears" waiting for the end of quiet hours stays: no
+      // tick queues it again, and delivery drops it when its hit, tag or lesson is gone.
+      const retimed = rule.event === 'tag' && (body.condition !== undefined || body.subjects !== undefined);
       if (body.enabled === false) await deps.db.delete(notificationQueue).where(eq(notificationQueue.ruleId, rule.id));
+      else if (retimed)
+        await deps.db
+          .delete(notificationQueue)
+          .where(and(eq(notificationQueue.ruleId, rule.id), notLike(notificationQueue.eventKey, 'tag:%:new')));
       return out(row!);
     },
   );

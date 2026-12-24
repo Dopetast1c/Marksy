@@ -9,6 +9,9 @@ import {
   attendance,
   behaviourEvents,
   familyStudents,
+  lessons,
+  lessonTagHits,
+  lessonTags,
   markEvents,
   marks,
   memberships,
@@ -48,7 +51,9 @@ const EVENING = 19 * 60;
 /** Lines in one message; the rest is "and N more" */
 const MAX_LINES = 8;
 
-export type Kind = 'marks' | 'changes' | 'absences' | 'comments';
+/** One inbox row per reader, child and kind; the tag kinds are the tag rule's moments (tag-moments.ts) */
+export type Kind = 'marks' | 'changes' | 'absences' | 'comments' | 'tags' | 'tagsSoon' | 'tagsWeek';
+export const TAG_KINDS: readonly Kind[] = ['tags', 'tagsSoon', 'tagsWeek'];
 export type When = 'now' | 'evening' | 'weekly';
 
 export interface QuietHours {
@@ -88,6 +93,11 @@ export function dueAt(when: When, now: Date, timeZone: string, quiet: QuietHours
   let at = now;
   const local = localTime(now, timeZone);
   if (when !== 'now' && local.minutes < EVENING) at = fromLocal(local.date, EVENING, timeZone);
+  return outOfQuiet(at, timeZone, quiet);
+}
+
+/** The moment itself, or the end of the reader's quiet hours when it falls inside them */
+export function outOfQuiet(at: Date, timeZone: string, quiet: QuietHours): Date {
   const l = localTime(at, timeZone);
   if (!inQuiet(l.minutes, quiet)) return at;
   // the end of the quiet hours: tomorrow's only when they run past midnight and it is still before midnight
@@ -102,7 +112,7 @@ interface Hit {
   item: Record<string, string>;
 }
 
-interface Reader {
+export interface Reader {
   ruleId: string;
   userId: string;
   familyId: string;
@@ -120,7 +130,12 @@ const inScope = (r: Reader, subjectId: string | null) =>
   !r.subjects.length || !subjectId || r.subjects.includes(subjectId);
 
 /** The enabled rules about a child of everyone who may still see the child in their family (design.md 7.1) */
-async function readersOf(db: Db, studentId: string, fallbackZone: string): Promise<Reader[]> {
+export async function readersOf(
+  db: Db,
+  studentId: string,
+  fallbackZone: string,
+  events: readonly (typeof alertRules.$inferSelect)['event'][] = ['mark', 'changed', 'absence', 'comment'],
+): Promise<Reader[]> {
   const rows = await db
     .select({
       ruleId: alertRules.id,
@@ -156,11 +171,7 @@ async function readersOf(db: Db, studentId: string, fallbackZone: string): Promi
       ),
     )
     .where(
-      and(
-        eq(alertRules.studentId, studentId),
-        eq(alertRules.enabled, true),
-        inArray(alertRules.event, ['mark', 'changed', 'absence', 'comment']),
-      ),
+      and(eq(alertRules.studentId, studentId), eq(alertRules.enabled, true), inArray(alertRules.event, [...events])),
     )
     // "now" first, so a fact two rules match is sent at the earlier moment
     .orderBy(asc(alertRules.when));
@@ -376,6 +387,8 @@ export async function ruleCheck(
   studentId: string,
   rule: { event: string; condition: Record<string, unknown>; subjects: string[] },
   now: Date,
+  /** the family whose tags a tag rule names */
+  familyId?: string,
 ): Promise<{ count: number; lines: string[] }> {
   const [student] = await db
     .select({ timezone: students.timezone, providerId: students.providerId })
@@ -462,12 +475,57 @@ export async function ruleCheck(
       )
       .orderBy(desc(behaviourEvents.date));
     lines = rows.filter((c) => c.text && inRule(c.subjectId)).map((c) => c.subject ?? '');
+  } else if (rule.event === 'tag' && familyId) {
+    // a tag rule looks ahead: the lessons with its tags over the next two weeks, as the family's hits stand
+    const tagIds = Array.isArray(rule.condition.tags) ? (rule.condition.tags as string[]) : [];
+    const presets = Array.isArray(rule.condition.presetKeys) ? (rule.condition.presetKeys as string[]) : [];
+    const rows = await db
+      .select({
+        tagId: lessonTagHits.tagId,
+        presetKey: lessonTags.presetKey,
+        tag: lessonTags.name,
+        subjectId: lessons.subjectId,
+        subject: lessons.subjectName,
+      })
+      .from(lessonTagHits)
+      .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
+      .innerJoin(lessons, eq(lessons.id, lessonTagHits.dueLessonId))
+      .where(
+        and(
+          eq(lessonTagHits.studentId, studentId),
+          eq(lessonTagHits.familyId, familyId),
+          isNull(lessonTagHits.removedAt),
+          eq(lessonTags.enabled, true),
+          gte(lessonTagHits.dueDate, today),
+          lte(lessonTagHits.dueDate, addDays(today, CHECK_DAYS)),
+        ),
+      )
+      .orderBy(asc(lessonTagHits.dueDate));
+    lines = rows
+      .filter((h) => tagIds.includes(h.tagId) || (!!h.presetKey && presets.includes(h.presetKey)))
+      .filter((h) => inRule(h.subjectId))
+      .map((h) => (h.subject ? `${h.subject}: ${h.tag}` : h.tag));
   }
   return { count: lines.length, lines: lines.filter(Boolean).slice(0, CHECK_LINES) };
 }
 
-function line(kind: Kind, item: Record<string, string>): string {
+/** A lesson's day in the reader's language: "Thu 26 Dec" */
+function dayOf(date: string | undefined, locale: string): string {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
+function line(kind: Kind, item: Record<string, string>, locale: string): string {
   switch (kind) {
+    case 'tags':
+    case 'tagsSoon':
+    case 'tagsWeek': {
+      // "Algebra: Test, Thu 26 Dec": the subject as the diary names it, the family's tag, the day of the lesson
+      const what = [item.tag, dayOf(item.date, locale)].filter(Boolean).join(', ');
+      return item.subject ? `${item.subject}: ${what}` : what;
+    }
     case 'marks':
       return `${item.subject} ${item.mark}`;
     case 'changes':
@@ -484,15 +542,28 @@ export function messageOf(
   kind: Kind,
   studentId: string,
   items: readonly Record<string, string>[],
+  /** the reader's language, for the days of the tag kinds */
+  locale = 'en',
 ): { title: string; body: string | null; params: Record<string, string | number>; link: string } {
-  const lines = [...new Set(items.map((i) => line(kind, i)).filter(Boolean))];
+  // the tag kinds list lessons by their day
+  const ordered = TAG_KINDS.includes(kind)
+    ? [...items].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+    : items;
+  const lines = [...new Set(ordered.map((i) => line(kind, i, locale)).filter(Boolean))];
   const shown = lines.slice(0, MAX_LINES).join(' · ');
   const more = lines.length - Math.min(lines.length, MAX_LINES);
+  const first = ordered[0]?.date;
   return {
     title: `notify.${kind}.title`,
     body: shown ? (more ? `notify.list.more` : `notify.list`) : null,
-    params: { count: items.length, list: shown, ...(more && { more }) },
-    link: kind === 'marks' ? `/s/${studentId}/marks` : `/s/${studentId}/events`,
+    // a tag line is a lesson (two moments of one lesson are one line); the other kinds count their facts
+    params: { count: TAG_KINDS.includes(kind) ? lines.length : items.length, list: shown, ...(more && { more }) },
+    link:
+      kind === 'marks'
+        ? `/s/${studentId}/marks`
+        : TAG_KINDS.includes(kind)
+          ? `/s/${studentId}/schedule${first ? `?day=${first}` : ''}`
+          : `/s/${studentId}/events`,
   };
 }
 
@@ -518,6 +589,29 @@ async function stillSees(db: Db, userId: string, familyId: string, studentId: st
       ),
     );
   return !!row;
+}
+
+/** The queued rows that still hold: a tag moment's hit is still there, for the same day; every other row */
+async function stillTagged<T extends { item: Record<string, string> }>(
+  db: Pick<Db, 'select'>,
+  rows: readonly T[],
+): Promise<T[]> {
+  const ids = rows.flatMap((r) => (r.item.hit ? [r.item.hit] : []));
+  if (!ids.length) return [...rows];
+  const live = new Map(
+    (
+      await db
+        .select({ id: lessonTagHits.id, dueDate: lessonTagHits.dueDate, tagEnabled: lessonTags.enabled })
+        .from(lessonTagHits)
+        .innerJoin(lessonTags, eq(lessonTags.id, lessonTagHits.tagId))
+        .where(and(inArray(lessonTagHits.id, ids), isNull(lessonTagHits.removedAt)))
+    ).map((h) => [h.id, h]),
+  );
+  return rows.filter((r) => {
+    if (!r.item.hit) return true;
+    const h = live.get(r.item.hit);
+    return !!h && h.tagEnabled && h.dueDate === r.item.date;
+  });
 }
 
 /** Turns every queued hit that is due into inbox rows: one per reader, child and kind. Returns the rows written. */
@@ -554,7 +648,7 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
     const row = await db.transaction(async (tx) => {
       // taking the rows is deleting them: a second delivery running at the same time (a run's end and the tick) waits
       // for this one and finds nothing, so a hit is never written twice
-      const rows = (
+      const taken = (
         await tx
           .delete(notificationQueue)
           .where(
@@ -565,12 +659,16 @@ export async function deliverDue(db: Db, now: Date): Promise<number> {
           )
           .returning()
       ).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+      // a tag moment waited for its time: the lesson may have gone or moved since, and then it says nothing
+      const rows = await stillTagged(tx, taken);
       const head = rows[0];
       if (!sees || !head) return null;
+      const [reader] = await tx.select({ locale: users.locale }).from(users).where(eq(users.id, head.userId));
       const message = messageOf(
         head.kind as Kind,
         head.studentId,
         rows.map((r) => r.item),
+        reader?.locale ?? 'en',
       );
       const [inserted] = await tx
         .insert(notifications)
