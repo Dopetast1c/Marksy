@@ -74,6 +74,26 @@ describe('how a rule reads (design.md 11)', () => {
       'Tags: none picked',
     );
   });
+
+  it('an average rule: the step in the child’s numbers, the word in the scale’s direction, what it compares', () => {
+    const fall = {
+      event: 'average',
+      condition: { dir: 'down', step: 0.5, period: 'week', minMarks: 2 },
+      when: 'now',
+      subjects: [],
+    };
+    expect(ruleTitle(t, fall, getScale('by-10'), 'en-GB')).toBe('A subject’s average fell by 0.5 or more');
+    // where 1 is best, a fall in what it means is a rise in the number: the words say worse
+    expect(ruleTitle(t, fall, getScale('de-1-6'), 'en-GB')).toBe('A subject’s average got worse by 0.5 or more');
+    expect(ruleSub(t, fall, 'Milena', 'en-GB')).toBe(
+      'the week against the week before · at least 2 marks · at once · Milena',
+    );
+    const term = { ...fall, condition: { ...fall.condition, period: 'term', minMarks: 1 } };
+    expect(ruleSub(t, term, null, 'en-GB', 'quarter')).toBe(
+      'the quarter against the quarter before · at least 1 mark · at once',
+    );
+    expect(ruleSub(t, term, null, 'en-GB', 'none')).toMatch(/^the term against the term before/);
+  });
 });
 
 describe('Notification settings (notify.settings.title)', () => {
@@ -167,6 +187,26 @@ describe('Notification settings (notify.settings.title)', () => {
         daysBefore: 2,
       }),
     );
+  });
+
+  it('an average rule: direction, a step in the child’s numbers, the period and the least marks', async () => {
+    const state = fakeApi({ signedIn: true, alertRules: [] });
+    render(<App at="/more/notifications" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a rule' }));
+    await userEvent.click(await screen.findByRole('radio', { name: /A subject’s average moved/ }));
+    // the default rule's values to start from
+    expect(screen.getByRole('button', { name: 'Fell' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('The week against the week before')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Either way' }));
+    await userEvent.click(screen.getByRole('button', { name: '1.5' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Month' }));
+    expect(screen.getByText('The month against the month before')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '3' }));
+    expect(screen.getByText('A subject’s average moved by 1.5 or more')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Create the rule' }));
+    await waitFor(() => expect(state.alertRules).toHaveLength(2));
+    for (const r of state.alertRules!)
+      expect(r).toMatchObject({ event: 'average', condition: { dir: 'any', step: 1.5, period: 'month', minMarks: 3 } });
   });
 
   it('deleting asks once', async () => {

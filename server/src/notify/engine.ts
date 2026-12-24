@@ -1,8 +1,16 @@
-import { addDays, markCondition, markMatches } from '@marksy/core';
-import type { GradingScale } from '@marksy/core';
+import {
+  addDays,
+  markCondition,
+  markMatches,
+  periodInstance,
+  periodStats,
+  previousInstance,
+  roundHalfUp,
+} from '@marksy/core';
+import type { MarkFact as CoreMarkFact, GradingScale, ISODate, PeriodContext } from '@marksy/core';
 import { translator } from '@marksy/i18n';
 import { getProvider } from '@marksy/registry';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import {
   alertRules,
@@ -27,6 +35,8 @@ import {
 import type { MarkDiff } from '../db/schema';
 import { childName } from '../family/children';
 import { visibleStudents } from '../routes/me';
+import { childContextOf } from '../students/context';
+import { factOf, marksIn } from '../students/data';
 import { studentScale } from '../students/scale';
 import { fromLocal, localTime } from '../sync/time';
 import { pushEndpointAllowed, pushSender } from './push';
@@ -52,7 +62,8 @@ const EVENING = 19 * 60;
 const MAX_LINES = 8;
 
 /** One inbox row per reader, child and kind; the tag kinds are the tag rule's moments (tag-moments.ts) */
-export type Kind = 'marks' | 'changes' | 'absences' | 'comments' | 'tags' | 'tagsSoon' | 'tagsWeek' | 'summary';
+export type Kind =
+  'marks' | 'changes' | 'absences' | 'comments' | 'averages' | 'tags' | 'tagsSoon' | 'tagsWeek' | 'summary';
 export const TAG_KINDS: readonly Kind[] = ['tags', 'tagsSoon', 'tagsWeek'];
 export type When = 'now' | 'evening' | 'weekly';
 
@@ -134,7 +145,7 @@ export async function readersOf(
   db: Db,
   studentId: string,
   fallbackZone: string,
-  events: readonly (typeof alertRules.$inferSelect)['event'][] = ['mark', 'changed', 'absence', 'comment'],
+  events: readonly (typeof alertRules.$inferSelect)['event'][] = ['mark', 'changed', 'absence', 'comment', 'average'],
 ): Promise<Reader[]> {
   const rows = await db
     .select({
@@ -206,6 +217,79 @@ function markHit(r: Reader, scale: GradingScale | null, m: MarkFact): Hit | null
     };
   }
   return null;
+}
+
+export interface AverageCondition {
+  dir: 'down' | 'up' | 'any';
+  /** in the scale's own numbers (the default is half a by-10 point on the child's scale, family/rules.ts) */
+  step: number;
+  period: 'week' | 'month' | 'term' | 'year';
+  minMarks: number;
+}
+
+export function averageCondition(raw: Record<string, unknown>): AverageCondition | null {
+  const dir = raw.dir === 'up' || raw.dir === 'any' ? raw.dir : raw.dir === 'down' ? 'down' : null;
+  const period = ['week', 'month', 'term', 'year'].includes(raw.period as string)
+    ? (raw.period as AverageCondition['period'])
+    : null;
+  const step = typeof raw.step === 'number' && raw.step > 0 ? raw.step : null;
+  const minMarks = typeof raw.minMarks === 'number' && raw.minMarks >= 1 ? Math.floor(raw.minMarks) : 1;
+  return dir && period && step ? { dir, step, period, minMarks } : null;
+}
+
+/** A subject whose average moved as an average rule asks, this instance of its period against the one before */
+export interface AverageMove {
+  subjectId: string;
+  /** the instance the move is in (its first day): sent once per subject, instance and direction */
+  from: ISODate;
+  prev: number;
+  now: number;
+  /** better or worse on this scale */
+  worse: boolean;
+}
+
+/**
+ * The subjects whose average moved by the rule's step over its period against the previous instance of the same kind,
+ * on at least `minMarks` marks in the current one (design.md 11, the prototype's alertPreview). Pure.
+ */
+export function averageMoves(
+  scale: GradingScale,
+  c: AverageCondition,
+  period: PeriodContext,
+  facts: readonly CoreMarkFact[],
+  subjectIds: readonly string[],
+): AverageMove[] {
+  const instance = periodInstance(period, c.period, 0);
+  const before = instance && previousInstance(period, instance);
+  if (!instance || !before) return [];
+  const out: AverageMove[] = [];
+  for (const subjectId of subjectIds) {
+    const own = facts.filter((f) => f.subjectId === subjectId);
+    const cur = periodStats(scale, own, { from: instance.from, to: instance.to });
+    const prev = periodStats(scale, own, { from: before.from, to: before.to });
+    if (cur.count < c.minMarks || cur.average == null || prev.average == null) continue;
+    // on the averages as the screens show them, so the numbers in the message are the ones that decided
+    const p = roundHalfUp(prev.average, scale.averaging.decimals);
+    const n = roundHalfUp(cur.average, scale.averaging.decimals);
+    const better = (n - p) * (scale.higherIsBetter ? 1 : -1);
+    const enough =
+      c.dir === 'down'
+        ? better <= -c.step + 1e-9
+        : c.dir === 'up'
+          ? better >= c.step - 1e-9
+          : Math.abs(better) >= c.step - 1e-9;
+    if (enough) out.push({ subjectId, from: instance.from, prev: p, now: n, worse: better < 0 });
+  }
+  return out;
+}
+
+/** The period context of a reader (their own first day of the week), as a route would cut it */
+async function readerPeriod(db: Db, now: Date, reader: Pick<Reader, 'userId' | 'familyId'>, studentId: string) {
+  const [m] = await db
+    .select({ role: memberships.role })
+    .from(memberships)
+    .where(and(eq(memberships.userId, reader.userId), eq(memberships.familyId, reader.familyId)));
+  return m ? ((await childContextOf(db, now, { ...reader, role: m.role }, studentId))?.period ?? null) : null;
 }
 
 interface MarkFact {
@@ -335,6 +419,66 @@ export async function queueFound(db: Db, studentIds: readonly string[], now: Dat
                 },
               });
       }
+
+      // an average rule looks at the subjects whose marks this run touched: a move made by the run, never one the
+      // calendar made by turning a week
+      const averageReaders = readers.filter((r) => r.event === 'average');
+      const touched = [...new Set(found.map((m) => m.subjectId))];
+      if (scale && averageReaders.length && touched.length) {
+        const facts = (await marksIn(db, studentId)).map(factOf);
+        const names = new Map(found.map((m) => [m.subjectId, m.subject]));
+        for (const reader of averageReaders) {
+          const c = averageCondition(reader.condition);
+          const period = c && (await readerPeriod(db, now, reader, studentId));
+          if (!c || !period) continue;
+          const moves = averageMoves(
+            scale,
+            c,
+            period,
+            facts,
+            touched.filter((s) => inScope(reader, s)),
+          ).map((move) => ({
+            move,
+            // once per rule's period, subject, instance and direction: an average that keeps falling all week says so
+            // once; the key stays in the delivered row's facts, which is how a later run knows
+            key: `average:${reader.familyId}:${c.period}:${move.subjectId}:${move.from}:${move.worse ? 'down' : 'up'}`,
+          }));
+          const sent = moves.length
+            ? new Set(
+                (
+                  await db
+                    .select({ facts: notifications.facts })
+                    .from(notifications)
+                    .where(
+                      and(
+                        eq(notifications.userId, reader.userId),
+                        arrayOverlaps(
+                          notifications.facts,
+                          moves.map((m) => m.key),
+                        ),
+                      ),
+                    )
+                ).flatMap((r) => r.facts ?? []),
+              )
+            : new Set<string>();
+          for (const { move, key } of moves)
+            if (!sent.has(key))
+              hits.push({
+                reader,
+                hit: {
+                  kind: 'averages',
+                  eventKey: key,
+                  severity: move.worse ? 'warning' : 'info',
+                  item: {
+                    subject: names.get(move.subjectId) ?? '',
+                    from: String(move.prev),
+                    to: String(move.now),
+                    decimals: String(scale.averaging.decimals),
+                  },
+                },
+              });
+        }
+      }
     }
 
     await db.transaction(async (tx) => {
@@ -389,6 +533,8 @@ export async function ruleCheck(
   now: Date,
   /** the family whose tags a tag rule names */
   familyId?: string,
+  /** whose week an average rule counts in, and whose numbers the lines use */
+  userId?: string,
 ): Promise<{ count: number; lines: string[] }> {
   const [student] = await db
     .select({ timezone: students.timezone, providerId: students.providerId })
@@ -505,6 +651,36 @@ export async function ruleCheck(
       .filter((h) => tagIds.includes(h.tagId) || (!!h.presetKey && presets.includes(h.presetKey)))
       .filter((h) => inRule(h.subjectId))
       .map((h) => (h.subject ? `${h.subject}: ${h.tag}` : h.tag));
+  } else if (rule.event === 'average' && familyId && userId) {
+    // the days of the last two weeks replayed on the marks as they stand: each move once, as a run would have sent it
+    const scale = await studentScale(db, studentId);
+    const c = averageCondition(rule.condition);
+    const period = await readerPeriod(db, now, { userId, familyId }, studentId);
+    if (scale && c && period) {
+      const all = await marksIn(db, studentId);
+      const names = new Map(all.map((m) => [m.subjectId, m.subjectName]));
+      const subjectIds = [...names.keys()].filter(inRule);
+      const facts = all.map(factOf);
+      const seen = new Map<string, AverageMove>();
+      for (let day = addDays(today, -CHECK_DAYS + 1); day <= today; day = addDays(day, 1)) {
+        const asOf = facts.filter((f) => f.date <= day);
+        for (const move of averageMoves(scale, c, { ...period, today: day }, asOf, subjectIds))
+          seen.set(`${move.subjectId}:${move.from}:${move.worse}`, move);
+      }
+      const [who] = await db.select({ locale: users.locale }).from(users).where(eq(users.id, userId));
+      lines = [...seen.values()].reverse().map((m) =>
+        line(
+          'averages',
+          {
+            subject: names.get(m.subjectId) ?? '',
+            from: String(m.prev),
+            to: String(m.now),
+            decimals: String(scale.averaging.decimals),
+          },
+          who?.locale ?? 'en',
+        ),
+      );
+    }
   }
   return { count: lines.length, lines: lines.filter(Boolean).slice(0, CHECK_LINES) };
 }
@@ -537,6 +713,13 @@ function line(kind: Kind, item: Record<string, string>, locale: string): string 
     case 'summary':
       // written in the reader's language when its moment came (summary.ts)
       return item.text ?? '';
+    case 'averages': {
+      // "Physics 8.1 → 7.4", in the reader's numbers with the scale's decimals
+      const d = Number(item.decimals ?? 1);
+      const f = new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+      const n = (v: string | undefined) => (v && Number.isFinite(Number(v)) ? f.format(Number(v)) : '—');
+      return `${item.subject} ${n(item.from)} → ${n(item.to)}`;
+    }
   }
 }
 
@@ -564,9 +747,11 @@ export function messageOf(
     link:
       kind === 'marks' || kind === 'summary'
         ? `/s/${studentId}/marks`
-        : TAG_KINDS.includes(kind)
-          ? `/s/${studentId}/schedule${first ? `?day=${first}` : ''}`
-          : `/s/${studentId}/events`,
+        : kind === 'averages'
+          ? `/s/${studentId}/subjects`
+          : TAG_KINDS.includes(kind)
+            ? `/s/${studentId}/schedule${first ? `?day=${first}` : ''}`
+            : `/s/${studentId}/events`,
   };
 }
 

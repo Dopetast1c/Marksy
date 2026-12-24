@@ -1,4 +1,4 @@
-import { activeBands, scaleValues } from '@marksy/core';
+import { activeBands, scaleUnit, scaleValues } from '@marksy/core';
 import type { BandRole } from '@marksy/core';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -23,8 +23,14 @@ import { SegmentedControl } from '../../components/SegmentedControl';
 import { useScale } from '../../hooks/useStudent';
 import { intlLocale, useT } from '../../i18n';
 import {
+  AVERAGE_MIN_MARKS,
+  AVERAGE_PERIODS,
+  AVERAGE_STEPS,
+  averageCondOf,
+  averageDirKey,
   clockTime,
   daysBeforeOf,
+  stepText,
   ruleMoments,
   ruleSub,
   ruleTags,
@@ -58,6 +64,7 @@ interface Draft {
 const MAX_VALUE_PILLS = 12;
 /** "How many days before the lesson" (the prototype's choices) */
 const DAYS_CHOICES = [1, 2, 3, 4, 5, 7];
+const capital = (s: string, locale: string) => s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
 
 export function RuleEditScreen() {
   const t = useT();
@@ -129,7 +136,14 @@ export function RuleEditScreen() {
       },
     });
   const tagCondition = { tags: pickedTags, moments, daysBefore };
-  const condition = d.event === 'mark' ? cond : d.event === 'tag' ? tagCondition : {};
+  // an average rule: its step is stored in the child's numbers and offered in scale units (one by-10 point)
+  const unit = scale ? scaleUnit(scale) : 1;
+  const avg = averageCondOf(d.condition ?? {}, unit);
+  const setAvg = (patch: Partial<typeof avg>) => set({ condition: { ...avg, ...patch } });
+  const termKind = child?.capabilities.terms;
+  const termWord = termKind && termKind !== 'none' ? termKind : null;
+  const condition =
+    d.event === 'mark' ? cond : d.event === 'tag' ? tagCondition : d.event === 'average' ? { ...avg } : {};
   const weekly = d.event === 'summary';
   const check = useRuleCheck({
     studentId: childId,
@@ -141,7 +155,12 @@ export function RuleEditScreen() {
   // an event is offered where the provider has what it needs, for any child the rule may be about
   const has = (cap: 'attendance' | 'behaviour') => about.some((k) => k.capabilities[cap] !== 'none');
   const events = SENT_EVENTS.filter(
-    (e) => e === d.event || ((e !== 'absence' || has('attendance')) && (e !== 'comment' || has('behaviour'))),
+    (e) =>
+      e === d.event ||
+      ((e !== 'absence' || has('attendance')) &&
+        (e !== 'comment' || has('behaviour')) &&
+        // an average needs marks: a child with a scale this year
+        (e !== 'average' || about.some((k) => k.gradingScale))),
   );
 
   if (ruleId && !existing)
@@ -182,7 +201,9 @@ export function RuleEditScreen() {
   const ready =
     d.event === 'tag'
       ? pickedTags.length > 0 && moments.length > 0
-      : d.event !== 'mark' || dir === 'any' || dir === 'band' || value !== null;
+      : d.event === 'average'
+        ? !!scale
+        : d.event !== 'mark' || dir === 'any' || dir === 'band' || value !== null;
 
   const back = () => navigate('/more/notifications', { replace: true });
   const act = async (fn: () => Promise<unknown>) => {
@@ -198,21 +219,33 @@ export function RuleEditScreen() {
       setBusy(false);
     }
   };
+  const create = (studentIds: string[], body: Record<string, unknown>) =>
+    data(
+      api.POST('/api/notifications/rules', {
+        body: {
+          studentIds,
+          event: d.event,
+          condition: body,
+          subjects: d.target === 'all' ? [] : d.subjects,
+          when: d.when,
+        },
+      }),
+    );
   const save = () =>
     void act(() =>
       existing
         ? change.mutateAsync({ id: existing.id, condition, subjects: d.subjects, when: d.when })
-        : data(
-            api.POST('/api/notifications/rules', {
-              body: {
-                studentIds: d.target === 'all' ? kids.map((k) => k.id) : [d.target],
-                event: d.event,
-                condition,
-                subjects: d.target === 'all' ? [] : d.subjects,
-                when: d.when,
-              },
-            }),
-          ),
+        : d.event === 'average' && d.target === 'all' && mixed
+          ? // the same step in scale units is a different number on each scale: one rule per child, in its numbers
+            Promise.all(
+              kids.map((k) =>
+                create([k.id], {
+                  ...avg,
+                  step: k.gradingScale ? (avg.step / unit) * scaleUnit(k.gradingScale) : avg.step,
+                }),
+              ),
+            )
+          : create(d.target === 'all' ? kids.map((k) => k.id) : [d.target], condition),
     );
 
   const preview = { event: d.event, condition, subjects: d.target === 'all' ? [] : d.subjects, when: d.when };
@@ -264,7 +297,10 @@ export function RuleEditScreen() {
                               moments: ['new', 'evening'],
                               daysBefore,
                             }
-                          : {},
+                          : e === 'average'
+                            ? // the default rule's values: half a point, a week against the week before, two marks
+                              { dir: 'down', step: 0.5 * unit, period: 'week', minMarks: 2 }
+                            : {},
                   })
                 }
                 className="flex min-h-12 items-center gap-3 border-t border-line py-2 text-left first:border-t-0 disabled:opacity-50"
@@ -395,6 +431,57 @@ export function RuleEditScreen() {
                 </div>
               )}
             </>
+          ) : d.event === 'average' ? (
+            <>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('notify.edit.condition')}>
+                {(['down', 'up', 'any'] as const).map((v) => (
+                  <Pill key={v} on={avg.dir === v} onClick={() => setAvg({ dir: v })}>
+                    {t(`notify.edit.avg.dir.${averageDirKey(v, higher)}`)}
+                  </Pill>
+                ))}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.avg.step')}</FieldLabel>
+                <div className="flex flex-wrap gap-1.5">
+                  {AVERAGE_STEPS.map((s) => (
+                    <Pill key={s} on={Math.abs(avg.step - s * unit) < 1e-9} onClick={() => setAvg({ step: s * unit })}>
+                      {stepText(s * unit, locale)}
+                    </Pill>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.avg.period')}</FieldLabel>
+                <div className="flex flex-wrap gap-1.5">
+                  {/* a term only where the diary has terms */}
+                  {AVERAGE_PERIODS.filter((p) => p !== 'term' || termWord || avg.period === 'term').map((p) => (
+                    <Pill key={p} on={avg.period === p} onClick={() => setAvg({ period: p })}>
+                      {p === 'term' ? t(`term.${termWord ?? 'other'}`) : t(`period.${p}`)}
+                    </Pill>
+                  ))}
+                </div>
+                <FieldHint>
+                  {capital(
+                    t(
+                      avg.period === 'term'
+                        ? `notify.average.vs.term.${termWord ?? 'other'}`
+                        : `notify.average.vs.${avg.period}`,
+                    ),
+                    locale,
+                  )}
+                </FieldHint>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <FieldLabel>{t('notify.edit.avg.minMarks')}</FieldLabel>
+                <div className="flex flex-wrap gap-1.5">
+                  {AVERAGE_MIN_MARKS.map((n) => (
+                    <Pill key={n} on={avg.minMarks === n} onClick={() => setAvg({ minMarks: n })}>
+                      {String(n)}
+                    </Pill>
+                  ))}
+                </div>
+              </div>
+            </>
           ) : (
             <FieldHint>{t('notify.edit.noCondition')}</FieldHint>
           )}
@@ -470,7 +557,7 @@ export function RuleEditScreen() {
             <SectionHeader title={t('notify.check.title')} note={child.name} />
             <section className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3.5 shadow-card">
               <b className="text-[14px]">{ruleTitle(t, preview, scale, locale, familyTags)}</b>
-              <span className="text-[12.5px] text-ink3">{ruleSub(t, preview, null, locale)}</span>
+              <span className="text-[12.5px] text-ink3">{ruleSub(t, preview, null, locale, termKind)}</span>
               {ready && !weekly && check.data && (
                 <span className={`pt-1.5 text-[13px] ${check.data.count ? 'text-accent' : 'text-ink3'}`}>
                   {/* a tag rule looks two weeks ahead, the others two weeks back */}
