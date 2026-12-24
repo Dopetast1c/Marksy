@@ -104,17 +104,19 @@ describe('Notification settings (notify.settings.title)', () => {
         rule('r1', { condition: { dir: 'worse', value: 5 } }),
         rule('r2', { event: 'absence', condition: {}, studentId: 'kid-mark', enabled: false }),
         rule('r3', { event: 'summary', condition: {}, when: 'weekly' }),
-        // not sent yet: not listed
-        rule('r4', { event: 'homework', condition: { time: '19:00' }, when: 'evening' }),
+        // the homework digest says its own time
+        rule('r4', { event: 'homework', condition: { time: '20:00' }, when: 'evening' }),
       ],
     });
     render(<App at="/inbox" />);
     await userEvent.click(await screen.findByRole('button', { name: /Notification settings/ }));
     expect(await screen.findByRole('heading', { name: 'Notification settings' })).toBeTruthy();
-    expect(screen.getByText('2 of 3 on')).toBeTruthy();
+    expect(screen.getByText('3 of 4 on')).toBeTruthy();
     expect(screen.getByText('A mark below 5')).toBeTruthy();
     expect(screen.getByText('Weekly summary')).toBeTruthy();
     expect(screen.getByText(new RegExp(`^at the end of the week at ${clockTime('18:00', 'en-GB')}`))).toBeTruthy();
+    expect(screen.getByText('Homework for tomorrow')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^every evening at ${clockTime('20:00', 'en-GB')}`))).toBeTruthy();
 
     await userEvent.click(screen.getByRole('switch', { name: 'Absent from a lesson' }));
     await waitFor(() => expect(state.alertRules!.find((r) => r.id === 'r2')!.enabled).toBe(true));
