@@ -23,6 +23,8 @@ describe('tokens pipeline', () => {
       expect(css).toContain(reset);
     expect(css).toContain('--color-band-good-fg: var(--band-good-fg);');
     expect(css).toContain(`--spacing: ${tokens.space['1']};`);
+    expect(css).toContain(`--app-max: ${tokens.layout.appMax};`);
+    expect(css).toContain('--container-app: var(--app-max);');
   });
 
   it('the space scale is a multiple of its first step, as Tailwind computes it', () => {

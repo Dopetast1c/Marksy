@@ -29,7 +29,7 @@ export function PickScreen() {
   const tz = kids[0]?.timezone ?? 'UTC';
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
       <header className="flex items-center justify-between gap-2.5 px-5 pt-1.5 pb-3">
         <div className="flex min-w-0 flex-col gap-px">
           <h1 className="text-h1">{t('pick.title')}</h1>

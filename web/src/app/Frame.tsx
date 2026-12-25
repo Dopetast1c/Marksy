@@ -3,8 +3,8 @@ import { StudyBar } from '../components/StudyBar';
 import { TabBar } from '../components/TabBar';
 import { UpdatePrompt } from '../components/UpdatePrompt';
 
-// The app column: a phone-width column centred on a tablet or a desktop (ux-principles 5 keeps wider layouts open),
-// the body that scrolls (the period swipe listens on it), and at the bottom the update prompt, the timer bar of the
+// The app column: the whole width of a phone, an opened foldable or a small tablet, centred only on a screen wider than
+// layout.appMax (ux-principles D70; two-column layouts stay open, section 5), the body that scrolls (the period swipe listens on it), and at the bottom the update prompt, the timer bar of the
 // child on screen (StudyBar, while a session runs) and the tab bar.
 
 export function Frame({
@@ -17,7 +17,7 @@ export function Frame({
   tabs?: boolean;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-app flex-col">
       <div className="flex flex-1 flex-col">{children}</div>
       {/* the update prompt and the timer bar ride on top of the tab bar, so they stay in view while the screen scrolls */}
       <div className="sticky bottom-0 z-10">

@@ -14,6 +14,7 @@ interface Tokens {
   space: Record<string, string>;
   shadow: { card: string; cardDark?: string };
   tap: { min: string };
+  layout: { appMax: string; narrowMax: string };
   motion: { periodSlide: { distance: string; duration: string } };
   avatar: Record<string, Record<string, string> | string>;
 }
@@ -58,6 +59,8 @@ export function tokensToCss(t: Tokens): string {
       .map(([k, v]) => `--font-option-${k}: ${v};`),
     ...Object.entries(t.radius).map(([k, v]) => `--r-${k}: ${v};`),
     `--tap-min: ${t.tap.min};`,
+    `--app-max: ${t.layout.appMax};`,
+    `--narrow-max: ${t.layout.narrowMax};`,
     `--slide-distance: ${t.motion.periodSlide.distance};`,
     `--slide-duration: ${t.motion.periodSlide.duration};`,
     ...Object.entries(t.avatar)
@@ -92,6 +95,9 @@ export function tokensToCss(t: Tokens): string {
     '--shadow-card: var(--shadow-card);',
     // the space scale is n × 4 px (space.1); Tailwind's p-3, gap-4 multiply --spacing
     `--spacing: ${t.space['1']};`,
+    // the app column, the sign-in forms and the bottom sheets (layout): max-w-app, max-w-narrow
+    '--container-app: var(--app-max);',
+    '--container-narrow: var(--narrow-max);',
     '--text-*: initial;',
     ...Object.entries(t.typeScale).flatMap(([k, v]) => [
       `--text-${k}: ${v.size};`,

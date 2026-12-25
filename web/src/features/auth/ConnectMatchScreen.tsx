@@ -65,7 +65,7 @@ export function ConnectMatchScreen() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-3.5 px-5 py-3">
+    <div className="mx-auto flex min-h-dvh w-full max-w-narrow flex-col gap-3.5 px-5 py-3">
       <h1 className="text-h1">{t('match.title')}</h1>
       {matches.map((m) => (
         <section key={m.studentId} className="flex flex-col gap-2.5">
