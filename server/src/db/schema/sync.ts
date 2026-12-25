@@ -1,3 +1,4 @@
+import type { ProviderAnswer } from '@marksy/core';
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { day, id, ts } from './columns';
 import { diaryAccounts, families, students } from './family';
@@ -37,6 +38,8 @@ export interface SyncRunScope {
   /** Planned weeks per student: week_start dates */
   weeks?: Record<string, string[]>;
   sets?: Record<string, number>;
+  /** An adult's one more try of a refused login (ux-principles D71): one per refusal, so a refused try spends it */
+  retry?: boolean;
 }
 
 export const syncRuns = pgTable(
@@ -63,6 +66,12 @@ export const syncRuns = pgTable(
     requests: integer('requests').notNull().default(0),
     durationMs: integer('duration_ms'),
     stats: jsonb('stats').$type<SyncRunStats>().notNull().default({}),
+    /**
+     * What the diary answered to the request that failed (design.md 10.4, ux-principles D71): status and body, the
+     * run's credentials and anything token-like masked (maskAnswer); shown to the family's adults on Sync, never logged,
+     * emptied with the run's retention
+     */
+    answer: jsonb('answer').$type<ProviderAnswer>(),
   },
   (t) => [
     index('sync_runs_account_started_idx').on(t.diaryAccountId, t.startedAt),

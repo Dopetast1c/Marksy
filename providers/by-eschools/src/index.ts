@@ -5,6 +5,7 @@ import {
   ProviderSchemaError,
   ProviderUnavailableError,
   providerManifest,
+  withAnswer,
 } from '@marksy/core';
 import type { DiaryProvider, HttpResponse, Lesson, ProviderContext, Session, StudentRef, Subject } from '@marksy/core';
 import manifestJson from '../provider.json';
@@ -113,16 +114,18 @@ export function knownErrorShape(text: string): boolean {
 /**
  * HTTP status -> typed failure (docs/providers.md 3). A rejected login is final for the account; a 401 on a data call
  * means the two-hour token ran out, which the next run's fresh login fixes, so it is "unavailable", not "auth".
- * Error texts are never copied into the error: they may contain the login.
+ * Error texts are never copied into the message, which may be logged: they may contain the login. The answer travels on
+ * the error (`answer`), for the collector to mask and keep for the family (providers.md 3).
  */
 export function failure(res: HttpResponse, endpoint: string, ctx: ProviderContext, login = false): Error {
   if (!knownErrorShape(res.text)) driftChecker(ctx.drift, endpoint).errorShape('error');
+  const answer = { endpoint, status: res.status, text: res.text };
   if (/IC authorization/i.test(res.headers['www-authenticate'] ?? '')) {
-    return new ProviderBlockedError(`${endpoint}: staff authorization requested`);
+    return withAnswer(new ProviderBlockedError(`${endpoint}: staff authorization requested`), answer);
   }
-  if (login && [400, 401, 403].includes(res.status)) return new ProviderAuthError('Login rejected');
-  if (res.status === 403) return new ProviderBlockedError(`${endpoint}: forbidden`);
-  return new ProviderUnavailableError(`${endpoint}: HTTP ${res.status}`, res.status);
+  if (login && [400, 401, 403].includes(res.status)) return withAnswer(new ProviderAuthError('Login rejected'), answer);
+  if (res.status === 403) return withAnswer(new ProviderBlockedError(`${endpoint}: forbidden`), answer);
+  return withAnswer(new ProviderUnavailableError(`${endpoint}: HTTP ${res.status}`, res.status), answer);
 }
 
 function body(res: HttpResponse, endpoint: string, ctx: ProviderContext): unknown {
@@ -367,18 +370,20 @@ export const byEschools: DiaryProvider = {
       { login: true },
     );
     if (res.status !== 200) throw failure(res, 'login', ctx, true);
+    const answer = { endpoint: 'login', status: res.status, text: res.text };
     let raw: unknown;
     try {
       raw = res.json();
     } catch {
       // an HTML page from a proxy or a maintenance screen is an outage, not a verdict on the password
-      throw new ProviderUnavailableError('login: the answer is not JSON', res.status);
+      throw withAnswer(new ProviderUnavailableError('login: the answer is not JSON', res.status), answer);
     }
     const check = driftChecker(ctx.drift, 'login');
     check.shape(loginResponse, raw);
     const tokens = loginResponse.safeParse(raw);
-    // a 200 without a token is a refused login too: treating it as an outage would retry a bad password every hour
-    if (!tokens.success) throw new ProviderAuthError('Login answered without a token');
+    // a 200 without a token is a refused login too: treating it as an outage would retry a bad password every hour.
+    // Its body is kept for the family to read (a renamed token field would show here); the collector masks tokens
+    if (!tokens.success) throw withAnswer(new ProviderAuthError('Login answered without a token'), answer);
     return { token: tokens.data.auth_token };
   },
 

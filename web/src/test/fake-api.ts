@@ -1356,6 +1356,8 @@ export function fakeApi(start: Partial<FakeState> = {}) {
     if (route === 'GET /api/sync/runs') return json(state.syncRuns ?? []);
     if (route === 'POST /api/sync/run')
       return json({ started: false, reason: 'interval', retryAt: '2026-10-21T17:12:00Z' });
+    // one more login after a refusal (ux-principles D71): it starts
+    if (route === 'POST /api/sync/retry') return json({ started: true });
     if (route === 'POST /api/sync/rescan')
       return json({ started: false, reason: 'interval', retryAt: '2026-10-21T17:12:00Z', weeks: 7 });
     if (route === 'GET /api/students') return json(CARDS);

@@ -103,6 +103,8 @@ export async function applyRetention(
         requests = sync_daily.requests + excluded.requests`);
     const res = await tx.execute(sql`delete from sync_runs where ${old}`);
     report.sync_runs = res.rowCount ?? 0;
+    // a run kept for its body keeps no answer of the diary past the runs' limit (ux-principles D71)
+    await tx.execute(sql`update sync_runs set answer = null where started_at < ${cutoff} and answer is not null`);
   });
   const events = days(limits.eventsDays);
   await run('mark_events', sql`delete from mark_events where created_at < ${events}`);

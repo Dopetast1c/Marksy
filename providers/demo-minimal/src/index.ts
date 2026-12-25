@@ -1,4 +1,4 @@
-import { ProviderAuthError, ProviderUnavailableError, providerManifest } from '@marksy/core';
+import { ProviderAuthError, ProviderUnavailableError, providerManifest, withAnswer } from '@marksy/core';
 import type { DiaryProvider, HttpResponse, ProviderContext, Session } from '@marksy/core';
 import manifestJson from '../provider.json';
 import { mapAccount, mapCalendar, mapGrades, mapSubjects } from './map';
@@ -10,17 +10,21 @@ import { coursesResponse, gradesResponse, meResponse, sessionResponse, yearRespo
 
 export const manifest = providerManifest.parse(manifestJson);
 
-function check(res: HttpResponse): unknown {
-  if (res.status === 401 || res.status === 403) throw new ProviderAuthError('Login rejected');
-  if (res.status === 429 || res.status >= 500) throw new ProviderUnavailableError('Demo API unavailable', res.status);
-  if (res.status !== 200) throw new ProviderUnavailableError(`Unexpected status ${res.status}`, res.status);
+/** A typed failure for an answer that is not 200, with the answer on it (providers.md 3) */
+function check(res: HttpResponse, endpoint: string): unknown {
+  const answer = { endpoint, status: res.status, text: res.text };
+  if (res.status === 401 || res.status === 403) throw withAnswer(new ProviderAuthError('Login rejected'), answer);
+  if (res.status === 429 || res.status >= 500)
+    throw withAnswer(new ProviderUnavailableError('Demo API unavailable', res.status), answer);
+  if (res.status !== 200)
+    throw withAnswer(new ProviderUnavailableError(`Unexpected status ${res.status}`, res.status), answer);
   return res.json();
 }
 
 const auth = (session: Session) => ({ headers: { authorization: `Bearer ${String(session.token)}` } });
 
 async function get(session: Session, ctx: ProviderContext, path: string, query?: Record<string, string>) {
-  return check(await ctx.http.get(path, { ...auth(session), ...(query && { query }) }));
+  return check(await ctx.http.get(path, { ...auth(session), ...(query && { query }) }), path);
 }
 
 export const demoMinimal: DiaryProvider = {
@@ -32,7 +36,7 @@ export const demoMinimal: DiaryProvider = {
       { username: credentials.login, password: credentials.password },
       { login: true },
     );
-    return { token: sessionResponse.parse(check(res)).token };
+    return { token: sessionResponse.parse(check(res, 'login')).token };
   },
 
   async getAccount(session, ctx) {

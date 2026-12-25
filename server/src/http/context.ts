@@ -6,6 +6,7 @@ import type { ConnectDeps } from '../family/connect';
 import type { MemberRole } from '../family/rules';
 import { readSyncConfig } from '../sync/config';
 import type { SyncConfig } from '../sync/config';
+import type { OnlineCheck } from '../sync/connectivity';
 import { HttpError } from './errors';
 
 // What the API runs on: the database, the key of the diary credentials, the cookie policy, and for tests and the
@@ -45,6 +46,8 @@ export interface AppDeps {
   syncConfig?: SyncConfig;
   /** Tests: no pauses between requests */
   sleep?: (ms: number) => Promise<void>;
+  /** Tests: "is this machine online" without a real DNS lookup (sync/connectivity.ts) */
+  online?: OnlineCheck;
   /** Work the answer does not wait for (the first sync); tests collect it to wait for it */
   background?: (work: Promise<unknown>) => void;
 }

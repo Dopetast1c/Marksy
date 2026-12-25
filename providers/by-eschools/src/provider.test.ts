@@ -46,10 +46,28 @@ describe('errors', () => {
     );
   });
 
-  it('never copies the error text, which may contain the login', () => {
+  it('never copies the error text into the message; the answer travels apart, for the collector to mask', () => {
     const { ctx } = ctxWithDrift();
-    const e = failure(res(400, '{"details":[{"key":"login","value":"user-login-123 not found"}]}'), 'login', ctx, true);
+    const body = '{"details":[{"key":"login","value":"user-login-123 not found"}]}';
+    const e = failure(res(400, body), 'login', ctx, true) as ProviderAuthError;
     expect(e.message).not.toContain('user-login-123');
+    expect(e.answer).toEqual({ endpoint: 'login', status: 400, text: body });
+  });
+
+  it('keeps the answer of a login that came back without a token, and of one that is not JSON', async () => {
+    const login = (text: string) =>
+      createRunContext(byEschools, {
+        transport: async () => ({ status: 200, headers: {}, text }),
+        sleep: async () => undefined,
+      }).login({ login: 'x', password: 'y' });
+    await expect(login('{"status":"captcha_required"}')).rejects.toMatchObject({
+      name: 'ProviderAuthError',
+      answer: { endpoint: 'login', status: 200, text: '{"status":"captcha_required"}' },
+    });
+    await expect(login('<html>maintenance</html>')).rejects.toMatchObject({
+      name: 'ProviderUnavailableError',
+      answer: { status: 200, text: '<html>maintenance</html>' },
+    });
   });
 
   it('knows the six error shapes and records any other as drift', () => {

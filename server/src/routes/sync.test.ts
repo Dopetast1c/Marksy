@@ -1,13 +1,14 @@
 import { addDays } from '@marksy/core';
-import { getProvider } from '@marksy/registry';
-import { eq } from 'drizzle-orm';
+import type { Transport } from '@marksy/core';
+import { demoFullTransport, getProvider } from '@marksy/registry';
+import { desc, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { settle, testApp } from '../../test/app';
 import { agentWith, connectFamily } from '../../test/connect';
 import { resetDb, testDb } from '../../test/db';
 import { createAccount } from '../../test/factories';
-import { apiDriftEvents, diaryAccounts, holidays, syncCoverage, syncRuns } from '../db/schema';
+import { apiDriftEvents, diaryAccounts, holidays, notifications, syncCoverage, syncRuns } from '../db/schema';
 import { readSyncConfig } from '../sync/config';
 import { accountPlan } from '../sync/account-plan';
 import { massRemovalEndpoint } from '../sync/drift-scope';
@@ -205,6 +206,118 @@ describe('Sync (sync.title)', () => {
     expect(own.drift).toEqual([expect.objectContaining({ kind: 'mass_removal', endpoint: 'collector' })]);
     const other = await syncPlanOf(db, account, manifest, readSyncConfig(), NOW);
     expect(other.drift.map((d) => d.kind)).not.toContain('mass_removal');
+  });
+});
+
+describe('A refused login (ux-principles D71): the diary’s answer and one more try', () => {
+  beforeEach(() => resetDb(db));
+  afterEach(settle);
+
+  it('shows the masked answer to the adults, and "Try to sign in again" (sync.retry) logs in once within the budget', async () => {
+    let now = NOW;
+    let refuse = false;
+    const demo = demoFullTransport();
+    // the fictional diary says why it refused, quoting the login, the way a real one may
+    const transport: Transport = async (req) =>
+      refuse && req.method === 'POST'
+        ? { status: 401, headers: {}, text: '{"message":"Too many attempts for diary-user, try later"}' }
+        : demo(req);
+    const mama = agentWith({ now: () => now, transportFor: () => transport });
+    const { connect } = await connectFamily(mama);
+    await settle();
+    const account = () => db.select().from(diaryAccounts).where(eq(diaryAccounts.id, connect.accountId));
+    const status = async () => (await mama.get('/api/sync/status')).body.accounts[0];
+
+    // nothing failed: no answer, and nothing to try again
+    expect(await status()).toMatchObject({ lastAnswer: null, retryLeft: false });
+    expect((await mama.post('/api/sync/retry').send({ accountId: connect.accountId })).status).toBe(409);
+
+    refuse = true;
+    now = new Date(NOW.getTime() + 61 * 60_000);
+    expect((await mama.post('/api/sync/run').send({ accountId: connect.accountId })).body).toMatchObject({
+      started: true,
+    });
+    await settle();
+    expect((await account())[0]).toMatchObject({ requiresAction: 'auth' });
+    const refused = await status();
+    expect(refused).toMatchObject({
+      status: 'auth_failed',
+      retryLeft: true,
+      lastAnswer: { endpoint: 'login', status: 401, text: '{"message":"Too many attempts for •••, try later"}' },
+    });
+    const log = (await mama.get('/api/sync/runs')).body as { status: string; answer: { status: number } | null }[];
+    expect(log[0]).toMatchObject({ status: 'failed', answer: { status: 401 } });
+    // the plain button still waits for a new password
+    expect((await mama.post('/api/sync/run').send({ accountId: connect.accountId })).body).toMatchObject({
+      reason: 'action',
+    });
+
+    // one more try right away: the login budget still holds
+    expect((await mama.post('/api/sync/retry').send({ accountId: connect.accountId })).body).toMatchObject({
+      started: false,
+      reason: 'interval',
+    });
+    await settle();
+    expect((await account())[0]).toMatchObject({ requiresAction: 'auth' });
+
+    // an hour later the diary has calmed down: one login, and the account reads again
+    refuse = false;
+    now = new Date(NOW.getTime() + 122 * 60_000);
+    expect((await mama.post('/api/sync/retry').send({ accountId: connect.accountId })).body).toMatchObject({
+      started: true,
+    });
+    await settle();
+    expect((await account())[0]).toMatchObject({ requiresAction: null, status: 'ok' });
+    expect(await status()).toMatchObject({ status: 'ok', lastAnswer: null });
+  });
+
+  it('a second refusal stops the account again without a second notice and spends the try; a code wait is not retried', async () => {
+    let now = NOW;
+    const demo = demoFullTransport();
+    const refusing: Transport = async (req) =>
+      req.method === 'POST' ? { status: 401, headers: {}, text: '{"message":"no"}' } : demo(req);
+    let transport: Transport = demo;
+    const mama = agentWith({ now: () => now, transportFor: () => async (req) => transport(req) });
+    const { connect } = await connectFamily(mama);
+    await settle();
+    transport = refusing;
+    for (const minutes of [61, 122]) {
+      now = new Date(NOW.getTime() + minutes * 60_000);
+      const path = minutes === 61 ? '/api/sync/run' : '/api/sync/retry';
+      expect((await mama.post(path).send({ accountId: connect.accountId })).body).toMatchObject({ started: true });
+      await settle();
+    }
+    const notes = await db.select().from(notifications).where(eq(notifications.title, 'notification.syncAuth.title'));
+    expect(notes).toHaveLength(1);
+    expect((await db.select().from(diaryAccounts))[0]).toMatchObject({ requiresAction: 'auth' });
+    // one try per refusal: the refused try leaves only a new password, even an hour later
+    expect((await mama.get('/api/sync/status')).body.accounts[0]).toMatchObject({ retryLeft: false });
+    now = new Date(NOW.getTime() + 183 * 60_000);
+    const again = await mama.post('/api/sync/retry').send({ accountId: connect.accountId });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('retried');
+    await db.update(diaryAccounts).set({ requiresAction: 'needs_2fa' }).where(eq(diaryAccounts.id, connect.accountId));
+    expect((await mama.post('/api/sync/retry').send({ accountId: connect.accountId })).status).toBe(409);
+  });
+
+  it('keeps only the login’s answer: a data call’s answer may be about a child, so it is never kept', async () => {
+    let now = NOW;
+    const demo = demoFullTransport();
+    let transport: Transport = demo;
+    const mama = agentWith({ now: () => now, transportFor: () => async (req) => transport(req) });
+    const { connect } = await connectFamily(mama);
+    await settle();
+    // the login works, every read after it fails with a body that names a child
+    transport = async (req) =>
+      req.method === 'POST' ? demo(req) : { status: 503, headers: {}, text: '{"message":"busy reading Pupil Demo"}' };
+    now = new Date(NOW.getTime() + 61 * 60_000);
+    expect((await mama.post('/api/sync/run').send({ accountId: connect.accountId })).body).toMatchObject({
+      started: true,
+    });
+    await settle();
+    const [run] = await db.select().from(syncRuns).orderBy(desc(syncRuns.startedAt)).limit(1);
+    expect(run).toMatchObject({ errorClass: 'provider_unavailable', answer: null });
+    expect((await mama.get('/api/sync/status')).body.accounts[0]).toMatchObject({ lastAnswer: null, retryLeft: false });
   });
 });
 

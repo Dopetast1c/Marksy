@@ -2,9 +2,11 @@ import {
   addDays,
   createRunContext,
   daysBetween,
+  maskAnswer,
   maxDate,
   minDate,
   ProviderAuthError,
+  ProviderError,
   ProviderBlockedError,
   ProviderNeeds2FAError,
   ProviderPolicyError,
@@ -22,6 +24,7 @@ import type {
   Logger,
   MemoKind,
   ObservedResponse,
+  ProviderAnswer,
   Transport,
 } from '@marksy/core';
 import { and, eq, sql } from 'drizzle-orm';
@@ -126,6 +129,11 @@ export interface CollectorResult {
   errorClass: SyncErrorClass | null;
   /** Sanitised: an error class name and a status, never a message from the provider */
   error: string | null;
+  /**
+   * The diary's answer to the login that failed, masked with the run's credentials (maskAnswer): for the family's
+   * adults on Sync (ux-principles D71), never for a log. A failure after the login keeps none
+   */
+  answer: ProviderAnswer | null;
   requests: number;
   stats: SyncRunStats;
   /** The children this run read (the account is their active source) */
@@ -269,8 +277,11 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
   const calendarRead = new Set<string>();
   const emptyWeek = new Set<string>();
 
+  /** Past the login: a later failure's answer is about a child's data, never kept (D71) */
+  let signedIn = !!opts.opened;
   try {
     const session = opts.opened ? opts.opened.session : await run.login(opts.credentials);
+    signedIn = true;
     const today = localTime(now(), manifest.timezone).date;
     const reads = opts.reads;
     // what this run reads again is decided per child before the account: the class is kept with the calendar
@@ -533,6 +544,7 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
     status: 'success',
     errorClass: null,
     error: null,
+    answer: null,
     requests: ctx.http.requestCount,
     stats: {
       weeks_verified: verified.length,
@@ -555,6 +567,10 @@ export async function runCollector(opts: CollectorOptions): Promise<CollectorRes
     result.status = partial ? 'partial' : 'failed';
     result.errorClass = partial ? 'partial' : cls;
     result.error = describeError(failure);
+    // only the login's answer: it is about the account, while a data call's answer may name or number a child that
+    // not every adult who sees this account follows (design.md 7.6)
+    const answer = !signedIn && failure instanceof ProviderError ? failure.answer : undefined;
+    if (answer) result.answer = maskAnswer(answer, Object.values(opts.credentials));
   }
   return result;
 }

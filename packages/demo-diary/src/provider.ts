@@ -7,6 +7,7 @@ import {
   ProviderUnavailableError,
   providerManifest,
   weekStartOf,
+  withAnswer,
 } from '@marksy/core';
 import type { DiaryProvider, HttpResponse, ProviderContext, Session, TransportRequest } from '@marksy/core';
 import {
@@ -38,17 +39,21 @@ import {
 // with their own manifest and fixtures. Methods a manifest does not promise are not there, and fields it does not
 // promise are dropped, so each provider looks exactly like a system with that capability set.
 
-function check(res: HttpResponse): unknown {
-  if (res.status === 401 || res.status === 403) throw new ProviderAuthError('Login rejected');
-  if (res.status === 429 || res.status >= 500) throw new ProviderUnavailableError('Demo API unavailable', res.status);
-  if (res.status !== 200) throw new ProviderUnavailableError(`Unexpected status ${res.status}`, res.status);
+/** A typed failure for an answer that is not 200, with the answer on it (providers.md 3) */
+function check(res: HttpResponse, endpoint: string): unknown {
+  const answer = { endpoint, status: res.status, text: res.text };
+  if (res.status === 401 || res.status === 403) throw withAnswer(new ProviderAuthError('Login rejected'), answer);
+  if (res.status === 429 || res.status >= 500)
+    throw withAnswer(new ProviderUnavailableError('Demo API unavailable', res.status), answer);
+  if (res.status !== 200)
+    throw withAnswer(new ProviderUnavailableError(`Unexpected status ${res.status}`, res.status), answer);
   return res.json();
 }
 
 const auth = (session: Session) => ({ headers: { authorization: `Bearer ${String(session.token)}` } });
 
 async function get(session: Session, ctx: ProviderContext, path: string, query?: Record<string, string>) {
-  return check(await ctx.http.get(path, { ...auth(session), ...(query && { query }) }));
+  return check(await ctx.http.get(path, { ...auth(session), ...(query && { query }) }), path);
 }
 
 /** The envelope without its list, so the list items can be checked one by one and a broken item skipped */
@@ -90,7 +95,7 @@ export function createDemoProvider(manifestJson: unknown): DiaryProvider {
         { user: credentials.login, pass: credentials.password },
         { login: true },
       );
-      return { token: authResponse.parse(check(res)).access_token };
+      return { token: authResponse.parse(check(res, 'login')).access_token };
     },
 
     async getAccount(session, ctx) {

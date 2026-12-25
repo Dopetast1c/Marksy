@@ -4165,6 +4165,36 @@
                   ],
                   "format": "date-time"
                 },
+                "lastAnswer": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "endpoint": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "endpoint",
+                    "status",
+                    "text",
+                    "at"
+                  ]
+                },
+                "retryLeft": {
+                  "type": "boolean"
+                },
                 "studentIds": {
                   "type": "array",
                   "items": {
@@ -4418,6 +4448,8 @@
                 "consecutiveFailures",
                 "pausedUntil",
                 "nextAllowedAt",
+                "lastAnswer",
+                "retryLeft",
                 "studentIds",
                 "plan"
               ]
@@ -15106,6 +15138,28 @@
                       "stats": {
                         "type": "object",
                         "additionalProperties": {}
+                      },
+                      "answer": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "endpoint": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "endpoint",
+                          "status",
+                          "text"
+                        ]
                       }
                     },
                     "required": [
@@ -15118,7 +15172,8 @@
                       "requests",
                       "startedAt",
                       "finishedAt",
-                      "stats"
+                      "stats",
+                      "answer"
                     ]
                   }
                 }
@@ -15220,6 +15275,109 @@
           },
           "404": {
             "description": "No such diary account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync/retry": {
+      "post": {
+        "summary": "\"Try to sign in again\" (sync.retry): one more login of an account the diary refused (auth or blocked), within its login budget; a new refusal stops it again (admin, parent; ux-principles D71)",
+        "tags": [
+          "sync"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "accountId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "started": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "interval",
+                        "action",
+                        "demo",
+                        "off",
+                        null
+                      ]
+                    },
+                    "retryAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "started",
+                    "reason",
+                    "retryAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such diary account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The diary did not refuse this login (not_refused), or refused the one more try already (retried)",
             "content": {
               "application/json": {
                 "schema": {
