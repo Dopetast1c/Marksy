@@ -1,11 +1,31 @@
 // Typed provider failures (docs/providers.md section 3). A provider maps its system's statuses and error bodies to one
 // of these; the planner (docs/design.md 10.4) maps them to failure classes. A network error is left to propagate.
 
+/**
+ * What the system answered to the request that failed (docs/providers.md 3): its status and body as they came. It is
+ * kept apart from the message, which never carries the system's words: the collector masks it (answer.ts) and stores it
+ * on the run for the family's adults to read (design.md 10.4); it is never logged.
+ */
+export interface ProviderAnswer {
+  endpoint: string;
+  status: number;
+  text: string;
+}
+
 export class ProviderError extends Error {
+  /** The system's answer, when there was one (a network error has none) */
+  answer?: ProviderAnswer;
+
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = new.target.name;
   }
+}
+
+/** Attaches the system's answer to a typed failure, for the provider's `throw withAnswer(new …Error(…), answer)` */
+export function withAnswer<E extends ProviderError>(err: E, answer: ProviderAnswer): E {
+  err.answer = answer;
+  return err;
 }
 
 /** Wrong credentials. With limits.authFailureIsFinal the account stops until the credentials change. */

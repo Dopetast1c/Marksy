@@ -4,6 +4,7 @@ import { dateStyle, useT } from '../i18n';
 import type { TFunction } from 'i18next';
 import type { Kind } from '../lib/period';
 import { roman } from '../lib/period';
+import { useChartWidth } from '../lib/chart-width';
 import { numbers } from '../lib/numbers';
 
 // "Trend" (stat.trend; ux-principles D26, docs/design.md 5.2, 5.4): one stacked bar per bucket of the selected kind (weeks,
@@ -13,7 +14,8 @@ import { numbers } from '../lib/numbers';
 
 type Bucket = Schemas['Trend']['buckets'][number];
 
-const W = 320;
+/** The width the chart is drawn for; wider screens draw it at their own width (useChartWidth) */
+const MIN_W = 320;
 const H = 128;
 const TOP = 16;
 const BOTTOM = 20;
@@ -53,6 +55,7 @@ export function TrendCard({
   termKind?: string | null;
 }) {
   const t = useT();
+  const [ref, W] = useChartWidth<SVGSVGElement>(MIN_W);
   const n = buckets.length;
   const plotH = H - TOP - BOTTOM;
   const barMax = plotH * 0.72;
@@ -90,6 +93,7 @@ export function TrendCard({
       {any ? (
         <>
           <svg
+            ref={ref}
             viewBox={`0 0 ${W} ${H}`}
             className="block h-auto w-full overflow-visible"
             role="img"

@@ -148,9 +148,70 @@ describe('Sync', () => {
     expect(await screen.findByText('7 weeks are queued to be read again')).toBeTruthy();
     unmount();
 
-    fakeApi({ signedIn: true, syncStatus: { accounts: [{ ...account, status: 'auth_failed' }], students: [] } });
+    fakeApi({ signedIn: true, syncStatus: { accounts: [{ ...account, status: 'needs_2fa' }], students: [] } });
     render(<App at="/more/sync" />);
     expect(await screen.findByRole('button', { name: 'Update the diary password' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh now' })).toBeNull();
+    // a code is never retried (D71)
+    expect(screen.queryByRole('button', { name: 'Try to sign in again' })).toBeNull();
+  });
+
+  it('a refused login shows the diary’s answer and offers one more try (ux-principles D71)', async () => {
+    const refused = {
+      ...account,
+      status: 'auth_failed',
+      retryLeft: true,
+      lastAnswer: {
+        endpoint: 'POST login',
+        status: 429,
+        text: '{"message":"Too many attempts for •••"}',
+        at: '2026-10-21T10:17:00Z',
+      },
+    };
+    const api = fakeApi({
+      signedIn: true,
+      syncStatus: { accounts: [refused], students: [] },
+      syncRuns: [
+        {
+          id: 'r1',
+          accountId: 'acc-1',
+          kind: 'manual',
+          trigger: 'user:u1',
+          status: 'failed',
+          errorClass: 'auth',
+          requests: 1,
+          startedAt: '2026-10-21T10:17:00Z',
+          finishedAt: '2026-10-21T10:17:05Z',
+          stats: {},
+          answer: { endpoint: 'POST login', status: 429, text: '{"message":"Too many attempts for •••"}' },
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<App at="/more/sync" />);
+    expect(await screen.findByText('The diary’s answer')).toBeTruthy();
+    expect(screen.getByText(/^code 429 · /)).toBeTruthy();
+    // the run log carries the code too
+    expect(screen.getByText(/· code 429$/)).toBeTruthy();
+    // the text only on request, as the server masked it
+    expect(screen.queryByText('{"message":"Too many attempts for •••"}')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show the answer' }));
+    expect(screen.getByText('{"message":"Too many attempts for •••"}')).toBeTruthy();
+    // one more login, and a new password stays at hand
+    expect(screen.getByRole('button', { name: 'Update the diary password' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Try to sign in again' }));
+    expect(api.bodies['POST /api/sync/retry']).toEqual({ accountId: 'acc-1' });
+    expect(await screen.findByText('The run has started; the data shows in a couple of minutes')).toBeTruthy();
+  });
+
+  it('one try per refusal: once the diary refused it too, only a new password is offered', async () => {
+    fakeApi({
+      signedIn: true,
+      syncStatus: { accounts: [{ ...account, status: 'auth_failed', retryLeft: false }], students: [] },
+    });
+    render(<App at="/more/sync" />);
+    expect(await screen.findByRole('button', { name: 'Update the diary password' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try to sign in again' })).toBeNull();
+    expect(screen.getByText(/^The diary refused the second try too\./)).toBeTruthy();
   });
 });

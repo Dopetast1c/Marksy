@@ -20,8 +20,10 @@ import { whenText } from '../../lib/when';
 // card (status, the last data, the last attempt and its outcome, failures in a row, the next run and why, today's
 // window and whose school day makes it, a plain note when something is wrong), what the next run will take, the term's
 // re-scan, changes in the diary's API, "Refresh now" (sync.refresh) and "Check the history again"
-// (sync.rescan.button) (both within the one-login-per-interval budget; after a refused password the main button leads
-// to Family, family.title), and the run log. Times are the school's.
+// (sync.rescan.button) (both within the one-login-per-interval budget), and the run log. When the diary refused the
+// login (ux-principles D71) the card shows the diary's own answer (sync.answer: its code, and its text behind "Show the
+// answer", the login and password masked), the main button is "Try to sign in again" (sync.retry, one login within the
+// same budget) and the second one leads to Family (family.title) for a new password. Times are the school's.
 
 type Account = SyncStatus['accounts'][number];
 type Plan = NonNullable<Account['plan']>;
@@ -89,11 +91,12 @@ export function SyncScreen() {
   const reload = () =>
     queries.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'sync-status' || q.queryKey[0] === 'sync-runs' });
 
-  const refresh = async (a: Account) => {
+  /** "Refresh now" (sync.refresh), or after a refused login one more try (sync.retry): the same budget, the same words */
+  const refresh = async (a: Account, retry = false) => {
     setMessage(null);
     let res;
     try {
-      res = await data(api.POST('/api/sync/run', { body: { accountId: a.id } }));
+      res = await data(api.POST(retry ? '/api/sync/retry' : '/api/sync/run', { body: { accountId: a.id } }));
     } catch {
       setMessage(t('sync.failed'));
       return;
@@ -150,6 +153,10 @@ export function SyncScreen() {
     const p = a.plan;
     const zone = tzOf(a);
     const refused = a.status === 'auth_failed' || a.status === 'blocked' || a.status === 'needs_2fa';
+    // a refused password or a block may have been the diary's hiccup: one more try per refusal (D71, the server says
+    // whether it is left); a code is never retried
+    const retryable = a.retryLeft;
+    const retrySpent = (a.status === 'auth_failed' || a.status === 'blocked') && !a.retryLeft;
     const allowedAt = a.nextAllowedAt && new Date(a.nextAllowedAt) > new Date() ? a.nextAllowedAt : null;
     const weeks = Object.entries(p?.sets ?? {}).filter(([, n]) => n > 0);
     const total = weeks.reduce((s, [, n]) => s + n, 0);
@@ -181,6 +188,7 @@ export function SyncScreen() {
           {a.status !== 'ok' && a.status !== 'loading' && (
             <span className="pt-1 text-small text-ink3">{t(`sync.note.${a.status}`)}</span>
           )}
+          {a.lastAnswer && <DiaryAnswer answer={a.lastAnswer} when={at(a.lastAnswer.at, zone)} />}
         </Card>
         {total > 0 && (
           <Card title={t('sync.plan')}>
@@ -242,8 +250,17 @@ export function SyncScreen() {
             ))}
           </Card>
         )}
+        {retryable && (
+          <>
+            <Button type="button" ghost={!!allowedAt} onClick={() => void refresh(a, true)}>
+              {allowedAt ? t('sync.retry.allowedAt', { at: formatTime(allowedAt, zone, locale) }) : t('sync.retry')}
+            </Button>
+            <span className="-mt-1 text-small text-ink3">{t('sync.retry.note')}</span>
+          </>
+        )}
+        {retrySpent && <span className="text-small text-ink3">{t('sync.retry.spent')}</span>}
         {refused ? (
-          <Button type="button" onClick={() => navigate('/more/family')}>
+          <Button type="button" ghost={retryable} onClick={() => navigate('/more/family')}>
             {t('sync.newPassword')}
           </Button>
         ) : (
@@ -306,6 +323,8 @@ export function SyncScreen() {
                     t(`sync.kind.${r.kind}`, { defaultValue: r.kind }),
                     t(`sync.outcome.${r.status}`, { defaultValue: r.status }),
                     r.requests ? t('sync.requests', { count: r.requests }) : null,
+                    // the diary's code when it refused, so a run of refusals reads at a glance (D71)
+                    r.answer ? t('sync.answer.code', { status: r.answer.status }) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -330,6 +349,39 @@ export function SyncScreen() {
         />
       )}
     </Frame>
+  );
+}
+
+/**
+ * "The diary's answer" (sync.answer, ux-principles D71): the code and when, then the text as the diary sent it behind
+ * "Show the answer", with the login and password masked by the server (•••), so an adult can tell a wrong password
+ * from "too many attempts" or a maintenance page before deciding to try again or to enter a new password.
+ */
+function DiaryAnswer({ answer, when }: { answer: NonNullable<Account['lastAnswer']>; when: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-2">
+      <Kv label={t('sync.answer')}>
+        {t('sync.answer.code', { status: answer.status })} · {when}
+      </Kv>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="self-start py-1 text-[13px] font-bold text-accent"
+      >
+        {t(open ? 'sync.answer.hide' : 'sync.answer.show')}
+      </button>
+      {open && (
+        <>
+          <pre className="m-0 max-h-60 overflow-auto rounded-md bg-surface2 px-3 py-2 text-[12.5px] break-all whitespace-pre-wrap">
+            {answer.text || t('sync.answer.empty')}
+          </pre>
+          <span className="text-small text-ink3">{t('sync.answer.note')}</span>
+        </>
+      )}
+    </div>
   );
 }
 

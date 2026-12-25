@@ -1580,9 +1580,12 @@ const SYNC = {
       ['ok', 'вчера 12:40', 'по расписанию · 2 недели · 13 запросов · 2 новые']] },
   auth: { dot: 'bad', status: 'остановлена', lastOk: 'вт 13 окт, 12:55', lastTry: 'сегодня, 09:14 · логин или пароль не подошли', failures: 1, next: 'после смены пароля в «Семья и доступ»',
     plan: [], reqs: 0,
-    note: 'Дневник ответил, что логин или пароль неверны. Повторять вход нельзя: несколько неудачных входов подряд могут заблокировать аккаунт в самом дневнике. Синхронизация остановлена, пока пароль не обновят в приложении.',
-    refresh: { label: 'Обновить пароль дневника', on: true, go: 'family' },
-    runs: [['fail', 'сегодня 09:14', 'по расписанию · 401 на входе · остановлено до смены пароля · админ уведомлён'],
+    note: 'Дневник не принял вход. Ничего не читается, пока новая попытка не удастся или в Семье не введён новый пароль.',
+    // D71: the diary's answer (masked) and one more try within the login interval; a new password stays below it
+    answer: { code: 'код 401 · сегодня, 09:14', text: '{"message":"Неверный логин или пароль для •••"}' },
+    retry: 'Попробовать войти ещё раз',
+    refresh: { label: 'Обновить пароль дневника', on: false, ghost: true, go: 'family' },
+    runs: [['fail', 'сегодня 09:14', 'по расписанию · не удалось · 1 запрос · код 401'],
       ['ok', 'вт 13 окт 12:55', 'по расписанию · 2 недели · 13 запросов · без изменений']] }
 };
 function syncInfo() { return SYNC[state.sync]; }
@@ -3497,6 +3500,12 @@ function renderSync() {
       <div class="kv"><span>Окно</span><b style="text-align:right">${windowLine(diff ? ['k'] : ['k', 'm'])}</b></div>
       ${state.demoShared && !diff ? `<div class="kv"><span>Марк</span><b style="text-align:right">его видит и вход другой семьи; дневник читается один раз</b></div>` : ''}
       ${S.note ? `<span class="muted small" style="padding-top:6px">${S.note}</span>` : ''}
+      ${S.answer ? `<div style="border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px">
+        <div class="kv"><span>Ответ дневника</span><b>${S.answer.code}</b></div>
+        <details><summary style="color:var(--accent);font-weight:700;font-size:13px;cursor:pointer">Показать ответ</summary>
+          <pre style="margin:6px 0 0;padding:8px 12px;border-radius:10px;background:var(--surface2);font-size:12.5px;white-space:pre-wrap;word-break:break-all">${esc(S.answer.text)}</pre>
+          <span class="muted small">Как его прислал дневник, логин и пароль скрыты (•••). По нему видно, неверный ли это пароль или дневник занят или закрыт.</span></details>
+      </div>` : ''}
     </div>
     ${diff ? `<div class="acct-h"><b>andrey.p · Школьный портал (демо)</b><span>Марк</span></div>
     <div class="card" style="display:flex;flex-direction:column;gap:6px">
@@ -3525,7 +3534,8 @@ function renderSync() {
       <div class="kv" style="flex-direction:column;gap:4px;align-items:flex-start"><b>Новое поле <code>slots[].homework_deadline</code> в lessons</b><span>впервые сегодня в 09:05 · 2 раза · ответ сохранён</span></div>
       <button class="act" style="color:var(--accent);font-weight:700;font-size:13px;text-align:left">Понятно, скрыть</button>
     </div>
-    <button class="btn ${S.refresh.on ? '' : 'ghost'}" ${S.refresh.on ? '' : 'disabled style="opacity:.6"'} ${S.refresh.go ? `data-go="${S.refresh.go}"` : ''}>${S.refresh.label}</button>
+    ${S.retry ? `<button class="btn">${S.retry}</button><span class="muted small" style="margin-top:-6px">Возможно, у дневника был просто сбой. Ещё один вход, в пределах обычного лимита входов; если дневник снова откажет, чтение возобновит только новый пароль.</span>` : ''}
+    ${S.refresh.ghost ? `<button class="btn ghost" data-go="${S.refresh.go}">${S.refresh.label}</button>` : `<button class="btn ${S.refresh.on ? '' : 'ghost'}" ${S.refresh.on ? '' : 'disabled style="opacity:.6"'} ${S.refresh.go ? `data-go="${S.refresh.go}"` : ''}>${S.refresh.label}</button>`}
     ${state.sync === 'auth' ? '' : '<button class="btn ghost" id="rescanBtn">Перепроверить историю</button>'}
     ${state.rescanOpen ? `<div class="card" style="display:flex;flex-direction:column;gap:10px">
       <span class="label">Кого</span><div class="seg"><button aria-pressed="true">Милена и Марк</button><button aria-pressed="false">Милена</button><button aria-pressed="false">Марк</button></div>

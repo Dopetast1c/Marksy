@@ -450,6 +450,24 @@ describe('decideStart', () => {
     });
   });
 
+  it('one more try (D71): an adult past a refused or blocked login, within the interval; never the scheduler or a code', () => {
+    const retry = { trigger: 'user:u1' as const, retryRefused: true };
+    expect(gate('2025-10-15 11:00', retry, { requiresAction: 'auth' })).toEqual({ start: true, kind: 'manual' });
+    expect(gate('2025-10-15 11:00', retry, { requiresAction: 'blocked' })).toEqual({ start: true, kind: 'manual' });
+    expect(gate('2025-10-15 11:00', retry, { requiresAction: 'needs_2fa' })).toMatchObject({
+      reason: 'requires_action',
+    });
+    expect(gate('2025-10-15 11:00', { ...retry, trigger: 'schedule' }, { requiresAction: 'auth' })).toMatchObject({
+      reason: 'requires_action',
+    });
+    expect(gate('2025-10-15 11:00', { ...retry, trigger: 'cli' }, { requiresAction: 'auth' })).toMatchObject({
+      reason: 'requires_action',
+    });
+    expect(
+      gate('2025-10-15 11:00', retry, { requiresAction: 'auth', lastAttemptAt: at('2025-10-15 10:30') }),
+    ).toMatchObject({ reason: 'interval' });
+  });
+
   it('waits after an offline check before checking again', () => {
     expect(gate('2025-10-15 11:00', { lastOfflineAt: at('2025-10-15 10:55') })).toMatchObject({
       reason: 'offline_retry',

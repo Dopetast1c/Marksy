@@ -6,6 +6,7 @@ export * from './model/names';
 export * from './providers/manifest';
 export * from './providers/types';
 export * from './providers/errors';
+export * from './providers/answer';
 export * from './providers/registry';
 export * from './http/types';
 export * from './grading/types';

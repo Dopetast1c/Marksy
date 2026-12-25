@@ -97,7 +97,7 @@ export function BottomSheet({
           aria-label={label}
           tabIndex={-1}
           data-panel
-          className="flex h-full w-full max-w-[560px] animate-[cbslide_.22s_ease-out] flex-col overflow-y-auto overscroll-contain bg-surface pr-[max(20px,env(safe-area-inset-right))] pl-[max(20px,env(safe-area-inset-left))] outline-none motion-reduce:animate-none"
+          className="flex h-full w-full max-w-app animate-[cbslide_.22s_ease-out] flex-col overflow-y-auto overscroll-contain bg-surface pr-[max(20px,env(safe-area-inset-right))] pl-[max(20px,env(safe-area-inset-left))] outline-none motion-reduce:animate-none"
         >
           <div className="sticky top-0 z-[3] -mx-5 flex items-center gap-3 border-b border-line bg-surface px-5 pt-[max(12px,env(safe-area-inset-top))] pb-2.5">
             <b className="flex-1 text-[20px] font-extrabold">{label}</b>
@@ -126,7 +126,7 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`flex max-h-[88%] w-full max-w-[560px] flex-col gap-1.5 overflow-y-auto rounded-t-[24px] bg-surface px-5 pt-2.5 pb-7 outline-none ${dialog ? 'sm:max-h-full sm:max-w-[440px] sm:rounded-[24px] sm:pt-5 sm:pb-5' : ''}`}
+        className={`flex max-h-[88%] w-full max-w-narrow flex-col gap-1.5 overflow-y-auto rounded-t-[24px] bg-surface px-5 pt-2.5 pb-7 outline-none ${dialog ? 'sm:max-h-full sm:max-w-[440px] sm:rounded-[24px] sm:pt-5 sm:pb-5' : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`mx-auto mb-2.5 h-1 w-10 rounded-pill bg-line ${dialog ? 'sm:hidden' : ''}`} />

@@ -38,7 +38,7 @@ export function LoginScreen() {
   // a family to the signed-in person, design.md 7.3)
   if (!code && me.data) return <Navigate to={nextPath()} replace />;
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-4 px-6 pt-6 pb-5">
+    <div className="mx-auto flex min-h-dvh w-full max-w-narrow flex-col gap-4 px-6 pt-6 pb-5">
       <div className="flex flex-1 flex-col justify-center gap-[22px]">
         <div>
           <div className="font-display text-[44px] leading-none font-semibold tracking-[-0.02em]">

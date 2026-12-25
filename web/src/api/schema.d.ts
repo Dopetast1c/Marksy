@@ -5709,6 +5709,11 @@ export interface paths {
                             stats: {
                                 [key: string]: unknown;
                             };
+                            answer: {
+                                endpoint: string;
+                                status: number;
+                                text: string;
+                            } | null;
                         }[];
                     };
                 };
@@ -5783,6 +5788,82 @@ export interface paths {
                 };
                 /** @description No such diary account */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Try to sign in again" (sync.retry): one more login of an account the diary refused (auth or blocked), within its login budget; a new refusal stops it again (admin, parent; ux-principles D71) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        accountId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            started: boolean;
+                            /** @enum {string|null} */
+                            reason: "interval" | "action" | "demo" | "off" | null;
+                            /** Format: date-time */
+                            retryAt: string | null;
+                        };
+                    };
+                };
+                /** @description No session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such diary account */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The diary did not refuse this login (not_refused), or refused the one more try already (retried) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7515,6 +7596,14 @@ export interface components {
                 pausedUntil: string | null;
                 /** Format: date-time */
                 nextAllowedAt: string | null;
+                lastAnswer: {
+                    endpoint: string;
+                    status: number;
+                    text: string;
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+                retryLeft: boolean;
                 studentIds: string[];
                 plan: {
                     window: {

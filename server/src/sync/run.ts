@@ -66,6 +66,11 @@ export interface RunSyncOptions {
    * app's refresh), which keep the manifest's
    */
   manualLoginIntervalMinutes?: number;
+  /**
+   * An adult asked to try a refused login once more (ux-principles D71): a person's trigger only, past a stop for
+   * `auth` or `blocked`, never past the login interval; if it fails again the account stops as before
+   */
+  retryRefused?: boolean;
 }
 
 export type RunSyncResult =
@@ -186,6 +191,7 @@ async function runLocked(opts: RunSyncOptions): Promise<RunSyncResult> {
     schoolDay: today.schoolDay,
     lastOfflineAt: lastOffline?.startedAt ?? null,
     seed: account.id,
+    ...(opts.retryRefused && { retryRefused: true }),
   });
   const base = {
     familyId: account.familyId,
@@ -352,13 +358,19 @@ async function execute(opts: RunSyncOptions, r: Running): Promise<RunSyncResult>
   });
 
   const finished = now();
-  const scope: SyncRunScope = { student_ids: collected.students.map((s) => s.id), weeks: planned, sets };
+  const scope: SyncRunScope = {
+    student_ids: collected.students.map((s) => s.id),
+    weeks: planned,
+    sets,
+    ...(opts.retryRefused && { retry: true }),
+  };
   await db
     .update(syncRuns)
     .set({
       status: collected.status,
       errorClass: collected.errorClass,
       error: collected.error,
+      answer: collected.answer,
       requests: collected.requests,
       stats: collected.stats,
       scope,

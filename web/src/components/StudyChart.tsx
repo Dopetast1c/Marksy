@@ -1,5 +1,6 @@
 import type { StudyPeriod } from '../api/queries';
 import { useT } from '../i18n';
+import { useChartWidth } from '../lib/chart-width';
 import { hoursMinutes } from '../lib/duration';
 import type { Kind } from '../lib/period';
 import { bucketLabel } from './TrendCard';
@@ -11,7 +12,8 @@ import { bucketLabel } from './TrendCard';
 
 type Bucket = StudyPeriod['buckets'][number];
 
-const W = 320;
+/** The width the chart is drawn for; wider screens draw it at their own width (useChartWidth) */
+const MIN_W = 320;
 const H = 140;
 const TOP = 14;
 const BOTTOM = 30;
@@ -19,6 +21,7 @@ const PAD_X = 18;
 
 export function StudyChart({ kind, buckets }: { kind: Kind; buckets: readonly Bucket[] }) {
   const t = useT();
+  const [ref, W] = useChartWidth<SVGSVGElement>(MIN_W);
   const n = buckets.length;
   const barMax = (H - TOP - BOTTOM) * 0.9;
   const maxSec = Math.max(1, ...buckets.map((b) => b.sec));
@@ -28,6 +31,7 @@ export function StudyChart({ kind, buckets }: { kind: Kind; buckets: readonly Bu
   const base = H - BOTTOM;
   return (
     <svg
+      ref={ref}
       viewBox={`0 0 ${W} ${H}`}
       className="block h-auto w-full overflow-visible"
       role="img"

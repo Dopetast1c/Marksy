@@ -347,7 +347,15 @@ export interface GateInput {
   lastOfflineAt: Date | null;
   /** Seeds the run's jitter: the account id */
   seed: string;
+  /**
+   * An adult asked to try the refused login once more (ux-principles D71): passes a stop for auth or blocked on a
+   * person's trigger only; the login interval still holds, needs_2fa still waits for a code
+   */
+  retryRefused?: boolean;
 }
+
+/** The stops one more try may pass: a refused password or a block may have been the diary's hiccup */
+const RETRYABLE = new Set(['auth', 'blocked']);
 
 export type GateDecision =
   | { start: true; kind: 'scheduled' | 'catchup' | 'ahead' | 'rescan' | 'manual' | 'backfill' }
@@ -385,7 +393,9 @@ export function jitterMinutes(seed: string, max: number): number {
 export function decideStart(input: GateInput): GateDecision {
   const { now, local, account, limits } = input;
   const manual = isManual(input.trigger);
-  if (account.requiresAction) return { start: false, reason: 'requires_action', record: null };
+  const retry =
+    !!input.retryRefused && input.trigger.startsWith('user:') && RETRYABLE.has(account.requiresAction ?? '');
+  if (account.requiresAction && !retry) return { start: false, reason: 'requires_action', record: null };
 
   // an attempt counts even if it failed: the diary saw a login, and so does a probe's login (last_login_at). A clock
   // that went backwards counts as elapsed.

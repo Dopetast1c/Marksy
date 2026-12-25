@@ -132,8 +132,14 @@ describe('retention janitor', () => {
       { studentId: w.student.id, weekStart: '2026-02-16', verifiedAt: ago(20), runId: old.id, status: 'verified' },
       { studentId: w.student.id, weekStart: '2025-10-06', verifiedAt: ago(150), runId: autumn.id, status: 'verified' },
     ]);
+    // a run kept for its body loses the diary's answer with the runs' limit (D71); a recent one keeps it
+    const answer = { endpoint: 'GET /x', status: 503, text: 'busy' };
+    await db.update(syncRuns).set({ answer });
     await applyRetention(db, RETENTION_DEFAULTS, NOW);
     expect((await db.select().from(rawResponses)).map((r) => r.weekStart).sort()).toEqual(['2025-10-06', '2026-02-16']);
+    const kept = await db.select().from(syncRuns);
+    expect(kept.find((r) => r.id === autumn.id)?.answer).toBeNull();
+    expect(kept.find((r) => r.id === old.id)?.answer).toEqual(answer);
   });
 
   it('keeps coverage of the current and the previous school year only', async () => {

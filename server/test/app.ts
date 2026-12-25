@@ -29,6 +29,8 @@ export function testDeps(over: Partial<AppDeps> = {}): AppDeps {
     allowDemoProviders: true,
     syncConfig: readSyncConfig({}),
     sleep: async () => undefined,
+    // the fictional diaries have no host to reach: the app's own runs take this machine as online
+    online: async () => true,
     background: (work) => void inFlight.push(work),
     transportFor: (providerId) =>
       providerId === 'demo-full'

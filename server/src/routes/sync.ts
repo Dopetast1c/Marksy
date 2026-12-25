@@ -14,6 +14,7 @@ import {
   syncRuns,
   terms,
 } from '../db/schema';
+import type { SyncRunScope } from '../db/schema/sync';
 import { localTime } from '../sync/time';
 import type { AppDeps } from '../http/context';
 import { inBackground, memberOf } from '../http/context';
@@ -32,6 +33,9 @@ import { mayStartRun } from '../runtime/instance';
 // this family's login or another family's, with no detail of the other family. The history of runs for adults.
 
 const accountStatus = z.enum(['loading', 'ok', 'stale', 'paused', 'auth_failed', 'blocked', 'needs_2fa']);
+
+/** The diary's answer to a failed request, as stored on the run: masked, cut to 2000 characters (maskAnswer) */
+const answerOut = z.object({ endpoint: z.string(), status: z.number(), text: z.string() });
 
 /**
  * Is the data of these children stale (ux-principles D22, D55)? Only when a school day of theirs passed since the last
@@ -68,6 +72,13 @@ export async function missedSchoolDay(
     .limit(1);
   return missed.length > 0;
 }
+
+/**
+ * One more try per refusal (ux-principles D71): spent when the newest refused run (runs newest first) was itself an
+ * adult's try. New credentials clear the stop, and the next refusal brings a new try.
+ */
+const retrySpent = (runs: readonly { errorClass: string | null; scope: SyncRunScope }[]) =>
+  runs.find((x) => x.errorClass === 'auth' || x.errorClass === 'blocked')?.scope.retry === true;
 
 export function syncRoutes(deps: AppDeps): Router {
   const r = Router();
@@ -106,6 +117,16 @@ export function syncRoutes(deps: AppDeps): Router {
               consecutiveFailures: z.number(),
               pausedUntil: z.date().nullable(),
               nextAllowedAt: z.date().nullable(),
+              /**
+               * What the diary answered to the last failed run since the last success, masked (ux-principles D71);
+               * null for a student and when nothing failed with an answer
+               */
+              lastAnswer: answerOut.extend({ at: z.date() }).nullable(),
+              /**
+               * "Try to sign in again" (sync.retry) is open: the diary refused the login (auth, blocked) and this refusal
+               * was not the answer to an adult's try already (D71); false for a student
+               */
+              retryLeft: z.boolean(),
               /** The children this login reads now */
               studentIds: z.array(z.string()),
               /** the planner's view: window, next run and why, what it takes, re-scan, drift (status.ts) */
@@ -193,6 +214,10 @@ export function syncRoutes(deps: AppDeps): Router {
           const manifest = getProvider(a.providerId)?.manifest;
           const lastLogin = [a.lastAttemptAt, a.lastLoginAt].filter((d): d is Date => !!d).sort((x, y) => +y - +x)[0];
           const interval = (manifest?.limits.minLoginIntervalMinutes ?? 60) * 60_000;
+          // the newest answer of a failed run since the last success: why the diary refused, in its own words
+          const answered = student
+            ? undefined
+            : own.find((x) => x.answer && (!a.lastSuccessAt || x.startedAt > a.lastSuccessAt));
           const status = own.some((x) => x.status === 'running')
             ? 'loading'
             : a.requiresAction === 'auth'
@@ -226,6 +251,8 @@ export function syncRoutes(deps: AppDeps): Router {
             consecutiveFailures: a.consecutiveFailures,
             pausedUntil: a.pausedUntil,
             nextAllowedAt: lastLogin ? new Date(Math.max(lastLogin.getTime() + interval, now.getTime())) : null,
+            lastAnswer: answered?.answer ? { ...answered.answer, at: answered.startedAt } : null,
+            retryLeft: !student && (a.requiresAction === 'auth' || a.requiresAction === 'blocked') && !retrySpent(own),
             // only the children this person sees; the planner view is the adults' (5.6)
             studentIds: active
               .filter((s) => s.accountId === a.id && kids.includes(s.studentId))
@@ -268,6 +295,8 @@ export function syncRoutes(deps: AppDeps): Router {
           startedAt: z.date(),
           finishedAt: z.date().nullable(),
           stats: z.record(z.string(), z.unknown()),
+          /** What the diary answered when the run failed, masked (ux-principles D71) */
+          answer: answerOut.nullable(),
         }),
       ),
     },
@@ -293,6 +322,7 @@ export function syncRoutes(deps: AppDeps): Router {
           startedAt: x.startedAt,
           finishedAt: x.finishedAt,
           stats: x.stats,
+          answer: x.answer ?? null,
         }));
     },
   );
@@ -311,7 +341,21 @@ export function syncRoutes(deps: AppDeps): Router {
    * "Refresh now" (sync.refresh): one run of the account, drawing from the same login budget as every other run (design.md 10.4).
    * The run goes on after the answer; the answer says whether it starts, and when the next login is allowed if not.
    */
-  const refresh = async (userId: string, a: typeof diaryAccounts.$inferSelect) => {
+  const refresh = async (userId: string, a: typeof diaryAccounts.$inferSelect, retry = false) => {
+    // one more try of a refused login (ux-principles D71) is for a stop the diary may have caused by a hiccup only
+    if (retry && a.requiresAction !== 'auth' && a.requiresAction !== 'blocked')
+      throw new HttpError(409, 'not_refused', 'The diary did not refuse this login');
+    // one try per refusal: after a refused try only new credentials resume (repeated bad logins can lock the account)
+    if (retry) {
+      const refused = await deps.db
+        .select({ errorClass: syncRuns.errorClass, scope: syncRuns.scope })
+        .from(syncRuns)
+        .where(and(eq(syncRuns.diaryAccountId, a.id), inArray(syncRuns.errorClass, ['auth', 'blocked'])))
+        .orderBy(desc(syncRuns.startedAt))
+        .limit(1);
+      if (retrySpent(refused))
+        throw new HttpError(409, 'retried', 'The diary refused the try again: a new password first');
+    }
     // a login without credentials is the demo family's (seed/demo-sync.ts): there is nothing to read it with
     if (!a.credentialsEnc) return { started: false, reason: 'demo' as const, retryAt: null };
     const now = deps.now?.() ?? new Date();
@@ -333,9 +377,11 @@ export function syncRoutes(deps: AppDeps): Router {
         ...(deps.now && { now: deps.now }),
         ...(deps.sleep && { sleep: deps.sleep }),
         ...(deps.log && { log: deps.log }),
+        ...(deps.online && { online: deps.online }),
+        ...(retry && { retryRefused: true }),
       }),
     );
-    if (a.requiresAction) return { started: false, reason: 'action' as const, retryAt: null };
+    if (a.requiresAction && !retry) return { started: false, reason: 'action' as const, retryAt: null };
     if (retryAt) return { started: false, reason: 'interval' as const, retryAt };
     return { started: true, reason: null, retryAt: null };
   };
@@ -364,6 +410,28 @@ export function syncRoutes(deps: AppDeps): Router {
     async (req, { body }) => {
       const m = memberOf(req);
       return refresh(m.userId, await accountOf(m, body.accountId));
+    },
+  );
+
+  route(
+    r,
+    {
+      method: 'post',
+      path: '/api/sync/retry',
+      summary:
+        '"Try to sign in again" (sync.retry): one more login of an account the diary refused (auth or blocked), within its login budget; a new refusal stops it again (admin, parent; ux-principles D71)',
+      tags: ['sync'],
+      access: { roles: ['admin', 'parent'] },
+      body: z.object({ accountId: z.string().uuid() }),
+      response: refreshOut,
+      errors: {
+        404: 'No such diary account',
+        409: 'The diary did not refuse this login (not_refused), or refused the one more try already (retried)',
+      },
+    },
+    async (req, { body }) => {
+      const m = memberOf(req);
+      return refresh(m.userId, await accountOf(m, body.accountId), true);
     },
   );
 

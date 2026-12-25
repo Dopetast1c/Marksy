@@ -14,7 +14,7 @@ const todo = (what: string): never => {
 
 export const templateProvider: DiaryProvider = {
   manifest,
-  // TODO: POST the credentials with { login: true }; map 401 to ProviderAuthError, 5xx/429 to ProviderUnavailableError
+  // TODO: POST the credentials with { login: true }; map 401 to ProviderAuthError, 5xx/429 to ProviderUnavailableError, each with withAnswer(err, { endpoint, status, text }) (docs/providers.md 3)
   login: async () => todo('login'),
   getAccount: async () => todo('getAccount'),
   getCalendar: async () => todo('getCalendar'),
